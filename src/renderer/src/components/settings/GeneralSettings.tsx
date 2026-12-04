@@ -1,4 +1,5 @@
 import React from 'react';
+import { CLOUD_SYNC_ENABLED } from '../../../../shared/features';
 import type { SettingsData } from '../../../../shared/types';
 import { CapturePreferencesPanel } from './CapturePreferencesPanel';
 import { ModuleManager } from './ModuleManager';
@@ -70,7 +71,7 @@ export function GeneralSettings({
             onUpdate={async (id, value, item) => { await window.bugPocket.updateApplication(id, value, item.contextDescription ?? '', item.issuePrefix ?? ''); await refresh(); }}
             onUpdateContext={async (id, contextDescription) => { await window.bugPocket.updateApplicationContext(id, contextDescription); await refresh(); }}
             onDelete={async (id) => runPresetLockedDelete(async () => { await window.bugPocket.deleteApplication(id); await refresh(); })}
-            onToggleSync={async (id, isSynced) => { await window.bugPocket.updateApplicationSync(id, isSynced); await refresh(); }}
+            onToggleSync={CLOUD_SYNC_ENABLED ? async (id, isSynced) => { await window.bugPocket.updateApplicationSync(id, isSynced); await refresh(); } : undefined}
           />
           <ModuleManager open={openSettingsCard === 'modules'} onToggle={() => toggleSettingsCard('modules')} applications={settings.applications} modules={settings.modules} mutationReady={mutationReady} refresh={refresh} showToast={showToast} readOnly={taxonomyReadOnly} readOnlyMessage={taxonomyReadOnlyMessage} />
           <OptionManager

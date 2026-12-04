@@ -2,6 +2,7 @@ import type { CaptureContext } from '../shared/types';
 import { DEFAULT_OLLAMA_MODEL_NAME, normalizeOllamaModelName } from '../shared/ollamaModel';
 import { installSyncIdentity, identityFor } from './sync/localSyncIdentity';
 import Database from 'better-sqlite3';
+import { CLOUD_SYNC_ENABLED } from '../shared/features';
 import { normalizeSupabaseCredentials } from './sync/supabaseCredentials';
 import { app } from 'electron';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
@@ -225,10 +226,12 @@ export class BugPocketDatabase {
   private db: Database.Database;
   private readonly dataDir: string;
   private readonly localDbPath: string;
+  private readonly cloudSyncEnabled: boolean;
   private cloudSyncSessionActive = false;
   private activeCapture: CaptureContext | null = null;
 
-  constructor(dataDirOverride?: string, options: { restoring?: boolean } = {}) {
+  constructor(dataDirOverride?: string, options: { restoring?: boolean; cloudSyncEnabled?: boolean } = {}) {
+    this.cloudSyncEnabled = options.cloudSyncEnabled ?? CLOUD_SYNC_ENABLED;
     this.dataDir = dataDirOverride ?? app.getPath('userData');
     mkdirSync(this.dataDir, { recursive: true });
     this.localDbPath = join(this.dataDir, 'local.sqlite');
@@ -581,11 +584,13 @@ export class BugPocketDatabase {
     this.attachLocalTaxonomyViews(this.workspaceDb);
     this.cleanupDuplicateWorkspaceEnvironments();
     this.seedWorkspaceEnvironments();
-    this.backfillAttachmentDownloadQueue();
+    if (this.cloudSyncEnabled) this.backfillAttachmentDownloadQueue();
     this.workspaceDb.pragma('foreign_keys = OFF');
     this.updateCurrentWorkspaceId(cleaned);
-    this.workspaceDb.prepare('INSERT OR REPLACE INTO sync_workspace(id,workspace_id) VALUES(1,?)').run(cleaned);
-    this.upgradeQueuedIdentities();
+    if (this.cloudSyncEnabled) {
+      this.workspaceDb.prepare('INSERT OR REPLACE INTO sync_workspace(id,workspace_id) VALUES(1,?)').run(cleaned);
+      this.upgradeQueuedIdentities();
+    }
     return cleaned;
   }
 
@@ -1068,7 +1073,7 @@ export class BugPocketDatabase {
     this.ensureColumn('sync_queue', 'last_error', 'TEXT NULL DEFAULT NULL');
     this.ensureClientId();
     this.migrateToAppSettings();
-    this.backfillSyncQueueDeterminism();
+    if (this.cloudSyncEnabled) this.backfillSyncQueueDeterminism();
     this.backfillAttachmentContentAddress();
     this.rebuildAttachmentsTableWithoutAbsolutePaths();
     this.ensureNullableAttachmentContentHash();
@@ -1661,11 +1666,11 @@ export class BugPocketDatabase {
   }
 
   isCloudSyncActive(): boolean {
-    return Boolean(this.cloudSyncSessionActive && this.getSupabaseProjectUrl() && this.getSupabaseAnonKey() && this.getCurrentWorkspaceId());
+    return Boolean(this.cloudSyncEnabled && this.cloudSyncSessionActive && this.getSupabaseProjectUrl() && this.getSupabaseAnonKey() && this.getCurrentWorkspaceId());
   }
 
   private isCloudSyncReady(): boolean {
-    return Boolean(this.workspaceDb && this.workspaceDb.prepare('SELECT 1 FROM sync_workspace WHERE id=1').get());
+    return Boolean(this.cloudSyncEnabled && this.workspaceDb && this.workspaceDb.prepare('SELECT 1 FROM sync_workspace WHERE id=1').get());
   }
 
   private pendingSyncStatusForBug(applicationId: number | string | null): SyncStatus {
@@ -2064,9 +2069,9 @@ Attachments:
       runOnSystemStartup: this.getRunOnSystemStartup(),
       aiTriageEnabled: this.getAiTriageEnabled(),
       ollamaModelName: this.getOllamaModelName(),
-      supabaseProjectUrl: this.getSupabaseProjectUrl(),
-      supabaseAnonKey: this.getSupabaseAnonKey(),
-      supabaseInviteEmail: this.getSupabaseInviteEmail(),
+      supabaseProjectUrl: this.cloudSyncEnabled ? this.getSupabaseProjectUrl() : null,
+      supabaseAnonKey: this.cloudSyncEnabled ? this.getSupabaseAnonKey() : null,
+      supabaseInviteEmail: this.cloudSyncEnabled ? this.getSupabaseInviteEmail() : null,
       currentWorkspaceId: this.getCurrentWorkspaceId(),
       currentWorkspaceRole: this.getWorkspaceRole(this.getCurrentWorkspaceId()),
       currentWorkspaceUserCode: this.getWorkspaceUserCode(this.getCurrentWorkspaceId()),

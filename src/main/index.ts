@@ -20,7 +20,7 @@ import { copyBundledFfmpegSource, findBundledFfmpegSource } from './ffmpegSource
 import { createIpcArgumentValidators, createSecureIpcRegistrar } from './ipc/secureIpc';
 import { assertWorkspaceAdminAccess, assertWorkspaceWriteAccess } from './ipc/workspaceWriteAccess';
 import { resolveVerifiedTriageAttachmentPath } from './ai/triageAttachment';
-import { SyncEngine } from './sync/syncService';
+import type { SyncEngine } from './sync/syncService';
 import { decodeInviteCode, generateInviteCode } from './sync/inviteToken';
 import { normalizeSupabaseCredentials } from './sync/supabaseCredentials';
 import { startSupabaseKeepAlive } from './sync/keepAlive';
@@ -33,6 +33,7 @@ import { operationBarrier } from './OperationBarrier';
 import { runDestructiveMaintenance } from './destructiveLifecycle';
 import { sendFeedbackToExamenQa } from './support/feedbackService';
 import type { AiConfigSaveInput, AiIssueProcessPayload, AiTriageBugPayload, AiTriageResult, AttachmentDownloadResult, BackupExportResult, BackupImportResult, CapturePresetInput, FeedbackPayload, ReferenceTable, SettingsData, ShortcutAction, ShortcutSetting, SyncAccountSetup, TaxonomyId } from '../shared/types';
+import { CLOUD_SYNC_ENABLED } from '../shared/features';
 import { DASHBOARD_ROUTE } from '../shared/navigation';
 
 const packagedSmokeUserData = process.env.BUG_POCKET_SMOKE_USER_DATA?.trim();
@@ -83,19 +84,29 @@ const backgroundStartArg = '--background-start';
 const windowBackgroundColor = '#F8FAFC';
 
 function startSupabaseKeepAliveIfConfigured(): void {
+  if (!CLOUD_SYNC_ENABLED) return;
   stopSupabaseKeepAlive?.();
   stopSupabaseKeepAlive = null;
   if (!db?.isOpen() || !db.getSupabaseProjectUrl() || !db.getSupabaseAnonKey()) return;
   stopSupabaseKeepAlive = startSupabaseKeepAlive(db);
 }
 
-function createSyncEngine(): SyncEngine {
-  return new SyncEngine(
+async function initializeCloudSync(): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+  const { SyncEngine } = await import('./sync/syncService');
+  syncEngine = new SyncEngine(
     db,
     () => mainWindow?.webContents.send('bugs:changed'),
     undefined,
     (status) => mainWindow?.webContents.send('sync-status', status)
   );
+  syncEngine.initialize();
+}
+
+async function restoreCloudSync(): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+  await syncEngine.restorePersistedSession();
+  startSupabaseKeepAliveIfConfigured();
 }
 
 function pauseRendererForShutdown(): void {
@@ -439,7 +450,7 @@ function settingsRouteForSection(section?: string): string {
   if (safeSection === 'ai-options') return '/settings/ai?card=ai-options';
   if (safeSection === 'templates') return '/settings/output?card=templates';
   if (['backup', 'data-management', 'storage'].includes(safeSection)) return `/settings/storage?card=${safeSection}`;
-  if (['cloud-sync', 'sync'].includes(safeSection)) return `/settings/sync?card=${safeSection}`;
+  if (['cloud-sync', 'sync'].includes(safeSection)) return CLOUD_SYNC_ENABLED ? `/settings/sync?card=${safeSection}` : '/settings/workspace';
   if (['issue-platforms', 'jira-workspace'].includes(safeSection)) return `/settings/output?card=${safeSection}`;
   return `/settings/workspace?card=${safeSection}`;
 }
@@ -512,9 +523,9 @@ async function runDestructiveDatabaseOperation<T>(operation: () => Promise<T>): 
   assertCaptureTransition();
   return withFlushedDetails(() => runDestructiveMaintenance({
     barrier: operationBarrier,
-    stopAndDrain: () => syncEngine.stopAndDrain(),
+    stopAndDrain: async () => { await syncEngine?.stopAndDrain(); },
     operation,
-    resumeAfterFailure: () => syncEngine.resumeAfterFailedShutdown()
+    resumeAfterFailure: async () => { await syncEngine?.resumeAfterFailedShutdown(); }
   }));
 }
 
@@ -629,10 +640,8 @@ async function importBackup(): Promise<BackupImportResult> {
         }
       }
     });
-    syncEngine = createSyncEngine();
-    syncEngine.initialize();
-    await syncEngine.restorePersistedSession();
-    startSupabaseKeepAliveIfConfigured();
+    await initializeCloudSync();
+    await restoreCloudSync();
     registerAppShortcuts();
 
     setTimeout(() => {
@@ -648,10 +657,8 @@ async function importBackup(): Promise<BackupImportResult> {
       try {
         if (db.isOpen()) db.close();
         db = new BugPocketDatabase();
-        syncEngine = createSyncEngine();
-        syncEngine.initialize();
-        await syncEngine.restorePersistedSession();
-        startSupabaseKeepAliveIfConfigured();
+        await initializeCloudSync();
+        await restoreCloudSync();
         registerAppShortcuts();
       } catch {
         // If reopening fails, surface the original restore error.
@@ -1316,8 +1323,7 @@ async function startApplication(): Promise<void> {
       app.exit(0);
       return;
     }
-    syncEngine = createSyncEngine();
-    syncEngine.initialize();
+    await initializeCloudSync();
     restoreStartupPreference(startupIdentity, app, backgroundStartArg, db.getRunOnSystemStartup());
     registerIpc();
     const captureCleanup = setInterval(() => {
@@ -1337,8 +1343,7 @@ async function startApplication(): Promise<void> {
     }, 1500);
     // Local capture/shortcuts are ready before optional cloud restoration.
     try {
-      await syncEngine.restorePersistedSession();
-      startSupabaseKeepAliveIfConfigured();
+      await restoreCloudSync();
     } catch (error) {
       log.warn('[startup] Cloud session restoration failed; local capture remains available.', error);
     }

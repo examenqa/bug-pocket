@@ -325,7 +325,7 @@ test('does not advance a composite cursor when a local batch transaction fails',
 
 test('null-hash pruning tombstones commit metadata and advance the attachment cursor', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-null-hash-pull-'));
-  const database = new BugPocketDatabase(dataDir);
+  const database = new BugPocketDatabase(dataDir, { cloudSyncEnabled: true });
   const remoteAttachmentId = 'attachment-pruned-remotely';
   const oldHash = '1a'.repeat(32);
 
@@ -380,7 +380,7 @@ test('null-hash pruning tombstones commit metadata and advance the attachment cu
 
 test('deleted remote attachments clear download intents and never fetch binary data', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-deleted-attachment-pull-'));
-  const database = new BugPocketDatabase(dataDir);
+  const database = new BugPocketDatabase(dataDir, { cloudSyncEnabled: true });
   const remoteAttachmentId = 'attachment-deleted-remotely';
   const oldHash = '2b'.repeat(32);
   let downloadCalls = 0;
@@ -439,7 +439,7 @@ test('deleted remote attachments clear download intents and never fetch binary d
 
 test('a 404 binary download does not block later attachment metadata or binaries', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-download-404-continue-'));
-  const database = new BugPocketDatabase(dataDir);
+  const database = new BugPocketDatabase(dataDir, { cloudSyncEnabled: true });
   const missingBytes = Buffer.from('missing remote attachment', 'utf8');
   const availableBytes = Buffer.from('available remote attachment', 'utf8');
   const missingHash = createHash('sha256').update(missingBytes).digest('hex');
@@ -519,7 +519,7 @@ test('a 404 binary download does not block later attachment metadata or binaries
 
 test('rejects a corrupted queued attachment download without rewinding metadata', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-corrupt-download-'));
-  const database = new BugPocketDatabase(dataDir);
+  const database = new BugPocketDatabase(dataDir, { cloudSyncEnabled: true });
   const remoteAttachmentId = 'attachment-integrity-test';
   const knownImage = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -584,7 +584,7 @@ test('rejects a corrupted queued attachment download without rewinding metadata'
 
 test('a missing local upload never creates dangling remote attachment metadata', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-missing-local-upload-'));
-  const database = new BugPocketDatabase(dataDir);
+  const database = new BugPocketDatabase(dataDir, { cloudSyncEnabled: true });
   const contentHash = '7e'.repeat(32);
   let metadataUpserts = 0;
   let uploads = 0;
@@ -653,7 +653,7 @@ test('a missing local upload never creates dangling remote attachment metadata',
 });
 test('restores the encrypted authenticated session after client reinitialization', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-session-restart-'));
-  const database = new BugPocketDatabase(dataDir);
+  const database = new BugPocketDatabase(dataDir, { cloudSyncEnabled: true });
   const originalFetch = globalThis.fetch;
   const nowSeconds = Math.floor(Date.now() / 1000);
   const accessToken = [
@@ -792,7 +792,7 @@ test('restores the encrypted authenticated session after client reinitialization
 
 test('translates a Supabase 503 into PROJECT_PAUSED and halts automatic retries', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-paused-project-'));
-  const database = new BugPocketDatabase(dataDir);
+  const database = new BugPocketDatabase(dataDir, { cloudSyncEnabled: true });
   const capturedErrors: unknown[][] = [];
   const emittedStatuses: Array<import('../../shared/types').SyncRuntimeStatus | null> = [];
   const originalConsoleError = console.error;

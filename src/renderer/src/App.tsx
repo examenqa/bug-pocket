@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Bot, ChevronDown, Cloud, CloudOff, Database, ExternalLink, FileText, HelpCircle, Home, Keyboard, RefreshCw, Settings as SettingsIcon, SlidersHorizontal } from 'lucide-react';
+import { CLOUD_SYNC_ENABLED } from '../../shared/features';
 import type { ScreenshotResult, SettingsData, SyncRuntimeStatus } from '../../shared/types';
 import { QuickCaptureDraft, QuickCaptureForm } from './components/QuickCaptureForm';
 import { useSettings } from './hooks/useSettings';
@@ -111,7 +112,7 @@ const settingsNavItems = [
   { route: '/settings/ai', label: 'AI Processing', icon: Bot },
   { route: '/settings/output', label: 'Output & Templates', icon: FileText },
   { route: '/settings/storage', label: 'Storage & Backups', icon: Database },
-  { route: '/settings/sync', label: 'Cloud Sync', icon: Cloud }
+  ...(CLOUD_SYNC_ENABLED ? [{ route: '/settings/sync', label: 'Cloud Sync', icon: Cloud }] : [])
 ];
 
 const howToGuideUrl = 'https://bugpocket.app/help';
@@ -177,7 +178,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
   const [retryingSync, setRetryingSync] = useState(false);
   const activeView = shellRoute.view === 'settings' ? 'settings' : 'dashboard';
   const activeWorkspaceId = settings.currentWorkspaceId?.trim() ?? '';
-  const cloudWorkspaceActive = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activeWorkspaceId);
+  const cloudWorkspaceActive = CLOUD_SYNC_ENABLED && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activeWorkspaceId);
   const cloudProjectPaused = syncRuntimeStatus?.code === 'PROJECT_PAUSED';
 
 
@@ -186,6 +187,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
   }, [route]);
 
   useEffect(() => {
+    if (!CLOUD_SYNC_ENABLED) return;
     let mounted = true;
     const unsubscribe = window.bugPocket.onSyncStatus((status) => {
       if (mounted) setSyncRuntimeStatus(status);

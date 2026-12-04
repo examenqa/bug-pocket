@@ -1,3 +1,4 @@
+import { CLOUD_SYNC_ENABLED } from '../../shared/features';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import { normalizeSupportFeedbackPayload } from '../../shared/supportFeedback';
 
@@ -401,6 +402,9 @@ export function createSecureIpcRegistrar(
 ): SecureIpcRegistrar {
   return {
     handle(channel, listener) {
+      const cloudSyncChannel = channel.startsWith('sync:') ||
+        channel === 'settings:updateSupabaseSettings' || channel === 'settings:updateApplicationSync';
+      if (cloudSyncChannel && !CLOUD_SYNC_ENABLED) return;
       const validate = validators[channel];
       if (!validate) throw new Error(`No IPC argument schema is registered for channel '${channel}'.`);
       ipc.handle(channel, (event, ...incomingArgs) => {

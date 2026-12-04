@@ -13,8 +13,8 @@ import type { BugUpdateInput } from '../../shared/types';
 const input=(note:string, ids:number[]=[])=>({entry_type:'Bug',application_id:null,module_id:null,environment_id:null,user_role_id:null,note,attachment_ids:ids});
 function fixture() {
   const dir=mkdtempSync(join(tmpdir(),'bug-pocket-protocol-'));
-  let db=new BugPocketDatabase(dir);
-  return {get db(){return db;}, restart(){db.close();db=new BugPocketDatabase(dir);},
+  let db=new BugPocketDatabase(dir, { cloudSyncEnabled: true });
+  return {get db(){return db;}, restart(){db.close();db=new BugPocketDatabase(dir, { cloudSyncEnabled: true });},
     close(){db.close();rmSync(dir,{recursive:true,force:true});}};
 }
 const native=(db:BugPocketDatabase)=>(db as unknown as {workspaceDb:Database.Database|null;localDb:Database.Database}).workspaceDb ?? (db as unknown as {localDb:Database.Database}).localDb;
