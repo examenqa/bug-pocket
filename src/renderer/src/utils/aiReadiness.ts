@@ -1,3 +1,5 @@
+import { isAiProviderEnabled } from '../../../shared/features';
+
 // Safe configuration knowledge only: this says nothing about provider, daemon or model health.
 export type AiReadiness = { status: 'unknown' } | {
   status: 'known';
@@ -6,7 +8,7 @@ export type AiReadiness = { status: 'unknown' } | {
 };
 
 export function aiConfigurationReady(configuration: AiReadiness): boolean {
-  return configuration.status === 'known' && (configuration.hasByokKey || configuration.nativeEnabled);
+  return configuration.status === 'known' && (configuration.hasByokKey || (isAiProviderEnabled('Ollama') && configuration.nativeEnabled));
 }
 
 export function readAiReadiness(config: unknown, settings: unknown): AiReadiness {

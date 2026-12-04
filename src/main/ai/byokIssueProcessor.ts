@@ -8,7 +8,7 @@ import type { AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiIssuePro
 import type { BugPocketDatabase } from '../database';
 import { buildRendererByokAiConfig, decryptStoredApiKey } from './byokConfigResponse';
 import { resolveVerifiedTriageAttachmentPath } from './triageAttachment';
-import { normalizeByokBaseUrl } from './byokEndpoint';
+import { assertAiProviderAvailable, validateEnabledAiEndpoint } from './providerAvailability';
 
 const legacyDefaultSystemPrompts = [
   'You are a Senior QA Engineer. Analyze the user\'s text and the provided Base64 screenshot. Identify exact UI elements, button states, and error messages. You MUST generate the following details as a strict JSON object with exactly these keys:\n\ntitle: A strict limit of 50 characters maximum (5-7 words). Do not include error codes or lengthy descriptions here.\n\nbugNote: A highly detailed description of the failure and visual UI state.\n\nstepsToReproduce: You MUST write 3 to 5 numbered steps reverse-engineered from the visual context. NEVER leave this blank and NEVER use placeholders. Assume the logical journey required to reach the screen.\n\nexpectedResult: What should have happened.\n\nactualResult: What actually happened.\nDo not output any markdown outside this JSON object.',
@@ -44,14 +44,14 @@ export function saveByokAiConfig(
   database: BugPocketDatabase,
   input: AiConfigSaveInput
 ): AiByokConfig {
+  assertAiProviderAvailable(input.provider);
   // Credential removal must work even when legacy endpoint settings are invalid.
   if (input.apiKeyOperation?.action === 'clear') {
     database.clearByokAiApiKey(input.provider);
     return getByokAiConfig(database);
   }
-  const baseUrl = normalizeByokBaseUrl(input.baseUrl);
+  const baseUrl = validateEnabledAiEndpoint(input.provider, input.baseUrl);
   const modelId = input.modelId.trim();
-  if (!baseUrl) throw new AiPublicError('AI_BASE_URL_REQUIRED');
   if (!modelId) throw new AiPublicError('AI_MODEL_REQUIRED');
   let encryptedApiKey: string | null | undefined;
   if (input.apiKeyOperation?.action === 'replace') {
@@ -66,18 +66,15 @@ export function saveByokAiConfig(
 
 export async function processIssueWithByokAi(database: BugPocketDatabase, payload: AiIssueProcessPayload, signal?: AbortSignal): Promise<AiIssueProcessResult> {
   const config = getByokAiConfig(database);
-  const apiKey = decryptStoredApiKey(database.getEncryptedByokAiApiKey(config.provider), safeStorage);
-  if (!apiKey) return { success: false, provider: config.provider, error: serializeAiError(new AiPublicError('AI_KEY_NOT_CONFIGURED')) };
-
-  const baseUrl = normalizeByokBaseUrl(config.baseUrl);
-  const modelId = config.modelId.trim() || (config.provider === 'Gemini' ? GEMINI_MODEL_CASCADE[0] : '');
-  if (!baseUrl) return { success: false, provider: config.provider, error: serializeAiError(new AiPublicError('AI_BASE_URL_REQUIRED')) };
-  if (!modelId) return { success: false, provider: config.provider, error: serializeAiError(new AiPublicError('AI_MODEL_REQUIRED')) };
-
-  const systemPrompt = normalizeSystemPrompt(config.customSystemPrompt);
-  const userPrompt = buildIssuePrompt(payload);
-
   try {
+    const baseUrl = validateEnabledAiEndpoint(config.provider, config.baseUrl);
+    const apiKey = decryptStoredApiKey(database.getEncryptedByokAiApiKey(config.provider), safeStorage);
+    if (!apiKey) throw new AiPublicError('AI_KEY_NOT_CONFIGURED');
+    const modelId = config.modelId.trim() || (config.provider === 'Gemini' ? GEMINI_MODEL_CASCADE[0] : '');
+    if (!modelId) throw new AiPublicError('AI_MODEL_REQUIRED');
+
+    const systemPrompt = normalizeSystemPrompt(config.customSystemPrompt);
+    const userPrompt = buildIssuePrompt(payload);
     const output = await callOpenAiCompatibleChatWithFallback({
       apiKey,
       baseUrl,
@@ -96,12 +93,11 @@ export async function processIssueWithByokAi(database: BugPocketDatabase, payloa
 }
 export async function triageBugWithByokAi(database: BugPocketDatabase, bugData: unknown, signal?: AbortSignal, dispatchGuard?: AiDispatchGuard): Promise<string> {
   const config = getByokAiConfig(database);
+  const baseUrl = validateEnabledAiEndpoint(config.provider, config.baseUrl);
   const apiKey = decryptStoredApiKey(database.getEncryptedByokAiApiKey(config.provider), safeStorage);
   if (!apiKey) throw new AiPublicError('AI_KEY_NOT_CONFIGURED');
 
-  const baseUrl = normalizeByokBaseUrl(config.baseUrl);
   const modelId = config.modelId.trim() || (config.provider === 'Gemini' ? GEMINI_MODEL_CASCADE[0] : '');
-  if (!baseUrl) throw new AiPublicError('AI_BASE_URL_REQUIRED');
   if (!modelId) throw new AiPublicError('AI_MODEL_REQUIRED');
 
   const systemPrompt = normalizeSystemPrompt(config.customSystemPrompt);

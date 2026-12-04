@@ -88,7 +88,7 @@ export function useAiTriage({
       if (!monitor.isCurrent(configuration)) throw new Error('Could not read current AI configuration. Please retry.');
       if (!aiConfigurationReady(configuration)) {
         setAiStatus('idle');
-        showToast('Configure an AI API key or enable native Ollama in Settings.', 'error');
+        showToast('Configure a Gemini API key in Settings.', 'error');
         return;
       }
       const result = await abortable(window.bugPocket.triageBug({

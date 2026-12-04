@@ -6,6 +6,8 @@ import { runInNewContext } from 'node:vm';
 import compiler from 'typescript';
 import { AiPublicError, parseAiErrorCode, serializeAiError } from '../../shared/aiError';
 import { DEFAULT_OLLAMA_MODEL_NAME, normalizeOllamaModelName } from '../../shared/ollamaModel';
+import { assertAiProviderAvailable, assertConfiguredAiTriageAvailable } from './providerAvailability';
+import { GEMINI_BASE_URL } from '../../shared/features';
 import { assertWorkspaceWriteAccess } from '../ipc/workspaceWriteAccess';
 import { createTriageDispatchGuard } from './triageDispatchGuard';
 import { createIpcArgumentValidators } from '../ipc/secureIpc';
@@ -113,9 +115,9 @@ test('native IPC arguments allow unchanged model sentinel and retain type/length
 function dispatchFixture(hasKey: boolean, nativeEnabled: boolean, byokError?: Error) {
   const calls = { byok: 0, native: 0 };
   const api = productionFunctions(['triageBugWithConfiguredAi', 'normalizeOllamaTriageResult'], {
-    AiPublicError, parseAiErrorCode,
+    AiPublicError, parseAiErrorCode, assertAiProviderAvailable,
     db: { getAiTriageEnabled: () => nativeEnabled, getOllamaModelName: () => 'retained:7b' },
-    getByokAiConfig: () => ({ hasApiKey: hasKey }),
+    getByokAiConfig: () => ({ provider: 'Gemini', hasApiKey: hasKey }),
     triageBugWithByokAi: async () => { calls.byok++; if (byokError) throw byokError; return 'BYOK'; },
     resolveVerifiedTriageAttachmentPath: () => undefined,
     triageBugWithOllama: async () => { calls.native++; return { success: true, result: { bug_title: 'Native', refined_summary: 'Local' } }; }
@@ -123,19 +125,20 @@ function dispatchFixture(hasKey: boolean, nativeEnabled: boolean, byokError?: Er
   return { calls, dispatch: () => api.triageBugWithConfiguredAi({ note: 'synthetic' }, new AbortController().signal) };
 }
 
-test('main routing remains BYOK-first across the diagnosed key/native state table', async () => {
+test('main routing sends only Gemini regardless of stored native enablement', async () => {
   for (const [key, native] of [[true, true], [true, false], [false, true], [false, false]] as const) {
     const fixture = dispatchFixture(key, native);
-    if (!key && !native) await assert.rejects(fixture.dispatch(), error => parseAiErrorCode(serializeAiError(error)) === 'AI_NOT_CONFIGURED');
-    else await fixture.dispatch();
-    assert.deepEqual(fixture.calls, { byok: key ? 1 : 0, native: !key && native ? 1 : 0 });
+    if (key) await fixture.dispatch();
+    else await assert.rejects(fixture.dispatch(), error =>
+      parseAiErrorCode(serializeAiError(error)) === (native ? 'AI_PROVIDER_UNAVAILABLE' : 'AI_NOT_CONFIGURED'));
+    assert.deepEqual(fixture.calls, { byok: key ? 1 : 0, native: 0 });
   }
 });
 
 test('stored revoked or undecryptable BYOK failures never switch to native', async () => {
   const config = buildRendererByokAiConfig({
-    getByokAiProvider: () => 'OpenAI', getEncryptedByokAiApiKeys: () => ({ OpenAI: 'synthetic-ciphertext' }),
-    getByokAiBaseUrl: () => 'https://synthetic.invalid/v1', getByokAiModelId: () => 'synthetic', getByokAiCustomSystemPrompt: () => ''
+    getByokAiProvider: () => 'Gemini', getEncryptedByokAiApiKeys: () => ({ Gemini: 'synthetic-ciphertext' }),
+    getByokAiBaseUrl: () => GEMINI_BASE_URL, getByokAiModelId: () => 'synthetic', getByokAiCustomSystemPrompt: () => ''
   });
   assert.equal(config.hasApiKey, true);
   assert.equal(decryptStoredApiKey('synthetic-ciphertext', { isEncryptionAvailable: () => true, decryptString: () => { throw new Error('synthetic decrypt failure'); } }), '');
@@ -168,8 +171,12 @@ function authorizedHandler(workspace: string | null, canWrite: boolean, hasKey: 
   const { handler } = evaluate(`exports.handler = ${handlers[0]};`, {
     assertAppAcceptingMutations: () => { calls.lifecycle++; },
     assertCurrentWorkspaceWriteAccess: access.assertCurrentWorkspaceWriteAccess,
-    createTriageDispatchGuard, shutdownInProgress: false,
-    db: { getCurrentWorkspaceId: () => workspace, getWorkspacePermissions: () => ({ canWrite }) },
+    createTriageDispatchGuard, assertConfiguredAiTriageAvailable, shutdownInProgress: false,
+    db: {
+      getCurrentWorkspaceId: () => workspace, getWorkspacePermissions: () => ({ canWrite }),
+      getByokAiProvider: () => 'Gemini', getByokAiBaseUrl: () => GEMINI_BASE_URL,
+      getEncryptedByokAiApiKeys: () => hasKey ? { Gemini: 'ciphertext' } : {}, getAiTriageEnabled: () => true
+    },
     operationBarrier: { isInMaintenance: false, acquire: (work: () => unknown) => { calls.barrier++; return work(); } },
     aiRequests: { run: (_sender: number, _request: string, work: (signal: AbortSignal) => unknown) => { calls.registry++; return work(new AbortController().signal); } },
     triageBugWithConfiguredAi: routing.dispatch
@@ -190,12 +197,13 @@ test('main triage preserves writable custom-role and local/no-workspace behavior
   for (const [workspace, canWrite] of [['synthetic-workspace', true], [null, false]] as const) {
     for (const hasKey of [false, true]) {
       const fixture = authorizedHandler(workspace, canWrite, hasKey);
-      await fixture.invoke();
+      if (hasKey) await fixture.invoke();
+      else await assert.rejects(fixture.invoke(), error => parseAiErrorCode(serializeAiError(error)) === 'AI_PROVIDER_UNAVAILABLE');
       assert.equal(fixture.calls.lifecycle, 1);
       assert.equal(fixture.calls.permission, workspace ? 1 : 0);
       assert.equal(fixture.calls.registry, 1);
       assert.equal(fixture.calls.barrier, 1);
-      assert.deepEqual(fixture.routeCalls, { byok: hasKey ? 1 : 0, native: hasKey ? 0 : 1 });
+      assert.deepEqual(fixture.routeCalls, { byok: hasKey ? 1 : 0, native: 0 });
     }
   }
 });

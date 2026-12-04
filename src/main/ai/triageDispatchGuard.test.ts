@@ -11,12 +11,13 @@ import { OperationBarrier } from '../OperationBarrier';
 import { AiPublicError, parseAiErrorCode, serializeAiError, getAiErrorMessage } from '../../shared/aiError';
 import { AiCancelledError, AiTimeoutError, withAiDeadline } from '../../shared/aiRequest';
 import { normalizeOllamaModelName } from '../../shared/ollamaModel';
-import { normalizeByokBaseUrl } from './byokEndpoint';
+import { assertAiProviderAvailable, validateEnabledAiEndpoint } from './providerAvailability';
+import { GEMINI_BASE_URL } from '../../shared/features';
 import { parseErrorForUI } from '../../renderer/src/utils/errors';
 
 const privateWorkspace = 'SYNTHETIC_WORKSPACE_NOT_PUBLIC';
 const deniedWire = '{"code":"AI_TRIAGE_BLOCKED"}';
-const input = { apiKey: 'synthetic-key', baseUrl: 'https://synthetic.invalid/v1', modelId: 'primary', provider: 'Gemini' as const, systemPrompt: '', userPrompt: '' };
+const input = { apiKey: 'synthetic-key', baseUrl: GEMINI_BASE_URL, modelId: 'primary', provider: 'Gemini' as const, systemPrompt: '', userPrompt: '' };
 function state(workspace: string | null = privateWorkspace, write = true) {
   const current = { workspace, write, shutdown: false, maintenance: false };
   let permissionReads = 0;
@@ -69,7 +70,7 @@ function byok() {
   return production('./byokIssueProcessor.ts', ['triageBugWithByokAi'], {
     getByokAiConfig: () => ({ provider: 'Gemini', baseUrl: input.baseUrl, modelId: input.modelId, customSystemPrompt: '' }),
     decryptStoredApiKey: () => 'synthetic-key', safeStorage: {}, AiPublicError,
-    normalizeByokBaseUrl, GEMINI_MODEL_CASCADE,
+    validateEnabledAiEndpoint, GEMINI_MODEL_CASCADE,
     normalizeSystemPrompt: () => '', buildTriagePrompt: () => 'synthetic note', readBugImageDataUrl: () => undefined,
     callOpenAiCompatibleChatWithFallback, extractJsonObjectString: (value: string) => value
   }).triageBugWithByokAi;
@@ -214,16 +215,18 @@ test('allowed native uses the effective deadline signal after preparation', asyn
   }
 });
 
-test('main configured routing forwards the same captured guard to each provider path without native fallback', async () => {
+test('main configured routing forwards the captured guard to Gemini and blocks the native fallback', async () => {
   for (const hasKey of [true, false]) {
     const fixture = state(), signal = new AbortController().signal; let byokCalls = 0, nativeCalls = 0;
     const api = production('../index.ts', ['triageBugWithConfiguredAi', 'normalizeOllamaTriageResult'], {
-      db: { getAiTriageEnabled: () => true, getOllamaModelName: () => 'test:1' }, getByokAiConfig: () => ({ hasApiKey: hasKey }),
-      AiPublicError, parseAiErrorCode, resolveVerifiedTriageAttachmentPath: () => undefined,
+      db: { getAiTriageEnabled: () => true, getOllamaModelName: () => 'test:1' }, getByokAiConfig: () => ({ provider: 'Gemini', hasApiKey: hasKey }),
+      assertAiProviderAvailable, AiPublicError, parseAiErrorCode, resolveVerifiedTriageAttachmentPath: () => undefined,
       triageBugWithByokAi: async (_db: unknown, _payload: unknown, s: AbortSignal, g: AiDispatchGuard) => { byokCalls++; assert.equal(s, signal); assert.equal(g, fixture.guard); throw new AiPublicError('AI_TRIAGE_BLOCKED'); },
       triageBugWithOllama: async (_payload: unknown, _model: unknown, _image: unknown, s: AbortSignal, g: AiDispatchGuard) => { nativeCalls++; assert.equal(s, signal); assert.equal(g, fixture.guard); return { success: false, error: deniedWire }; }
     });
-    await assert.rejects(api.triageBugWithConfiguredAi({}, signal, fixture.guard), blocked);
-    assert.equal(byokCalls, hasKey ? 1 : 0); assert.equal(nativeCalls, hasKey ? 0 : 1);
+    await assert.rejects(api.triageBugWithConfiguredAi({}, signal, fixture.guard),
+      hasKey ? blocked : error => parseAiErrorCode(serializeAiError(error)) === 'AI_PROVIDER_UNAVAILABLE');
+    assert.equal(byokCalls, hasKey ? 1 : 0);
+    assert.equal(nativeCalls, 0);
   }
 });

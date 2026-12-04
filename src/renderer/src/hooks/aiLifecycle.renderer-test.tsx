@@ -19,7 +19,7 @@ window.bugPocket={onSettingsChanged:()=>()=>{},getSettings:async()=>settings,onA
 function Host(){const [bug,setBug]=useState<BugDetails|null>(initial);ref=useRef(bug);current=bug;setReport=setBug;api=useAiTriage({bug,bugRef:ref,settings,developerReadOnly:false,setBug,markDirty:()=>{dirty++;},showToast:message=>{toasts.push(message);}});return <span>{bug?.title}</span>;}
 async function verifySelectedProviderCredentialRemoval() {
  const container = document.createElement('div'); document.body.append(container);
- const saved: AiByokConfig = { provider: 'Custom/Local', baseUrl: 'http://localhost:11434/v1', modelId: 'saved-model', customSystemPrompt: 'saved prompt', hasApiKey: true, configuredProviders: { 'Custom/Local': true, OpenAI: true, OpenRouter: false, Gemini: false, Grok: false } };
+ const saved: AiByokConfig = { provider: 'Custom/Local', baseUrl: 'http://localhost:11434/v1', modelId: 'saved-model', customSystemPrompt: 'saved prompt', hasApiKey: true, configuredProviders: { 'Custom/Local': true, OpenAI: true, OpenRouter: false, Gemini: true, Grok: false } };
  const original = JSON.parse(JSON.stringify(saved)) as AiByokConfig;
  const calls: AiConfigSaveInput[] = []; let refreshes = 0;
  window.bugPocket = { onSettingsChanged: () => () => {}, getSettings: async () => settings, getAiConfig: async () => ({ ...saved, configuredProviders: { ...saved.configuredProviders } }), saveAiConfig: async (input: AiConfigSaveInput) => { calls.push(input); saved.configuredProviders = { ...saved.configuredProviders, [input.provider]: false }; return { ...saved, configuredProviders: { ...saved.configuredProviders } }; } } as unknown as typeof window.bugPocket;
@@ -27,7 +27,8 @@ async function verifySelectedProviderCredentialRemoval() {
  try {
   await act(async () => root.render(<AiSettings mutationReady refresh={async () => { refreshes++; }} />));
   const provider = container.querySelector('select')!;
-  await act(async () => { provider.value = 'OpenAI'; provider.dispatchEvent(new Event('change', { bubbles: true })); });
+  equal(Array.from(provider.options, option => option.value), ['Gemini'], 'v1 exposes only Gemini even with a stored custom provider');
+  equal(container.textContent?.includes('Native Ollama'), false, 'native settings are hidden');
   const inputs = container.querySelectorAll<HTMLInputElement>('.ai-processing-grid input');
   const prompt = container.querySelector('textarea')!;
   const key = container.querySelector<HTMLInputElement>('#ai-api-key-input')!;
@@ -35,22 +36,22 @@ async function verifySelectedProviderCredentialRemoval() {
   await act(async () => button('Edit Context').click());
   await act(async () => {
    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-   setValue.call(inputs[0], 'https://draft.example.test/v1'); inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+   equal(inputs[0].readOnly, true, 'a custom endpoint cannot be entered');
    setValue.call(inputs[1], 'unsaved-model'); inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
    setValue.call(key, 'discard-this-unsaved-key'); key.dispatchEvent(new Event('input', { bubbles: true }));
    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(prompt, 'unsaved prompt'); prompt.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await act(async () => button('Clear Key').click());
-  equal(provider.value, 'OpenAI', 'clear preserves the selected provider instead of jumping to the persisted provider');
-  equal(inputs[0].value, 'https://draft.example.test/v1', 'clear preserves the draft endpoint');
+  equal(provider.value, 'Gemini', 'clear preserves the selected provider instead of jumping to the persisted provider');
+  equal(inputs[0].value, 'https://generativelanguage.googleapis.com/v1beta/openai', 'clear preserves the Gemini endpoint');
   equal(inputs[1].value, 'unsaved-model', 'clear preserves the draft model');
   equal(prompt.value, 'unsaved prompt', 'clear preserves the draft prompt');
   equal(prompt.readOnly, false, 'clear preserves prompt editing state');
   equal(key.value, '', 'clear discards transient replacement credentials');
   equal(button('Clear Key').disabled, true, 'cleared provider has no saved key');
-  equal(container.textContent?.includes('OpenAI API key cleared.'), true, 'success identifies the selected provider');
-  equal(calls, [{ provider: 'OpenAI', baseUrl: '', modelId: '', apiKeyOperation: { action: 'clear' }, customSystemPrompt: '' }], 'clear sends only the selected key operation without draft settings or credentials');
-  equal(saved, { ...original, configuredProviders: { ...original.configuredProviders, OpenAI: false } }, 'clear leaves persisted active settings and other provider keys unchanged');
+  equal(container.textContent?.includes('Gemini API key cleared.'), true, 'success identifies the selected provider');
+  equal(calls, [{ provider: 'Gemini', baseUrl: '', modelId: '', apiKeyOperation: { action: 'clear' }, customSystemPrompt: '' }], 'clear sends only the selected key operation without draft settings or credentials');
+  equal(saved, { ...original, configuredProviders: { ...original.configuredProviders, Gemini: false } }, 'clear leaves persisted active settings and other provider keys unchanged');
   equal(refreshes, 1, 'clear refreshes settings');
   await act(async () => button('Cancel').click());
   equal(prompt.value, original.customSystemPrompt, 'clear preserves the pre-edit prompt for Cancel');
@@ -60,16 +61,15 @@ async function verifySelectedProviderCredentialRemoval() {
 async function verifyCredentialRemoval() {
  const container = document.createElement('div'); document.body.append(container);
  for (const scenario of ['insecure legacy', 'empty', 'overlong']) {
-  const saved: AiByokConfig = { provider: 'Custom/Local', baseUrl: 'http://remote.example.test/v1', modelId: 'saved-model', customSystemPrompt: 'saved prompt', hasApiKey: true, configuredProviders: { 'Custom/Local': true, OpenAI: true, OpenRouter: false, Gemini: false, Grok: false } };
+  const saved: AiByokConfig = { provider: 'Gemini', baseUrl: 'http://remote.example.test/v1', modelId: 'saved-model', customSystemPrompt: 'saved prompt', hasApiKey: true, configuredProviders: { 'Custom/Local': true, OpenAI: true, OpenRouter: false, Gemini: true, Grok: false } };
   const calls: AiConfigSaveInput[] = []; let refreshes = 0;
-  window.bugPocket = { onSettingsChanged: () => () => {}, getSettings: async () => settings, getAiConfig: async () => saved, saveAiConfig: async (input: AiConfigSaveInput) => { calls.push(input); return { ...saved, hasApiKey: false, configuredProviders: { ...saved.configuredProviders, 'Custom/Local': false } }; } } as unknown as typeof window.bugPocket;
+  window.bugPocket = { onSettingsChanged: () => () => {}, getSettings: async () => settings, getAiConfig: async () => saved, saveAiConfig: async (input: AiConfigSaveInput) => { calls.push(input); return { ...saved, hasApiKey: false, configuredProviders: { ...saved.configuredProviders, Gemini: false } }; } } as unknown as typeof window.bugPocket;
   const root = createRoot(container);
   try {
    await act(async () => root.render(<AiSettings mutationReady refresh={async () => { refreshes++; }} />));
    const inputs = container.querySelectorAll<HTMLInputElement>('.ai-processing-grid input');
    await act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-    setValue.call(inputs[0], scenario === 'empty' ? '' : scenario === 'overlong' ? 'x'.repeat(2049) : 'http://remote.example.test/v1'); inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
     setValue.call(inputs[1], scenario === 'overlong' ? 'x'.repeat(501) : ''); inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
    });
    const clear = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Clear'));
@@ -81,7 +81,7 @@ async function verifyCredentialRemoval() {
    equal(calls[0].modelId, '', 'clear omits irrelevant model edits');
    equal(calls[0].customSystemPrompt, '', 'clear omits irrelevant prompt edits');
    equal(refreshes, 1, 'successful clear refreshes settings');
-   equal(inputs[0].value, scenario === 'empty' ? '' : scenario === 'overlong' ? 'x'.repeat(2049) : 'http://remote.example.test/v1', 'draft endpoint remains after clear');
+   equal(inputs[0].value, 'https://generativelanguage.googleapis.com/v1beta/openai', 'invalid stored endpoint is never offered');
    equal(inputs[1].value, scenario === 'overlong' ? 'x'.repeat(501) : '', 'draft model remains after clear');
    equal(container.textContent?.includes('API key cleared.'), true, 'clear success is visible');
    passed.push(`AI settings clears credentials with ${scenario} endpoint/model fields`);

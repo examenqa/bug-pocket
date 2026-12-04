@@ -2,6 +2,7 @@
 const aiErrorMessages = {
   AI_FAILED: 'AI processing failed. Please check your AI settings and retry.',
   AI_TRIAGE_BLOCKED: 'AI triage is unavailable. Check workspace access and app state, then retry.',
+  AI_PROVIDER_UNAVAILABLE: 'This AI provider is not available in this version.',
   AI_AUTH: 'Invalid API Key. Please check your AI Settings.',
   AI_CREDITS: 'API Key lacks sufficient funds or credits.',
   AI_FORBIDDEN: 'The AI account does not have access to this request. Check its permissions.',
@@ -10,7 +11,7 @@ const aiErrorMessages = {
   AI_SERVER: 'AI Provider is currently experiencing server issues.',
   AI_CONNECTION: 'Could not connect to the AI provider. Check the endpoint and connection.',
   AI_KEY_NOT_CONFIGURED: 'AI API key is not configured. Add one in Settings > AI Processing.',
-  AI_NOT_CONFIGURED: 'AI triage is not configured. Add a BYOK API key or enable local Ollama triage in Settings.',
+  AI_NOT_CONFIGURED: 'AI triage is not configured. Add a Gemini API key in Settings.',
   AI_BASE_URL_REQUIRED: 'AI Base URL is required.',
   AI_BASE_URL_INVALID: 'AI Base URL must use HTTPS. HTTP is allowed only for localhost or a loopback IP address.',
   AI_BASE_URL_CREDENTIALS: 'AI Base URL must not contain credentials. Use the API Key field instead.',

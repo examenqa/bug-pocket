@@ -1,5 +1,6 @@
 import { AiRequestRegistry } from './ai/aiRequestRegistry';
 import { createTriageDispatchGuard, type AiDispatchGuard } from './ai/triageDispatchGuard';
+import { assertAiProviderAvailable, assertConfiguredAiTriageAvailable } from './ai/providerAvailability';
 import { AiPublicError, parseAiErrorCode } from '../shared/aiError';
 import type { CaptureContext } from '../shared/types';
 import { DetailsFlushGate } from './detailsFlush';
@@ -935,9 +936,11 @@ async function discardPendingQuickScreenshot(): Promise<void> {
 async function triageBugWithConfiguredAi(bugData: unknown, signal: AbortSignal, dispatchGuard: AiDispatchGuard): Promise<string> {
   const verifiedPayload = bugData as AiTriageBugPayload;
   const byokConfig = getByokAiConfig(db);
+  assertAiProviderAvailable(byokConfig.provider);
   if (byokConfig.hasApiKey) return triageBugWithByokAi(db, verifiedPayload, signal, dispatchGuard);
 
   if (db.getAiTriageEnabled()) {
+    assertAiProviderAvailable('Ollama');
     const verifiedImagePath = resolveVerifiedTriageAttachmentPath(db, verifiedPayload);
     const localResult = await triageBugWithOllama(verifiedPayload, db.getOllamaModelName(), verifiedImagePath, signal, dispatchGuard);
     // This result comes from our native adapter, which emits only owned error codes.
@@ -1025,7 +1028,10 @@ function registerIpc(): void {
   secureIpc.handle('settings:updateJiraWorkspaceUrl', (_event, value: string) => mutateSettings(() => db.updateJiraWorkspaceUrl(value)));
   secureIpc.handle('settings:updateAutoBackupDirectoryPath', (_event, value: string) => mutateSettings(() => db.updateAutoBackupDirectoryPath(value)));
   secureIpc.handle('settings:updateQuickCaptureAnnotationReview', (_event, enabled: boolean) => mutateSettings(() => db.updateQuickCaptureAnnotationReview(enabled)));
-  secureIpc.handle('settings:updateAiTriageOptions', (_event, enabled: boolean, modelName: string) => mutateSettings(() => db.updateAiTriageOptions(enabled, modelName)));
+  secureIpc.handle('settings:updateAiTriageOptions', (_event, enabled: boolean, modelName: string) => {
+    assertAiProviderAvailable('Ollama');
+    return mutateSettings(() => db.updateAiTriageOptions(enabled, modelName));
+  });
   registerGetByokAiConfigIpc(secureIpc, () => getByokAiConfig(db));
   secureIpc.handle('save-ai-config', (_event, input: AiConfigSaveInput) =>
     mutateSettings(() => saveByokAiConfig(db, input))
@@ -1248,7 +1254,10 @@ function registerIpc(): void {
       isShuttingDown: () => shutdownInProgress,
       isInMaintenance: () => operationBarrier.isInMaintenance
     });
-    return operationBarrier.acquire(() => aiRequests.run(event.sender.id, requestId, signal => triageBugWithConfiguredAi(bugData, signal, dispatchGuard)));
+    return operationBarrier.acquire(() => aiRequests.run(event.sender.id, requestId, signal => {
+      assertConfiguredAiTriageAvailable(db);
+      return triageBugWithConfiguredAi(bugData, signal, dispatchGuard);
+    }));
   });
   secureIpc.handle('ai:processIssueWithByok', (event, payload: AiIssueProcessPayload, requestId: string) => {
     assertAppAcceptingMutations();

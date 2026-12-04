@@ -5,6 +5,8 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
 const {
   callOpenAiCompatibleChatWithFallback,
   extractJsonObjectString,
+  processIssueWithByokAi,
+  triageBugWithByokAi,
   saveByokAiConfig
 }: typeof import('./byokIssueProcessor') = require('./byokIssueProcessor.ts');
 
@@ -12,7 +14,7 @@ test('rejects an insecure saved endpoint before replacing credentials or updatin
   let writes = 0;
   const database = { updateByokAiConfig: () => { writes += 1; } };
   assert.throws(() => saveByokAiConfig(database as never, {
-    provider: 'Custom/Local',
+    provider: 'Gemini',
     baseUrl: 'http://remote.example.test/v1',
     modelId: 'configured-model',
     customSystemPrompt: '',
@@ -36,11 +38,11 @@ test('incomplete configuration cannot replace persisted credentials or settings'
     for (const fields of [
       { baseUrl: '', modelId: 'new-model' },
       { baseUrl: '  ', modelId: 'new-model' },
-      { baseUrl: 'https://example.test/v2', modelId: '' },
-      { baseUrl: 'https://example.test/v2', modelId: '  ' }
+      { baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', modelId: '' },
+      { baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', modelId: '  ' }
     ]) {
       assert.throws(() => saveByokAiConfig(database, {
-        provider: 'Custom/Local', ...fields, customSystemPrompt: 'new-prompt',
+        provider: 'Gemini', ...fields, customSystemPrompt: 'new-prompt',
         apiKeyOperation: { action: 'replace', value: 'replacement-secret' }
       }), /required|not configured/i);
       assert.deepEqual(snapshot(), before, 'invalid configuration must not mutate saved settings or ciphertext');
@@ -143,23 +145,23 @@ for (const legacyOnly of [false, true]) {
     const directory = mkdtempSync(join(tmpdir(), 'bug-pocket-ai-key-clear-'));
     let database = new BugPocketDatabase(directory);
     try {
-      database.updateByokAiConfig('Custom/Local', 'http://remote.example.test/v1', 'old-model', legacyOnly ? undefined : 'current-ciphertext', 'old-prompt');
+      database.updateByokAiConfig('Gemini', 'http://remote.example.test/v1', 'old-model', legacyOnly ? undefined : 'current-ciphertext', 'old-prompt');
       const connection = (database as unknown as { localDb: import('better-sqlite3').Database }).localDb;
       connection.prepare('UPDATE app_settings SET value = ? WHERE key = ?').run('legacy-ciphertext', 'byok_ai_api_key_encrypted');
-      assert.ok(database.getEncryptedByokAiApiKey('Custom/Local'));
+      assert.ok(database.getEncryptedByokAiApiKey('Gemini'));
 
       const result = saveByokAiConfig(database, {
-        provider: 'Custom/Local', baseUrl: legacyOnly ? '' : 'http://remote.example.test/v1', modelId: '', customSystemPrompt: '',
+        provider: 'Gemini', baseUrl: legacyOnly ? '' : 'http://remote.example.test/v1', modelId: '', customSystemPrompt: '',
         apiKeyOperation: { action: 'clear' }
       });
       assert.equal(result.hasApiKey, false);
-      assert.equal(database.getEncryptedByokAiApiKey('Custom/Local'), '');
+      assert.equal(database.getEncryptedByokAiApiKey('Gemini'), '');
       assert.equal(database.getByokAiBaseUrl(), 'http://remote.example.test/v1', 'key removal does not rewrite unrelated saved configuration');
       assert.equal(database.getByokAiModelId(), 'old-model');
       assert.equal(database.getByokAiCustomSystemPrompt(), 'old-prompt');
       database.close();
       database = new BugPocketDatabase(directory);
-      assert.equal(database.getEncryptedByokAiApiKey('Custom/Local'), '', 'cleared credentials must stay cleared after restart');
+      assert.equal(database.getEncryptedByokAiApiKey('Gemini'), '', 'cleared credentials must stay cleared after restart');
     } finally {
       database.close();
       rmSync(directory, { force: true, recursive: true });
@@ -175,17 +177,61 @@ test('clearing one provider retains other provider keys, including a retained le
   const directory = mkdtempSync(join(tmpdir(), 'bug-pocket-ai-key-preserve-'));
   const database = new BugPocketDatabase(directory);
   try {
-    database.updateByokAiConfig('Custom/Local', 'http://localhost:11434/v1', 'local-model', undefined, 'prompt');
+    database.updateByokAiConfig('Gemini', 'http://localhost:11434/v1', 'local-model', undefined, 'prompt');
     const connection = (database as unknown as { localDb: import('better-sqlite3').Database }).localDb;
     connection.prepare('UPDATE app_settings SET value = ? WHERE key = ?').run('legacy-ciphertext', 'byok_ai_api_key_encrypted');
     database.clearByokAiApiKey('OpenAI');
-    assert.equal(database.getEncryptedByokAiApiKey('Custom/Local'), 'legacy-ciphertext');
+    assert.equal(database.getEncryptedByokAiApiKey('Gemini'), 'legacy-ciphertext');
 
     database.updateByokAiConfig('OpenAI', 'https://api.openai.com/v1', 'openai-model', 'other-ciphertext', 'prompt');
-    saveByokAiConfig(database, { provider: 'Custom/Local', baseUrl: '', modelId: '', customSystemPrompt: '', apiKeyOperation: { action: 'clear' } });
-    assert.equal(database.getEncryptedByokAiApiKey('Custom/Local'), '');
+    saveByokAiConfig(database, { provider: 'Gemini', baseUrl: '', modelId: '', customSystemPrompt: '', apiKeyOperation: { action: 'clear' } });
+    assert.equal(database.getEncryptedByokAiApiKey('Gemini'), '');
     assert.equal(database.getEncryptedByokAiApiKey('OpenAI'), 'other-ciphertext');
   } finally {
+    database.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('disabled stored providers and Gemini-labelled custom endpoints cannot send or change credentials', async () => {
+  const { BugPocketDatabase } = require('../database.ts') as typeof import('../database');
+  const { parseAiErrorCode, serializeAiError } = require('../../shared/aiError') as typeof import('../../shared/aiError');
+  const { GEMINI_BASE_URL } = require('../../shared/features') as typeof import('../../shared/features');
+  const { mkdtempSync, rmSync } = require('node:fs') as typeof import('node:fs');
+  const { tmpdir } = require('node:os') as typeof import('node:os');
+  const { join } = require('node:path') as typeof import('node:path');
+  const directory = mkdtempSync(join(tmpdir(), 'bug-pocket-v1-disabled-ai-'));
+  const database = new BugPocketDatabase(directory);
+  const connection = (database as unknown as { localDb: import('better-sqlite3').Database }).localDb;
+  const setValue = connection.prepare('UPDATE app_settings SET value = ? WHERE key = ?');
+  const snapshot = () => connection.prepare('SELECT key, value FROM app_settings ORDER BY key').all();
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  const unavailable = (error: unknown) => parseAiErrorCode(serializeAiError(error)) === 'AI_PROVIDER_UNAVAILABLE';
+  try {
+    globalThis.fetch = async () => { requests++; throw new Error('unexpected fetch'); };
+    for (const provider of ['OpenAI', 'OpenRouter', 'Grok', 'Custom/Local', 'Gemini'] as const) {
+      // A disabled provider stays disabled even if its stored URL points to Gemini.
+      const baseUrl = provider === 'Gemini' ? 'https://example.test/v1' : GEMINI_BASE_URL;
+      database.updateByokAiConfig(provider, baseUrl, 'model', undefined, '');
+      for (const legacy of [false, true]) {
+        setValue.run(legacy ? '{}' : JSON.stringify({ [provider]: 'ciphertext' }), 'byok_ai_api_keys_encrypted');
+        setValue.run(legacy ? 'legacy-ciphertext' : '', 'byok_ai_api_key_encrypted');
+        const before = snapshot();
+        const format = await processIssueWithByokAi(database, { rawInput: 'example', taxonomy: {} });
+        assert.equal(format.success, false);
+        assert.equal(parseAiErrorCode(format.error), 'AI_PROVIDER_UNAVAILABLE');
+        await assert.rejects(triageBugWithByokAi(database, { note: 'example' }), unavailable);
+        assert.throws(() => saveByokAiConfig(database, { provider, baseUrl, modelId: 'model', customSystemPrompt: '' }), unavailable);
+        if (provider !== 'Gemini') {
+          assert.throws(() => saveByokAiConfig(database, { provider, baseUrl, modelId: '', customSystemPrompt: '', apiKeyOperation: { action: 'clear' } }), unavailable);
+        }
+        assert.deepEqual(snapshot(), before);
+      }
+    }
+    assert.equal(requests, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
     database.close();
     rmSync(directory, { recursive: true, force: true });
   }

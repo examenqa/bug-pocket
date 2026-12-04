@@ -17,7 +17,7 @@ for (const nativeEnabled of [false, true]) {
       const hasByokKey = credential !== 'absent';
       const configuration = readAiReadiness({ hasApiKey: hasByokKey }, { aiTriageEnabled: nativeEnabled });
       assert.deepEqual(configuration, { status: 'known', hasByokKey, nativeEnabled });
-      assert.equal(aiConfigurationReady(configuration), hasByokKey || nativeEnabled);
+      assert.equal(aiConfigurationReady(configuration), hasByokKey);
     });
   }
 }

@@ -12,7 +12,8 @@ import { parseErrorForUI } from '../../renderer/src/utils/errors';
 import { AiRequestRegistry } from './aiRequestRegistry';
 import { normalizeOllamaModelName } from '../../shared/ollamaModel';
 import { buildRendererByokAiConfig, decryptStoredApiKey } from './byokConfigResponse';
-import { normalizeByokBaseUrl } from './byokEndpoint';
+import { assertAiProviderAvailable, validateEnabledAiEndpoint } from './providerAvailability';
+import { GEMINI_BASE_URL } from '../../shared/features';
 import { callOpenAiCompatibleChatWithFallback, GEMINI_MODEL_CASCADE } from './openAiCompatibleChat';
 
 // Only the Electron-dependent source is isolated. The compiler selects exact AST
@@ -96,10 +97,10 @@ async function isolated<T>(fetcher: () => FakeResponse | Promise<FakeResponse>, 
 
 function database(hasKey = true) {
   return {
-    getByokAiProvider: (): AiProvider => 'OpenAI',
-    getEncryptedByokAiApiKeys: () => ({ OpenAI: hasKey ? 'synthetic-ciphertext' : '' }),
+    getByokAiProvider: (): AiProvider => 'Gemini',
+    getEncryptedByokAiApiKeys: () => ({ Gemini: hasKey ? 'synthetic-ciphertext' : '' }),
     getEncryptedByokAiApiKey: () => hasKey ? 'synthetic-ciphertext' : '',
-    getByokAiBaseUrl: () => 'https://synthetic.invalid/v1',
+    getByokAiBaseUrl: () => GEMINI_BASE_URL,
     getByokAiModelId: () => 'synthetic-model',
     getByokAiCustomSystemPrompt: () => 'Return JSON.',
     getAiTriageEnabled: () => true,
@@ -120,7 +121,7 @@ function processor(transport = callOpenAiCompatibleChatWithFallback): { api: Pro
     toJPEG: (quality: number) => { conversions.push(quality); return Buffer.from(markers.sentImage, 'base64'); }
   };
   const api = sourceExports('./byokIssueProcessor.ts', {
-    withAiDeadline, AiCancelledError, AiTimeoutError, AiPublicError, serializeAiError, normalizeByokBaseUrl,
+    withAiDeadline, AiCancelledError, AiTimeoutError, AiPublicError, serializeAiError, assertAiProviderAvailable, validateEnabledAiEndpoint,
     buildRendererByokAiConfig, decryptStoredApiKey,
     callOpenAiCompatibleChatWithFallback: transport, GEMINI_MODEL_CASCADE,
     safeStorage: { isEncryptionAvailable: () => true, decryptString: () => markers.key },
@@ -162,12 +163,13 @@ for (const fixture of errorCases) {
       assert.equal(formatBody.includes(markers.sentImage), false, 'formatting has no image input; the response image marker is arbitrary upstream text');
       assert.equal(formatBody.includes(markers.responseOnlyImage), false);
 
+      const firstTriageRequest = capture.requests.length;
       const triage = await registry.run(2, 'triage', signal => api.triageBugWithByokAi(database(), syntheticPayload, signal));
       assert.equal(triage.status, 'failed', 'triage preserves its existing registry failure contract');
       if (triage.status !== 'failed') assert.fail('expected triage error');
       assert.equal(parseAiErrorCode(triage.message), fixture.code);
       assert.equal(parseErrorForUI(new Error(triage.message)), getAiErrorMessage(fixture.code));
-      assert.ok(String(capture.requests[1]?.init.body).includes(markers.sentImage), 'triage fixture actually sends the injected JPEG bytes');
+      assert.ok(String(capture.requests[firstTriageRequest]?.init.body).includes(markers.sentImage), 'triage fixture actually sends the injected JPEG bytes');
       assert.deepEqual(conversions, [80]);
       assertNoMarkers({ format, triage, logs: capture.logs });
     });
@@ -225,7 +227,8 @@ function dispatcher(nativeApi: NativeExports, model = 'qwen3-vl:8b') {
   const api = sourceExports('../index.ts', {
     AiPublicError, parseAiErrorCode, serializeAiError,
     db: { ...database(false), getOllamaModelName: () => model },
-    getByokAiConfig: () => ({ hasApiKey: false }),
+    assertAiProviderAvailable,
+    getByokAiConfig: () => ({ provider: 'Gemini', hasApiKey: false }),
     triageBugWithByokAi: () => { throw new Error('fixture must select native Ollama'); },
     triageBugWithOllama: nativeApi.triageBugWithOllama,
     resolveVerifiedTriageAttachmentPath: () => syntheticPath
@@ -244,12 +247,14 @@ async function assertNativeFailure(fetcher: () => FakeResponse | Promise<FakeRes
     // error DTO, and the actual dispatcher below must not deliver it as success.
     assert.ok(result.result.refined_summary.includes(markers.note));
     assertNoMarkers({ success: result.success, model: result.model, error: result.error, logs: capture.logs });
+    const sendsBeforeDispatch = capture.requests.length;
     const run = dispatcher(api, model);
     const registryResult = await new AiRequestRegistry().run(3, 'native', signal => run(syntheticPayload, signal));
     assert.equal(registryResult.status, 'failed');
     if (registryResult.status !== 'failed') assert.fail('native fallback is never a completed report');
-    assert.equal(parseAiErrorCode(registryResult.message), code, 'actual main dispatcher must reconstruct the owned safe category before registry serialization');
-    assert.equal(parseErrorForUI(new Error(registryResult.message)), getAiErrorMessage(code));
+    assert.equal(parseAiErrorCode(registryResult.message), 'AI_PROVIDER_UNAVAILABLE');
+    assert.equal(parseErrorForUI(new Error(registryResult.message)), getAiErrorMessage('AI_PROVIDER_UNAVAILABLE'));
+    assert.equal(capture.requests.length, sendsBeforeDispatch);
     assertNoMarkers({ registryResult, logs: capture.logs });
   });
 }
@@ -278,7 +283,7 @@ test('native unread error streams are cancelled without exposing cleanup errors'
         cancel() { cancellations++; if (rejectCancel) throw new Error(markerEcho); }
       })
     }), 'AI_NATIVE_MODEL_UNAVAILABLE');
-    assert.equal(cancellations, 2, 'direct native call and actual dispatcher each discard their unread stream');
+    assert.equal(cancellations, 1, 'only the directly tested adapter opens a stream');
     await Promise.resolve();
   }
 });

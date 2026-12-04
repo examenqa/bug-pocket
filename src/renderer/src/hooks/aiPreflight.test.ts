@@ -96,16 +96,14 @@ function harness(options: { readOnly?: boolean; busy?: boolean } = {}) {
   };
 }
 
-test('fresh preflight rereads both safe sources and admits keyless explicitly enabled native', async () => {
+test('stored keyless native enablement cannot admit triage', async () => {
   const h = harness(); await settle();
   h.setConfiguration(false, true);
   await h.api.triageWithLocalAi(' refinement ');
-  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls.length, 0);
   assert.equal(h.counts().configReads, 2);
   assert.equal(h.counts().settingsReads, 2);
-  assert.equal((h.calls[0].payload as { refinement_note: string }).refinement_note, 'refinement');
-  assert.equal(h.bugRef.current?.title, 'AI title');
-  assert.equal(h.counts().dirty, 1);
+  assert.equal(h.counts().dirty, 0);
   h.unmount();
 });
 
@@ -115,7 +113,7 @@ test('fresh key-clear/native-disable preflight denies stale mounted readiness wi
   await h.api.triageWithLocalAi();
   assert.equal(h.calls.length, 0);
   assert.equal(h.state[0], 'idle');
-  assert.match(h.toasts[0], /API key or enable native Ollama/);
+  assert.match(h.toasts[0], /Gemini API key/);
   assert.equal(h.counts().merges, 0);
   h.unmount();
 });
@@ -191,7 +189,7 @@ test('unmount cancels preflight, unsubscribes notifications and ignores late pub
 test('superseding request owns dispatch while older preflight resolves late', async () => {
   const h = harness(); await settle();
   const older = deferred<unknown>(); let reads = 0;
-  h.setReaders(() => ++reads === 1 ? older.promise : Promise.resolve({ hasApiKey: false }), async () => ({ aiTriageEnabled: true }));
+  h.setReaders(() => ++reads === 1 ? older.promise : Promise.resolve({ hasApiKey: true }), async () => ({ aiTriageEnabled: true }));
   const first = h.api.triageWithLocalAi();
   h.api.cancelAi();
   await h.api.triageWithLocalAi();
@@ -212,7 +210,7 @@ test('rapid duplicate calls cannot dispatch or supersede an in-flight preflight'
   assert.deepEqual(h.counts(), before);
   assert.equal(h.cancelled.length, 0);
   assert.equal(h.calls.length, 0);
-  pendingConfig.resolve({ hasApiKey: false }); await first;
+  pendingConfig.resolve({ hasApiKey: true }); await first;
   assert.equal(h.calls.length, 1);
   h.unmount();
 });
@@ -223,7 +221,7 @@ test('cancelled older preflight cannot release the newer inference busy guard', 
   h.setReaders(() => older.promise, async () => ({ aiTriageEnabled: true }));
   const first = h.api.triageWithLocalAi();
   h.api.cancelAi();
-  h.setReaders(async () => ({ hasApiKey: false }), async () => ({ aiTriageEnabled: true }));
+  h.setReaders(async () => ({ hasApiKey: true }), async () => ({ aiTriageEnabled: true }));
   h.setDispatch(() => inference.promise);
   const second = h.api.triageWithLocalAi(); await settle();
   assert.equal(h.calls.length, 1);
@@ -271,17 +269,17 @@ test('readiness notifications update only configuration while inference stays lo
   h.unmount();
 });
 
-test('native unavailable result remains a failure with no field merge', async () => {
+test('provider unavailable result remains a failure with no field merge', async () => {
   const h = harness(); await settle();
-  h.setConfiguration(false, true);
-  h.setDispatch(async () => ({ status: 'failed', message: serializeAiError(new AiPublicError('AI_NATIVE_CONNECTION')) }));
+  h.setConfiguration(true, false);
+  h.setDispatch(async () => ({ status: 'failed', message: serializeAiError(new AiPublicError('AI_PROVIDER_UNAVAILABLE')) }));
   await h.api.triageWithLocalAi();
   assert.equal(h.calls.length, 1);
   assert.equal(h.state[0], 'idle');
   assert.equal(h.counts().merges, 0);
   assert.equal(h.counts().dirty, 0);
   assert.equal(h.bugRef.current?.title, 'original');
-  assert.deepEqual(h.toasts, [getAiErrorMessage('AI_NATIVE_CONNECTION')]);
+  assert.deepEqual(h.toasts, [getAiErrorMessage('AI_PROVIDER_UNAVAILABLE')]);
   h.unmount();
 });
 

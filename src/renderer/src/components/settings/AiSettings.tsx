@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { AiByokConfig, AiConfigSaveInput, AiProvider } from '../../../../shared/types';
+import { ENABLED_AI_PROVIDERS, GEMINI_BASE_URL, isAiProviderEnabled } from '../../../../shared/features';
 import { normalizeOllamaModelName } from '../../../../shared/ollamaModel';
 
 interface AiSettingsProps {
@@ -52,7 +53,7 @@ const providerPresets: Record<AiProvider, { baseUrl: string; modelId: string }> 
     modelId: 'google/gemma-4-31b-it:free'
   },
   Gemini: {
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    baseUrl: GEMINI_BASE_URL,
     modelId: 'gemini-3.5-flash'
   },
   'Custom/Local': {
@@ -176,9 +177,9 @@ export function NativeOllamaSettings({ mutationReady, refresh }: AiSettingsProps
 }
 
 export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
-  const [provider, setProvider] = useState<AiProvider>('OpenRouter');
-  const [baseUrl, setBaseUrl] = useState(providerPresets.OpenRouter.baseUrl);
-  const [modelId, setModelId] = useState(providerPresets.OpenRouter.modelId);
+  const [provider, setProvider] = useState<AiProvider>(ENABLED_AI_PROVIDERS[0]);
+  const baseUrl = providerPresets[provider].baseUrl;
+  const [modelId, setModelId] = useState(providerPresets[ENABLED_AI_PROVIDERS[0]].modelId);
   const [apiKey, setApiKey] = useState('');
   const [configuredProviders, setConfiguredProviders] = useState<Partial<Record<AiProvider, boolean>>>({});
   const [customSystemPrompt, setCustomSystemPrompt] = useState(defaultPrompt);
@@ -192,9 +193,9 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
 
   const loadConfig = async (): Promise<void> => {
     const config = (await window.bugPocket.getAiConfig()) as AiByokConfig;
-    setProvider(config.provider);
-    setBaseUrl(config.baseUrl || providerPresets[config.provider].baseUrl);
-    setModelId(config.modelId || providerPresets[config.provider].modelId);
+    const selectedProvider = isAiProviderEnabled(config.provider) ? config.provider : ENABLED_AI_PROVIDERS[0];
+    setProvider(selectedProvider);
+    setModelId((selectedProvider === config.provider && config.modelId) || providerPresets[selectedProvider].modelId);
     setConfiguredProviders(config.configuredProviders);
     const normalizedPrompt = normalizePrompt(config.customSystemPrompt);
     setCustomSystemPrompt(normalizedPrompt);
@@ -220,8 +221,8 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
   }, [isEditingPrompt]);
 
   const chooseProvider = (nextProvider: AiProvider): void => {
+    if (!isAiProviderEnabled(nextProvider)) return;
     setProvider(nextProvider);
-    setBaseUrl(providerPresets[nextProvider].baseUrl);
     setModelId(providerPresets[nextProvider].modelId);
     setApiKey('');
     setStatus('');
@@ -253,8 +254,6 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
       setConfiguredProviders(config.configuredProviders);
       // Clear returns the persisted active configuration, not this provider's draft.
       if (!clearApiKey) {
-        setProvider(config.provider);
-        setBaseUrl(config.baseUrl || cleanedBaseUrl);
         setModelId(config.modelId || cleanedModelId);
         const normalizedPrompt = normalizePrompt(config.customSystemPrompt);
         setCustomSystemPrompt(normalizedPrompt);
@@ -293,7 +292,7 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
 
   return (
     <div className="settings-tab-stack">
-      <NativeOllamaSettings mutationReady={mutationReady} refresh={refresh} />
+      {isAiProviderEnabled('Ollama') && <NativeOllamaSettings mutationReady={mutationReady} refresh={refresh} />}
       <div className="panel ai-processing-panel">
         <div className="panel-heading">
           <div>
@@ -306,17 +305,16 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
           <label>
             <span>Provider preset</span>
             <select value={provider} onChange={(event) => chooseProvider(event.target.value as AiProvider)} disabled={saving || !mutationReady}>
-              {Object.keys(providerPresets).map((name) => <option key={name} value={name}>{name === 'Gemini' ? 'Gemini (Recommended)' : name}</option>)}
+              {ENABLED_AI_PROVIDERS.map(name => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
           <label>
             <span>Base URL</span>
-            <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} disabled={saving || !mutationReady} placeholder="https://api.openai.com/v1" />
-            <span className="settings-helper">Remote providers require HTTPS. HTTP is supported for local AI on localhost or a loopback IP address.</span>
+            <input value={baseUrl} readOnly />
           </label>
           <label>
             <span>Model ID</span>
-            <input value={modelId} onChange={(event) => setModelId(event.target.value)} disabled={saving || !mutationReady} placeholder="google/gemma-4-31b-it:free" />
+            <input value={modelId} onChange={(event) => setModelId(event.target.value)} disabled={saving || !mutationReady} placeholder={providerPresets[provider].modelId} />
           </label>
         </div>
 
