@@ -17,6 +17,7 @@ const storeNoticeHeader = Buffer.from(
 );
 
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const excludedCompiler = 'd3dcompiler_47.dll';
 function fail(code, message) {
   const error = new Error(message);
   error.code = code;
@@ -34,6 +35,24 @@ function candidateFile(root, name, label = 'candidate notice') {
     fail('INVALID_INPUT', 'Expected a nonempty regular file for ' + label + ': ' + name);
   }
   return fs.readFileSync(file);
+}
+
+function findStagedCompiler(appOutDir) {
+  const directory = path.resolve(appOutDir);
+  const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+  if (!stat?.isDirectory() || stat.isSymbolicLink()) {
+    fail('INVALID_PATH', 'Expected a regular staged application directory: ' + directory);
+  }
+  let bundledCopy;
+  for (const entry of fs.readdirSync(directory, { recursive: true, withFileTypes: true })) {
+    if (entry.name.toLowerCase() !== excludedCompiler) continue;
+    const relative = path.relative(directory, path.join(entry.parentPath, entry.name));
+    if (bundledCopy || relative.toLowerCase() !== excludedCompiler || !entry.isFile()) {
+      fail('EXCLUDED_STORE_FILE', 'Store package must exclude ' + relative);
+    }
+    bundledCopy = path.join(directory, entry.name);
+  }
+  return bundledCopy;
 }
 
 function readFfmpegSource(root, appOutDir, identity, staged = false) {
@@ -104,6 +123,7 @@ function prepareStoreNotices({
       electronVersion !== selected) {
     fail('INVALID_INPUT', 'Store notices require the pinned Electron version and win32/x64 candidate');
   }
+  const bundledCompiler = findStagedCompiler(appOutDir);
   // Builder 26.18.1 has already retained/renamed these files from THIS candidate.
   // Never fall back to node_modules/electron or a previously installed runtime.
   const runtimeFiles = ['LICENSE.electron.txt', 'LICENSES.chromium.html'].map(name => ({
@@ -150,6 +170,8 @@ function prepareStoreNotices({
   for (const { name, bytes } of ffmpegSource.inputs) {
     fs.writeFileSync(path.join(sourceDirectory, name), bytes, { flag: 'wx' });
   }
+  // Remove only Electron's top-level staged copy, after all notice inputs passed.
+  if (bundledCompiler) fs.unlinkSync(bundledCompiler);
   return inventory;
 }
 
@@ -173,10 +195,7 @@ module.exports = async function storeNoticeHook(context) {
 module.exports.prepareStoreNotices = prepareStoreNotices;
 
 function verifyStagedStoreFfmpegSource({ root, appOutDir }) {
-  const stat = fs.lstatSync(appOutDir, { throwIfNoEntry: false });
-  if (!stat?.isDirectory() || stat.isSymbolicLink()) {
-    fail('INVALID_PATH', 'Expected a regular prepackaged application directory: ' + appOutDir);
-  }
+  if (findStagedCompiler(appOutDir)) fail('EXCLUDED_STORE_FILE', 'Store package must exclude ' + excludedCompiler);
   const metadata = JSON.parse(candidateFile(root, 'package.json', 'project metadata'));
   const electronVersion = metadata.devDependencies?.electron;
   if (!/^\d+\.\d+\.\d+$/.test(electronVersion || '')) fail('INVALID_INPUT', 'Expected a pinned Electron version');

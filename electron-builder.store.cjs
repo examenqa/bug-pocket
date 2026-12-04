@@ -6,13 +6,11 @@ const { join, resolve } = require('node:path');
 const metadata = require('./package.json');
 const base = metadata.build;
 
-// Explicit provisional declarations for the first Windows 10 22H2/x64 trial.
-// These are not measured compatibility results or the lowest supported OS.
+// Store v1 supports Windows 10 22H2 and later.
 // MaxVersionTested is a compatibility declaration, not an installation ceiling.
-// Review both values against later Windows/API and installed-QA evidence.
 const windowsRequirements = {
   minVersion: '10.0.19045.0',
-  maxVersionTested: '10.0.19045.0'
+  maxVersionTested: '10.0.26300.0'
 };
 
 const requiredArtwork = [

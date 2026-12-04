@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const storeNoticeHook = require('./prepare-store-notices.cjs');
 const { prepareStoreNotices } = storeNoticeHook;
@@ -31,7 +32,7 @@ function fixture(t) {
   const metadata = json({ name: 'alpha', version: '1.2.3', license: 'SEE LICENSE IN LICENSE.txt', main: 'index.js' });
   const license = Buffer.from('Original synthetic licence — α\r\nCopyright Fixture Authors\r\nALL ORIGINAL TERMS\r\n');
   const electron = Buffer.from('Original candidate Electron licence\r\nCopyright Candidate Authors\r\n');
-  const chromium = Buffer.from('<!doctype html>\r\n<title>Candidate Chromium</title>\r\n<pre>Original complete terms — ©</pre>');
+  const chromium = Buffer.from('<!doctype html>\r\n<span class="title">DirectX-Shader-Compiler</span>\r\n<pre>Original complete terms — ©</pre>');
   const lock = { lockfileVersion: 3, packages: { '': application, 'node_modules/alpha': { version: '1.2.3' } } };
   const applicationBytes = json(application), lockBytes = json(lock);
   write(root, 'package.json', applicationBytes);
@@ -58,7 +59,8 @@ function fixture(t) {
     'resources/app.asar.unpacked/node_modules/better-sqlite3/build/Release/better_sqlite3.node': Buffer.from([3, 4, 5]),
     'resources/assets/icon.png': Buffer.from([6, 7, 8]),
     'resources/app.asar': Buffer.from('synthetic preload/application sentinel'),
-    'ffmpeg.dll': Buffer.from('synthetic media sentinel')
+    'ffmpeg.dll': Buffer.from('synthetic media sentinel'),
+    'dxcompiler.dll': Buffer.from('synthetic DXCompiler sentinel')
   };
   for (const [id, bytes] of Object.entries(existing)) write(appOutDir, id, bytes);
   const identity = {
@@ -109,6 +111,7 @@ test('stages original notices with exact candidate bytes and version association
     'FFmpeg source and licence: see ffmpeg-source/RECIPIENT.txt or https://bugpocket.app/help.\n\n'
   ));
   assert.ok(combined.includes(f.license));
+  assert.doesNotMatch(combined.toString('utf8'), /d3dcompiler|direct3d hlsl compiler/i);
   assert.equal(inventory.packages[0].version, '1.2.3');
   assert.equal(inventory.runtime.selectedElectronVersion, '45.3.3');
   assert.equal(inventory.runtime.expectedAlternateFFmpegAsset, 'ffmpeg-v45.3.3-win32-x64.zip');
@@ -247,8 +250,11 @@ test('produces identical notice resources in separate fixture directories', t =>
   }
 });
 
-test('Store afterPack obtains the AppX identity and version from the pinned builder context', async t => {
+test('Store afterPack excludes D3DCompiler, keeps DXCompiler and uses the AppX identity from builder', async t => {
   const f = fixture(t);
+  const compiler = 'd3dcompiler_47.dll';
+  write(f.appOutDir, compiler, 'staged Microsoft compiler');
+  write(f.root, 'node_modules/electron/dist/' + compiler, 'original Electron distribution');
   const context = {
     appOutDir: f.appOutDir, electronPlatformName: f.release.platform, arch: 1,
     packager: {
@@ -268,6 +274,26 @@ test('Store afterPack obtains the AppX identity and version from the pinned buil
   };
   const inventory = await storeNoticeHook(context);
   assert.deepEqual(inventory.runtime.ffmpegSource.release, f.release);
+  assert.equal(fs.existsSync(path.join(f.appOutDir, compiler)), false);
+  assert.equal(fs.readFileSync(path.join(f.root, 'node_modules/electron/dist', compiler), 'utf8'), 'original Electron distribution');
+  assert.deepEqual(fs.readFileSync(path.join(f.appOutDir, 'dxcompiler.dll')), f.existing['dxcompiler.dll']);
+  assert.deepEqual(fs.readFileSync(output(f, 'electron/LICENSES.chromium.html')), f.chromium);
+});
+
+test('--verify-staged fails read-only for a bundled D3DCompiler at the root or under resources', t => {
+  const f = fixture(t);
+  prepareStoreNotices(f.options);
+  for (const name of ['d3dcompiler_47.dll', 'resources/D3DCompiler_47.DLL']) {
+    write(f.appOutDir, name, 'excluded runtime');
+    const result = spawnSync(process.execPath, [require.resolve('./prepare-store-notices.cjs'),
+      '--verify-staged', f.appOutDir], { encoding: 'utf8' });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Store package must exclude .*d3dcompiler_47\.dll/i);
+    const file = path.join(f.appOutDir, name);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'excluded runtime');
+    fs.unlinkSync(file);
+  }
 });
 
 test('rejects a different AppX name, publisher, application or version and different FFmpeg DLL bytes', t => {
