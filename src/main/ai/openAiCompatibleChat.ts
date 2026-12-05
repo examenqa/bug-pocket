@@ -2,13 +2,20 @@ import type { AiDispatchGuard } from './triageDispatchGuard';
 import { withAiDeadline } from '../../shared/aiRequest';
 import { AiPublicError, providerErrorCode } from '../../shared/aiError';
 import type { AiProvider } from '../../shared/types';
-import { normalizeByokBaseUrl } from './byokEndpoint';
+import { byokChatCompletionsUrl } from './byokEndpoint';
 
 export const GEMINI_MODEL_CASCADE = [
   'gemini-3.5-flash',
   'gemini-3.1-flash-lite',
   'gemini-2.5-flash'
 ] as const;
+
+export function getChatModelOrder(provider: AiProvider, modelId: string): string[] {
+  const configured = modelId.trim();
+  return provider === 'Gemini'
+    ? [...new Set([configured || GEMINI_MODEL_CASCADE[0], ...GEMINI_MODEL_CASCADE])]
+    : [configured];
+}
 
 type ChatInput = {
   apiKey: string;
@@ -30,8 +37,7 @@ class AiProviderError extends AiPublicError {
 }
 
 async function callOpenAiCompatibleChat(input: ChatInput & { signal: AbortSignal }): Promise<string> {
-  const baseUrl = normalizeByokBaseUrl(input.baseUrl);
-  if (!baseUrl) throw new AiPublicError('AI_BASE_URL_REQUIRED');
+  const endpoint = byokChatCompletionsUrl(input.baseUrl);
   const headers: Record<string, string> = {
     Authorization: `Bearer ${input.apiKey}`,
     'Content-Type': 'application/json'
@@ -70,7 +76,7 @@ async function callOpenAiCompatibleChat(input: ChatInput & { signal: AbortSignal
   input.dispatchGuard?.(input.signal);
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/chat/completions`, request);
+    response = await fetch(endpoint, request);
   } catch {
     input.signal.throwIfAborted();
     throw new AiPublicError('AI_CONNECTION');
@@ -103,10 +109,7 @@ async function callOpenAiCompatibleChat(input: ChatInput & { signal: AbortSignal
 
 export async function callOpenAiCompatibleChatWithFallback(input: ChatInput): Promise<string> {
   return withAiDeadline(async signal => {
-    const configured = input.modelId.trim();
-    const models = input.provider === 'Gemini'
-      ? [...new Set([configured || GEMINI_MODEL_CASCADE[0], ...GEMINI_MODEL_CASCADE])]
-      : [configured];
+    const models = getChatModelOrder(input.provider, input.modelId);
     for (let index = 0; index < models.length; index += 1) {
       signal.throwIfAborted();
       try {

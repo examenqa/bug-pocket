@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SupportEmailResult, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
+import type { AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, AiTriageApproval, AiTriageTarget, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SupportEmailResult, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
 
 let captureContext: import('../shared/types').CaptureContext | null = null;
 const api = {
@@ -114,7 +114,9 @@ const api = {
       ipcRenderer.removeListener('sync-status', listener);
     };
   },
-  triageBug: (bugData: unknown, requestId: string): Promise<import('../shared/aiRequest').AiRequestResult<string>> => ipcRenderer.invoke('ai:triageBug', bugData, requestId),
+  getAiTriageTarget: (): Promise<AiTriageTarget | null> => ipcRenderer.invoke('ai:getTriageTarget'),
+  triageBug: (bugData: unknown, requestId: string, approval: AiTriageApproval): Promise<import('../shared/aiRequest').AiRequestResult<string>> =>
+    ipcRenderer.invoke('ai:triageBug', bugData, requestId, approval),
   processIssueWithByokAi: (payload: AiIssueProcessPayload, requestId: string): Promise<import('../shared/aiRequest').AiRequestResult<import('../shared/types').AiIssueProcessResult>> => ipcRenderer.invoke('ai:processIssueWithByok', payload, requestId),
   cancelAiRequest: (requestId: string): Promise<void> => ipcRenderer.invoke('ai:cancel', requestId),
   onAppShutdownStarted: (callback: () => void) => {

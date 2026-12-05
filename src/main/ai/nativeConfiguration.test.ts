@@ -11,7 +11,11 @@ import { GEMINI_BASE_URL } from '../../shared/features';
 import { assertWorkspaceWriteAccess } from '../ipc/workspaceWriteAccess';
 import { createTriageDispatchGuard } from './triageDispatchGuard';
 import { createIpcArgumentValidators } from '../ipc/secureIpc';
+import { AiRequestRegistry } from './aiRequestRegistry';
+import { assertAiTriageApproval, getConfiguredAiTriageTarget } from './triageApproval';
+import type { AiProvider, AiTriageApproval, AiTriageBugPayload, AiTriageTarget, BugDetails } from '../../shared/types';
 import { buildRendererByokAiConfig, decryptStoredApiKey } from './byokConfigResponse';
+import { callOpenAiCompatibleChatWithFallback } from './openAiCompatibleChat';
 
 // These fixtures execute exact production AST spans with explicit fake native
 // dependencies. They do not mount IPC, SQLite, safeStorage, React or Electron.
@@ -149,20 +153,41 @@ test('stored revoked or undecryptable BYOK failures never switch to native', asy
   }
 });
 
-function authorizedHandler(workspace: string | null, canWrite: boolean, hasKey: boolean) {
+function authorizedHandler(workspace: string | null, canWrite: boolean, hasKey: boolean, byok: { provider?: AiProvider; modelId?: string } = {}) {
   const calls = { lifecycle: 0, permission: 0, barrier: 0, registry: 0, byok: 0, native: 0 };
   const routing = dispatchFixture(hasKey, true);
+  const registry = new AiRequestRegistry();
+  const attachment = { id: 10, content_hash: 'a'.repeat(64), file_extension: 'png' } as BugDetails['attachments'][number];
+  const current = { workspace, hasKey, baseUrl: 'https://GENERATIVELANGUAGE.GOOGLEAPIS.COM/v1beta/openai///', modelId: byok.modelId ?? ' configured ',
+    attachments: [attachment], reportExists: true };
+  const provider = byok.provider ?? 'Gemini';
+  const db = {
+    getCurrentWorkspaceId: () => current.workspace,
+    getWorkspacePermissions: () => ({ canWrite }),
+    getByokAiProvider: () => provider,
+    getEncryptedByokAiApiKeys: () => current.hasKey ? { [provider]: 'synthetic-ciphertext' } : {},
+    getByokAiBaseUrl: () => current.baseUrl,
+    getByokAiModelId: () => current.modelId,
+    getByokAiCustomSystemPrompt: () => '',
+    getAiTriageEnabled: () => true,
+    getOllamaModelName: () => 'retained:7b',
+    getBug: (id: number) => current.reportExists && id === 7 ? { id, attachments: current.attachments } as BugDetails : null
+  };
+  let beforeSend = (): void => {};
   const access = productionFunctions(['assertCurrentWorkspaceWriteAccess'], {
-    db: { getCurrentWorkspaceId: () => workspace, getWorkspacePermissions: () => { calls.permission++; return { canWrite }; } },
+    db: { getCurrentWorkspaceId: db.getCurrentWorkspaceId, getWorkspacePermissions: () => { calls.permission++; return { canWrite }; } },
     assertWorkspaceWriteAccess
   });
   const { source, ast } = parsed('../index.ts');
   const handlers: string[] = [];
+  const targetHandlers: string[] = [];
   function visit(node: compiler.Node): void {
     if (compiler.isCallExpression(node) && compiler.isPropertyAccessExpression(node.expression)
       && node.expression.expression.getText(ast) === 'secureIpc' && node.expression.name.text === 'handle'
-      && compiler.isStringLiteral(node.arguments[0]) && node.arguments[0].text === 'ai:triageBug') {
-      handlers.push(source.slice(node.arguments[1].pos, node.arguments[1].end));
+      && compiler.isStringLiteral(node.arguments[0])) {
+      const implementation = source.slice(node.arguments[1].pos, node.arguments[1].end);
+      if (node.arguments[0].text === 'ai:triageBug') handlers.push(implementation);
+      if (node.arguments[0].text === 'ai:getTriageTarget') targetHandlers.push(implementation);
     }
     compiler.forEachChild(node, visit);
   }
@@ -171,17 +196,31 @@ function authorizedHandler(workspace: string | null, canWrite: boolean, hasKey: 
   const { handler } = evaluate(`exports.handler = ${handlers[0]};`, {
     assertAppAcceptingMutations: () => { calls.lifecycle++; },
     assertCurrentWorkspaceWriteAccess: access.assertCurrentWorkspaceWriteAccess,
-    createTriageDispatchGuard, assertConfiguredAiTriageAvailable, shutdownInProgress: false,
-    db: {
-      getCurrentWorkspaceId: () => workspace, getWorkspacePermissions: () => ({ canWrite }),
-      getByokAiProvider: () => 'Gemini', getByokAiBaseUrl: () => GEMINI_BASE_URL,
-      getEncryptedByokAiApiKeys: () => hasKey ? { Gemini: 'ciphertext' } : {}, getAiTriageEnabled: () => true
-    },
+    createTriageDispatchGuard, assertAiTriageApproval, assertConfiguredAiTriageAvailable, shutdownInProgress: false, db,
     operationBarrier: { isInMaintenance: false, acquire: (work: () => unknown) => { calls.barrier++; return work(); } },
-    aiRequests: { run: (_sender: number, _request: string, work: (signal: AbortSignal) => unknown) => { calls.registry++; return work(new AbortController().signal); } },
-    triageBugWithConfiguredAi: routing.dispatch
+    aiRequests: { run: (sender: number, request: string, work: (signal: AbortSignal) => Promise<string>) => {
+      calls.registry++;
+      return registry.run(sender, request, work);
+    } },
+    triageBugWithConfiguredAi: (_bug: unknown, signal: AbortSignal, dispatchGuard: (signal: AbortSignal) => void) => {
+      beforeSend();
+      dispatchGuard(signal);
+      return routing.dispatch();
+    }
   });
-  return { calls, routeCalls: routing.calls, invoke: () => Promise.resolve().then(() => handler({ sender: { id: 1 } }, { note: 'synthetic' }, 'synthetic-request')) };
+  assert.equal(targetHandlers.length, 1);
+  const { readTarget } = evaluate(`exports.readTarget = ${targetHandlers[0]};`, {
+    db, assertConfiguredAiTriageAvailable, getConfiguredAiTriageTarget
+  });
+  // Keep a legacy approval available for testing forged/stale submissions to the main handler.
+  const target = getConfiguredAiTriageTarget(db);
+  assert.ok(target);
+  return {
+    calls, routeCalls: routing.calls, current, target, readTarget,
+    beforeSend: (work: () => void) => { beforeSend = work; },
+    invoke: (payload: AiTriageBugPayload = { id: 7, note: 'synthetic' }, approval: AiTriageApproval = { target }) =>
+      Promise.resolve().then(() => handler({ sender: { id: 1 } }, payload, 'synthetic-request', approval))
+  };
 }
 
 test('main triage denial makes zero registry, barrier, BYOK or native dispatches regardless of provider route', async () => {
@@ -197,13 +236,115 @@ test('main triage preserves writable custom-role and local/no-workspace behavior
   for (const [workspace, canWrite] of [['synthetic-workspace', true], [null, false]] as const) {
     for (const hasKey of [false, true]) {
       const fixture = authorizedHandler(workspace, canWrite, hasKey);
-      if (hasKey) await fixture.invoke();
-      else await assert.rejects(fixture.invoke(), error => parseAiErrorCode(serializeAiError(error)) === 'AI_PROVIDER_UNAVAILABLE');
+      const outcome = await fixture.invoke();
+      if (hasKey) assert.equal(outcome.status, 'completed');
+      else {
+        assert.equal(outcome.status, 'failed');
+        assert.equal(parseAiErrorCode(outcome.message), 'AI_PROVIDER_UNAVAILABLE');
+      }
       assert.equal(fixture.calls.lifecycle, 1);
       assert.equal(fixture.calls.permission, workspace ? 1 : 0);
       assert.equal(fixture.calls.registry, 1);
       assert.equal(fixture.calls.barrier, 1);
       assert.deepEqual(fixture.routeCalls, { byok: hasKey ? 1 : 0, native: 0 });
     }
+  }
+});
+
+test('confirmation displays the canonical Gemini destination and refuses native and disabled destinations', () => {
+  const remote = authorizedHandler('synthetic-workspace', true, true);
+  assert.deepEqual(remote.readTarget(), {
+    workspaceId: 'synthetic-workspace', provider: 'Gemini',
+    endpoint: GEMINI_BASE_URL + '/chat/completions', model: 'configured',
+    fallbackModels: ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash']
+  } satisfies AiTriageTarget);
+  for (const fixture of [authorizedHandler(null, false, false), authorizedHandler(null, false, true, { provider: 'OpenRouter' })]) {
+    assert.throws(() => fixture.readTarget(), error => parseAiErrorCode(serializeAiError(error)) === 'AI_PROVIDER_UNAVAILABLE');
+  }
+});
+
+test('Gemini fallback disclosure matches the actual retry model order', async () => {
+  const cascade = ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
+  const cases = [
+    { configured: '  ', expected: cascade },
+    { configured: ' gemini-custom ', expected: ['gemini-custom', ...cascade] },
+    { configured: ' gemini-3.1-flash-lite ', expected: [cascade[1], cascade[0], cascade[2]] }
+  ];
+  const originalFetch = globalThis.fetch;
+  const originalInfo = console.info;
+  try {
+    console.info = () => {};
+    for (const { configured, expected } of cases) {
+      const fixture = authorizedHandler(null, false, true, { provider: 'Gemini', modelId: configured });
+      const models: string[] = [];
+      globalThis.fetch = (async (_url, options) => {
+        models.push(JSON.parse(String(options?.body)).model);
+        if (models.length < expected.length) return { ok: false, status: models.length === 1 ? 429 : 503 } as Response;
+        return { ok: true, text: async () => JSON.stringify({ choices: [{ message: { content: 'synthetic result' } }] }) } as Response;
+      }) as typeof fetch;
+      assert.equal(await callOpenAiCompatibleChatWithFallback({
+        provider: 'Gemini', modelId: configured, baseUrl: fixture.current.baseUrl,
+        apiKey: 'synthetic-key', systemPrompt: 'synthetic instruction', userPrompt: 'synthetic report'
+      }), 'synthetic result');
+      assert.deepEqual(models, expected);
+      assert.deepEqual([fixture.target.model, ...fixture.target.fallbackModels], models);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.info = originalInfo;
+  }
+});
+
+test('an approval with a different Gemini fallback order is stale', async () => {
+  const fixture = authorizedHandler(null, false, true, { provider: 'Gemini' });
+  const denied = await fixture.invoke({ id: 7, note: 'synthetic' }, {
+    target: { ...fixture.target, fallbackModels: [...fixture.target.fallbackModels].reverse() }
+  });
+  assert.equal(denied.status, 'failed');
+  assert.equal(parseAiErrorCode(denied.message), 'AI_TRIAGE_CONFIRMATION_CHANGED');
+  assert.deepEqual(fixture.routeCalls, { byok: 0, native: 0 });
+});
+
+test('main requires an explicit matching approval for the current first attachment', async () => {
+  const fixture = authorizedHandler(null, false, true);
+  const selected = { id: 10, contentHash: 'a'.repeat(64), fileExtension: 'png' };
+  assert.equal((await fixture.invoke()).status, 'completed');
+  const withImage = { id: 7, note: 'synthetic', attachment_id: '10' };
+  assert.equal((await fixture.invoke(withImage, { target: fixture.target, attachment: selected })).status, 'completed');
+  const unapproved = await fixture.invoke(withImage);
+  assert.equal(unapproved.status, 'failed');
+  assert.equal(parseAiErrorCode(unapproved.message), 'AI_TRIAGE_CONFIRMATION_CHANGED');
+  assert.equal(fixture.routeCalls.byok, 2);
+});
+
+test('main blocks a stale approval before routing', async () => {
+  const fixture = authorizedHandler(null, false, true);
+  fixture.current.baseUrl = 'https://changed.invalid';
+  const denied = await fixture.invoke();
+  assert.equal(denied.status, 'failed');
+  assert.equal(parseAiErrorCode(denied.message), 'AI_PROVIDER_UNAVAILABLE');
+  assert.deepEqual(fixture.routeCalls, { byok: 0, native: 0 });
+});
+
+test('dispatch rechecks workspace, provider, endpoint, model, report and image changes at the send boundary', async () => {
+  const changes: Array<(current: ReturnType<typeof authorizedHandler>['current']) => void> = [
+    current => { current.workspace = 'other-workspace'; },
+    current => { current.hasKey = false; },
+    current => { current.baseUrl = 'https://changed.invalid'; },
+    current => { current.modelId = 'new-model'; },
+    current => { current.reportExists = false; },
+    current => { current.attachments.unshift({ ...current.attachments[0], id: 11 }); },
+    current => { current.attachments[0].content_hash = 'b'.repeat(64); }
+  ];
+  for (const change of changes) {
+    const fixture = authorizedHandler('synthetic-workspace', true, true);
+    fixture.beforeSend(() => change(fixture.current));
+    const denied = await fixture.invoke({ id: 7, note: 'synthetic', attachment_id: '10' }, {
+      target: fixture.target, attachment: { id: 10, contentHash: 'a'.repeat(64), fileExtension: 'png' }
+    });
+    assert.equal(denied.status, 'failed');
+    const providerUnavailable = !fixture.current.hasKey || fixture.current.baseUrl === 'https://changed.invalid';
+    assert.equal(parseAiErrorCode(denied.message), providerUnavailable ? 'AI_PROVIDER_UNAVAILABLE' : 'AI_TRIAGE_CONFIRMATION_CHANGED');
+    assert.deepEqual(fixture.routeCalls, { byok: 0, native: 0 });
   }
 });

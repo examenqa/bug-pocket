@@ -1,12 +1,11 @@
 import type { AiDispatchGuard } from './triageDispatchGuard';
 import { withAiDeadline } from '../../shared/aiRequest';
-import { normalizeOllamaModelName } from '../../shared/ollamaModel';
+import { normalizeOllamaModelName, OLLAMA_CHAT_URL as ollamaChatUrl } from '../../shared/ollamaModel';
 import { AiPublicError, serializeAiError } from '../../shared/aiError';
 import { readFile } from 'node:fs/promises';
 import { nativeImage } from 'electron';
 import type { AiTriageBugPayload, AiTriageResponse, AiTriageResult } from '../../shared/types';
 
-const ollamaChatUrl = 'http://localhost:11434/api/chat';
 const maxVisionImageEdge = 1280;
 const visionJpegQuality = 78;
 

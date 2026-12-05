@@ -329,7 +329,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
             <Dashboard settings={settings} onSelect={(id) => navigate(bugDetailsRoute(id))} />
           </div>
         ) : shellRoute.view === 'bug' ? (
-          <BugDetailsView key={shellRoute.bugId} bugId={shellRoute.bugId} settings={settings} onBack={closeBugDetails} />
+          <BugDetailsView key={`${settings.currentWorkspaceId ?? 'local'}:${shellRoute.bugId}`} bugId={shellRoute.bugId} settings={settings} onBack={closeBugDetails} />
         ) : null}
       </main>
     </div>

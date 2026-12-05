@@ -415,6 +415,19 @@ export interface AiByokConfig {
   providerQueue?: AiProviderTarget[];
 }
 
+export interface AiTriageTarget {
+  provider: AiProvider | 'Ollama';
+  endpoint: string;
+  model: string;
+  fallbackModels: string[];
+  workspaceId: string | null;
+}
+
+export interface AiTriageApproval {
+  target: AiTriageTarget;
+  attachment?: { id: number; contentHash: string; fileExtension: string };
+}
+
 export interface AiIssueProcessPayload {
   rawInput: string;
   taxonomy: {

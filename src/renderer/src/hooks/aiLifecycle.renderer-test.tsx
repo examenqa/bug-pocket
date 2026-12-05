@@ -1,8 +1,9 @@
 import React, { act, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useAiTriage } from './useAiTriage';
+import { AiSendConfirmationModal } from '../components/shared/AiSendConfirmationModal';
 import { AiSettings } from '../components/settings/AiSettings';
-import type { AiByokConfig, AiConfigSaveInput, BugDetails, SettingsData } from '../../../shared/types';
+import type { AiByokConfig, AiConfigSaveInput, AiTriageApproval, AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
 import type { AiRequestResult } from '../../../shared/aiRequest';
 import { getAiErrorMessage } from '../../../shared/aiError';
 declare global { interface Window { aiLifecycleResult?: { passed:string[];error?:string }; } }
@@ -10,13 +11,41 @@ declare global { interface Window { aiLifecycleResult?: { passed:string[];error?
 const passed:string[]=[];
 function equal(a:unknown,b:unknown,message:string){if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(message+JSON.stringify({a,b}));}
 function deferred<T>(){let resolve!:(v:T)=>void;const promise=new Promise<T>(yes=>{resolve=yes;});return {promise,resolve};}
+const target: AiTriageTarget = { provider: 'Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'test-model', fallbackModels: [], workspaceId: 'A' };
+const screenshot = { id: 41, bug_id: 1, content_hash: 'a'.repeat(64), file_extension: 'png', file_name: 'synthetic.png' } as Attachment;
 const initial={id:1,title:'original',note:'tester note',steps_to_reproduce:'old steps',expected_result:'expected',actual_result:'actual',severity:'Medium',status:'Draft',attachments:[]} as unknown as BugDetails;
 const settings={applications:[],modules:[],currentWorkspaceId:'A',aiTriageEnabled:false,ollamaModelName:'qwen3-vl:8b'} as unknown as SettingsData;
 let shutdown:(()=>void)|undefined;
 let api!:ReturnType<typeof useAiTriage>, current:BugDetails|null=initial, setReport!:React.Dispatch<React.SetStateAction<BugDetails|null>>;
 let ref!:React.MutableRefObject<BugDetails|null>,toasts:string[]=[],dirty=0,cancelled:string[]=[],pending:Array<ReturnType<typeof deferred<AiRequestResult<string>>>>=[];
-window.bugPocket={onSettingsChanged:()=>()=>{},getSettings:async()=>settings,onAppShutdownStarted:(callback:()=>void)=>{shutdown=callback;return ()=>{shutdown=undefined;};},onDetailsFlushRequest:()=>()=>{},getAiConfig:async()=>({hasApiKey:true}),cancelAiRequest:async(id:string)=>{cancelled.push(id);},triageBug:async()=>{const item=deferred<AiRequestResult<string>>();pending.push(item);return item.promise;}} as unknown as typeof window.bugPocket;
-function Host(){const [bug,setBug]=useState<BugDetails|null>(initial);ref=useRef(bug);current=bug;setReport=setBug;api=useAiTriage({bug,bugRef:ref,settings,developerReadOnly:false,setBug,markDirty:()=>{dirty++;},showToast:message=>{toasts.push(message);}});return <span>{bug?.title}</span>;}
+let requests: Array<{ payload: Record<string, unknown>; approval: AiTriageApproval }> = [];
+let currentTarget: AiTriageTarget = target;
+window.bugPocket={onSettingsChanged:()=>()=>{},getSettings:async()=>settings,onAppShutdownStarted:(callback:()=>void)=>{shutdown=callback;return ()=>{shutdown=undefined;};},onDetailsFlushRequest:()=>()=>{},getAiConfig:async()=>({hasApiKey:true}),getAiTriageTarget:async()=>currentTarget,cancelAiRequest:async(id:string)=>{cancelled.push(id);},triageBug:async(payload: Record<string, unknown>, _requestId: string, approval: AiTriageApproval)=>{requests.push({ payload, approval });const item=deferred<AiRequestResult<string>>();pending.push(item);return item.promise;}} as unknown as typeof window.bugPocket;
+function Host() {
+ const [bug, setBug] = useState<BugDetails | null>(initial);
+ ref = useRef(bug);
+ ref.current = bug;
+ current = bug;
+ setReport = setBug;
+ api = useAiTriage({
+  bug, bugRef: ref, settings, developerReadOnly: false, setBug,
+  markDirty: () => { dirty++; }, showToast: message => { toasts.push(message); }
+ });
+ const review = api.aiConfirmation;
+ return <>
+  <span>{bug?.title}</span>
+  {review && <AiSendConfirmationModal
+   key={review.version}
+   target={review.target}
+   attachmentName={review.attachment ? review.attachment.file_name ?? '' : null}
+   refining={Boolean(review.refinementNote.trim())}
+   refreshed={review.refreshed}
+   checking={api.checkingAiConfirmation}
+   onCancel={api.cancelAiConfirmation}
+   onSend={includeScreenshot => { void api.confirmAiSend(includeScreenshot); }}
+  />}
+ </>;
+}
 async function verifySelectedProviderCredentialRemoval() {
  const container = document.createElement('div'); document.body.append(container);
  const saved: AiByokConfig = { provider: 'Custom/Local', baseUrl: 'http://localhost:11434/v1', modelId: 'saved-model', customSystemPrompt: 'saved prompt', hasApiKey: true, configuredProviders: { 'Custom/Local': true, OpenAI: true, OpenRouter: false, Gemini: true, Grok: false } };
@@ -91,11 +120,85 @@ async function verifyCredentialRemoval() {
 }
 async function run(){
  const container=document.createElement('div');document.body.append(container);let root=createRoot(container);
- async function reset(){await act(async()=>root.unmount());root=createRoot(container);pending=[];toasts=[];dirty=0;cancelled=[];await act(async()=>root.render(<Host/>));}
- async function start(){let done!:Promise<void>;await act(async()=>{done=api.triageWithLocalAi();await Promise.resolve();});return {done};}
+ async function reset(){await act(async()=>root.unmount());root=createRoot(container);pending=[];requests=[];currentTarget=target;toasts=[];dirty=0;cancelled=[];await act(async()=>root.render(<Host/>));}
+ async function open(refinementNote?: string) { await act(async () => api.requestAiConfirmation(refinementNote)); }
+ async function approve(includeScreenshot = false) {
+  let done!: Promise<void>;
+  await act(async () => { done = api.confirmAiSend(includeScreenshot); await Promise.resolve(); });
+  return { done };
+ }
+ async function start() { await open(); return approve(); }
+ const confirmationDialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+ const screenshotChoice = () => confirmationDialog()?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+ async function clickConfirmationButton(label: string) {
+  const button = Array.from(confirmationDialog()?.querySelectorAll('button') ?? []).find(item => item.textContent === label);
+  if (!button) throw new Error('Missing confirmation button ' + label);
+  await act(async () => button.click());
+ }
+ async function optIntoScreenshot() {
+  const checkbox = screenshotChoice();
+  if (!checkbox) throw new Error('Missing screenshot checkbox');
+  await act(async () => checkbox.click());
+ }
  async function edit(field:keyof BugDetails,value:string){await act(async()=>{api.noteUserEdit(field);const next={...ref.current!,[field]:value};ref.current=next;setReport(next);});}
  async function complete(index:number,value:unknown){await act(async()=>pending[index].resolve({status:'completed',value:JSON.stringify(value)}));}
  await act(async()=>root.render(<Host/>));
+ await act(async () => setReport({ ...initial, attachments: [screenshot] }));
+ await open();
+ equal(confirmationDialog()?.textContent?.includes(target.endpoint), true, 'the confirmation displays the bridge-selected endpoint');
+ equal(confirmationDialog()?.textContent?.includes('report text and context'), true, 'the confirmation explains what is sent');
+ equal(confirmationDialog()?.textContent?.includes(screenshot.file_name!), true, 'confirmation identifies the first screenshot');
+ equal(screenshotChoice()?.checked, false, 'screenshot choice initially unchecked');
+ equal(requests.length, 0, 'opening confirmation does not dispatch');
+ await clickConfirmationButton('Send text only');
+ equal(requests.length, 1, 'default request is dispatched once');
+ equal(Object.hasOwn(requests[0].payload, 'attachment_id'), false, 'default request omits attachment_id');
+ await complete(0, { title: 'default text' });
+ passed.push('AI confirmation defaults to text-only with a screenshot available');
+
+ await reset();
+ await act(async () => setReport({ ...initial, attachments: [screenshot] }));
+ await open();
+ await optIntoScreenshot();
+ await clickConfirmationButton('Send text and screenshot');
+ equal(requests[0].payload.attachment_id, String(screenshot.id), 'only the opted-in first screenshot is sent');
+ equal(requests[0].approval.attachment?.contentHash, screenshot.content_hash, 'approval identifies the chosen bytes');
+ await complete(0, { title: 'opted in' });
+ passed.push('AI confirmation sends the first screenshot only after explicit opt-in');
+
+ await reset();
+ await open('  update the steps  ');
+ equal(confirmationDialog()?.textContent?.includes('Confirm AI refinement'), true, 'refinement has its own confirmation');
+ equal(confirmationDialog()?.textContent?.includes('your correction'), true, 'refinement discloses the correction');
+ equal(screenshotChoice(), null, 'no checkbox without an attachment');
+ equal(requests.length, 0, 'refinement waits for approval');
+ await clickConfirmationButton('Cancel');
+ equal(requests.length, 0, 'cancelled confirmation cannot send');
+ equal(confirmationDialog(), null, 'Cancel closes the dialog');
+ await open('  update the steps  ');
+ await clickConfirmationButton('Send text only');
+ equal(requests[0].payload.refinement_note, 'update the steps', 'refinement instructions use the existing request');
+ equal(Object.hasOwn(requests[0].payload, 'attachment_id'), false, 'refinement is text-only by default');
+ await complete(0, { title: 'refined' });
+ passed.push('Confirmation cancellation prevents dispatch and refinement needs separate approval');
+
+ await reset();
+ await act(async () => setReport({ ...initial, attachments: [screenshot] }));
+ await open();
+ await optIntoScreenshot();
+ currentTarget = { ...target, endpoint: 'https://new.example.test/v1/chat/completions' };
+ await clickConfirmationButton('Send text and screenshot');
+ equal(requests.length, 0, 'changed destination invalidates the approval');
+ equal(confirmationDialog()?.textContent?.includes(currentTarget.endpoint), true, 'refresh displays the current destination');
+ equal(confirmationDialog()?.querySelector('[role="status"]')?.textContent?.includes('request details changed'), true, 'refresh announces the changed request');
+ equal(screenshotChoice()?.checked, false, 'refreshed confirmation resets the screenshot choice');
+ await clickConfirmationButton('Send text only');
+ equal(requests[0].approval.target.endpoint, currentTarget.endpoint, 'new approval binds the refreshed destination');
+ equal(Object.hasOwn(requests[0].payload, 'attachment_id'), false, 'old screenshot opt-in is discarded');
+ await complete(0, { title: 'refreshed' });
+ passed.push('Changed destination is shown for renewed consent before sending');
+
+ await reset();
  await start();await edit('severity','High');await complete(0,{title:'generated'});equal(current?.severity,'High','unrelated edit');equal(current?.title,'generated','explicit AI works');passed.push('AI preserves unrelated edits and applies only generated fields');
  await reset();await start();await edit('title','human');await complete(0,{title:'AI',expectedResult:'new expected'});equal(current?.title,'human','same-field conflict');equal(current?.expected_result,'new expected','unmodified target merges');passed.push('AI preserves newer target-field edits');
  await reset();await start();await edit('title','temporary');await edit('title','original');await complete(0,{title:'AI'});equal(current?.title,'original','edit then revert version');passed.push('AI respects edit versions even after reverting a value');

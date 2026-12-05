@@ -34,3 +34,9 @@ export function normalizeByokBaseUrl(value: string): string {
 
   return endpoint.toString().replace(/\/+$/, '');
 }
+
+export function byokChatCompletionsUrl(value: string): string {
+  const baseUrl = normalizeByokBaseUrl(value);
+  if (!baseUrl) throw new AiPublicError('AI_BASE_URL_REQUIRED');
+  return `${baseUrl}/chat/completions`;
+}

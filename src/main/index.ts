@@ -1,6 +1,7 @@
 import { AiRequestRegistry } from './ai/aiRequestRegistry';
 import { createTriageDispatchGuard, type AiDispatchGuard } from './ai/triageDispatchGuard';
 import { assertAiProviderAvailable, assertConfiguredAiTriageAvailable } from './ai/providerAvailability';
+import { assertAiTriageApproval, getConfiguredAiTriageTarget } from './ai/triageApproval';
 import { AiPublicError, parseAiErrorCode } from '../shared/aiError';
 import type { CaptureContext } from '../shared/types';
 import { DetailsFlushGate } from './detailsFlush';
@@ -33,7 +34,7 @@ import { runGracefulShutdown } from './lifecycle';
 import { operationBarrier } from './OperationBarrier';
 import { runDestructiveMaintenance } from './destructiveLifecycle';
 import { sendFeedbackToExamenQa } from './support/feedbackService';
-import type { AiConfigSaveInput, AiIssueProcessPayload, AiTriageBugPayload, AiTriageResult, AttachmentDownloadResult, BackupExportResult, BackupImportResult, CapturePresetInput, FeedbackPayload, ReferenceTable, SettingsData, ShortcutAction, ShortcutSetting, SyncAccountSetup, TaxonomyId } from '../shared/types';
+import type { AiConfigSaveInput, AiIssueProcessPayload, AiTriageApproval, AiTriageBugPayload, AiTriageResult, AttachmentDownloadResult, BackupExportResult, BackupImportResult, CapturePresetInput, FeedbackPayload, ReferenceTable, SettingsData, ShortcutAction, ShortcutSetting, SyncAccountSetup, TaxonomyId } from '../shared/types';
 import { CLOUD_SYNC_ENABLED } from '../shared/features';
 import { DASHBOARD_ROUTE } from '../shared/navigation';
 
@@ -1245,17 +1246,27 @@ function registerIpc(): void {
     if (result.success) mainWindow?.webContents.send('bugs:changed');
     return result;
   }));
-  secureIpc.handle('ai:triageBug', (event, bugData: unknown, requestId: string) => {
+  secureIpc.handle('ai:getTriageTarget', () => {
+    assertConfiguredAiTriageAvailable(db);
+    return getConfiguredAiTriageTarget(db);
+  });
+  secureIpc.handle('ai:triageBug', (event, bugData: AiTriageBugPayload, requestId: string, approval: AiTriageApproval) => {
     assertAppAcceptingMutations();
     assertCurrentWorkspaceWriteAccess();
-    const dispatchGuard = createTriageDispatchGuard({
+    const assertDispatchAllowed = createTriageDispatchGuard({
       getCurrentWorkspaceId: () => db.getCurrentWorkspaceId(),
       canWrite: workspaceId => db.getWorkspacePermissions(workspaceId).canWrite,
       isShuttingDown: () => shutdownInProgress,
       isInMaintenance: () => operationBarrier.isInMaintenance
     });
-    return operationBarrier.acquire(() => aiRequests.run(event.sender.id, requestId, signal => {
+    const dispatchGuard: AiDispatchGuard = signal => {
+      signal.throwIfAborted();
       assertConfiguredAiTriageAvailable(db);
+      assertAiTriageApproval(db, bugData, approval);
+      return assertDispatchAllowed(signal);
+    };
+    return operationBarrier.acquire(() => aiRequests.run(event.sender.id, requestId, signal => {
+      dispatchGuard(signal);
       return triageBugWithConfiguredAi(bugData, signal, dispatchGuard);
     }));
   });

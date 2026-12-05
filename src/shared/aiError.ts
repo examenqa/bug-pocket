@@ -2,6 +2,7 @@
 const aiErrorMessages = {
   AI_FAILED: 'AI processing failed. Please check your AI settings and retry.',
   AI_TRIAGE_BLOCKED: 'AI triage is unavailable. Check workspace access and app state, then retry.',
+  AI_TRIAGE_CONFIRMATION_CHANGED: 'The AI request changed. Review it again before sending.',
   AI_PROVIDER_UNAVAILABLE: 'This AI provider is not available in this version.',
   AI_AUTH: 'Invalid API Key. Please check your AI Settings.',
   AI_CREDITS: 'API Key lacks sufficient funds or credits.',

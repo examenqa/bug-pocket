@@ -285,8 +285,7 @@ const aiIssuePayload = plainObject({
   })
 });
 
-const aiTriagePayload = plainObject({ note: stringValue(maxTextLength) }, {
-  id: optional(positiveInteger),
+const aiTriagePayload = plainObject({ id: positiveInteger, note: stringValue(maxTextLength) }, {
   title: optional(stringValue(1_000)),
   application: optional(stringValue(500)),
   application_context: optional(stringValue(maxTextLength)),
@@ -308,6 +307,22 @@ const aiTriagePayload = plainObject({ note: stringValue(maxTextLength) }, {
   refinement_note: optional(stringValue(maxTextLength))
 });
 
+const aiTriageApproval = plainObject({
+  target: plainObject({
+    provider: enumeration(['OpenAI', 'Grok', 'OpenRouter', 'Gemini', 'Custom/Local', 'Ollama']),
+    endpoint: nonEmptyString(maxTextLength),
+    model: nonEmptyString(500),
+    fallbackModels: arrayOf(nonEmptyString(500), 10),
+    workspaceId: nullable(nonEmptyString(128))
+  })
+}, {
+  attachment: optional(plainObject({
+    id: positiveInteger,
+    contentHash: nonEmptyString(64),
+    fileExtension: nonEmptyString(16)
+  }))
+});
+
 const feedbackPayload: ValueValidator = (value, path) => {
   const prepared = normalizeSupportFeedbackPayload(value);
   if (!prepared.success) fail(path, 'a valid bounded text-only support payload');
@@ -317,7 +332,7 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   const validators: Record<string, IpcArgumentValidator> = {};
   const noArgs = [
     'window:openQuickCapture', 'window:expandQuickCaptureForReview',
-    'window:restoreQuickCaptureCompact', 'settings:get', 'get-ai-config', 'shortcuts:suspend',
+    'window:restoreQuickCaptureCompact', 'settings:get', 'get-ai-config', 'ai:getTriageTarget', 'shortcuts:suspend',
     'shortcuts:resume', 'bugs:count', 'bugs:statusCounts', 'capture:context', 'screenshot:getSource',
     'screenshot:cancel',
     'backup:export', 'backup:import', 'backup:chooseDirectory', 'app:clearCurrentWorkspace', 'app:factoryReset',
@@ -389,7 +404,7 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   validators['sync:getWorkspaceRole'] = args(nullable(nonEmptyString(128)));
   validators['sync:claimIssueUserCode'] = args(nonEmptyString(3));
   validators['sync:switchWorkspace'] = args(nonEmptyString(128));
-  validators['ai:triageBug'] = args(aiTriagePayload, nonEmptyString(128));
+  validators['ai:triageBug'] = args(aiTriagePayload, nonEmptyString(128), aiTriageApproval);
   validators['ai:processIssueWithByok'] = args(aiIssuePayload, nonEmptyString(128));
   validators['ai:cancel'] = args(nonEmptyString(128));
   return validators;

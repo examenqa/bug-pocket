@@ -23,6 +23,7 @@ import { useAutoSave } from '../hooks/useAutoSave';
 import { useAiTriage } from '../hooks/useAiTriage';
 import { useAttachmentSpotlight } from '../hooks/useAttachmentSpotlight';
 import { SupportModal } from '../components/shared/SupportModal';
+import { AiSendConfirmationModal } from '../components/shared/AiSendConfirmationModal';
 
 
 export function BugDetailsView({
@@ -65,14 +66,18 @@ export function BugDetailsView({
   } = useAttachmentSpotlight({ bugId, bug, setBug });
   const {
     cancelAi,
+    cancelAiConfirmation,
+    confirmAiSend,
     noteUserEdit,
     aiStatus,
+    aiConfirmation,
+    checkingAiConfirmation,
     aiRefinementNote,
     aiTriageDisabled,
     setAiRefinementNote,
     setShowAiRefinement,
     showAiRefinement,
-    triageWithLocalAi,
+    requestAiConfirmation,
     triaging
   } = useAiTriage({
     bug,
@@ -359,7 +364,7 @@ export function BugDetailsView({
                 <div className="ai-triage-panel">
                   {triaging && <button type="button" onClick={cancelAi}>Cancel AI</button>}
                   {aiStatus !== 'completed' ? (
-                    <button className="ai-triage-button" disabled={aiTriageDisabled} onClick={() => void triageWithLocalAi()}>
+                    <button className="ai-triage-button" disabled={aiTriageDisabled} onClick={() => void requestAiConfirmation()}>
                       <Gauge size={16} /> {triaging ? 'Triaging...' : 'AI Triage'}
                     </button>
                   ) : (
@@ -370,7 +375,7 @@ export function BugDetailsView({
                       {showAiRefinement && (
                         <div className="ai-refinement-box">
                           <textarea value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
-                          <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={() => void triageWithLocalAi(aiRefinementNote)}>Submit Correction</button>
+                          <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={() => void requestAiConfirmation(aiRefinementNote)}>Submit Correction</button>
                         </div>
                       )}
                     </>
@@ -386,6 +391,18 @@ export function BugDetailsView({
           </div>
         </aside>
       </div>
+      {aiConfirmation && (
+        <AiSendConfirmationModal
+          key={aiConfirmation.version}
+          target={aiConfirmation.target}
+          attachmentName={aiConfirmation.attachment ? aiConfirmation.attachment.file_name ?? '' : null}
+          refining={Boolean(aiConfirmation.refinementNote.trim())}
+          refreshed={aiConfirmation.refreshed}
+          checking={checkingAiConfirmation}
+          onCancel={cancelAiConfirmation}
+          onSend={(includeFirstScreenshot) => void confirmAiSend(includeFirstScreenshot, aiConfirmation.version)}
+        />
+      )}
       <SupportModal
         mode="ai_output"
         open={isAiReportOpen}

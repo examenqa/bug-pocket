@@ -10,7 +10,7 @@ import { AiCancelledError, AiTimeoutError, withAiDeadline } from '../../shared/a
 import type { AiIssueProcessPayload, AiIssueProcessResult, AiProvider, AiTriageBugPayload, AiTriageResponse } from '../../shared/types';
 import { parseErrorForUI } from '../../renderer/src/utils/errors';
 import { AiRequestRegistry } from './aiRequestRegistry';
-import { normalizeOllamaModelName } from '../../shared/ollamaModel';
+import { normalizeOllamaModelName, OLLAMA_CHAT_URL as ollamaChatUrl } from '../../shared/ollamaModel';
 import { buildRendererByokAiConfig, decryptStoredApiKey } from './byokConfigResponse';
 import { assertAiProviderAvailable, validateEnabledAiEndpoint } from './providerAvailability';
 import { GEMINI_BASE_URL } from '../../shared/features';
@@ -216,7 +216,7 @@ interface NativeExports {
 }
 function native(overrides: Record<string, unknown> = {}): NativeExports {
   return sourceExports('./ollamaTriage.ts', {
-    withAiDeadline, AiPublicError, serializeAiError, normalizeOllamaModelName,
+    withAiDeadline, AiPublicError, serializeAiError, normalizeOllamaModelName, ollamaChatUrl,
     nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
     readFile: async () => Buffer.from(markers.sentImage, 'base64'),
     fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
