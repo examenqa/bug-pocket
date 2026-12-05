@@ -1,10 +1,10 @@
 {
-  "commit": "d97a028876d3bea21c4a40d7a8f54eb8017f7f5f",
-  "sourceArchiveSha256": "99391af5290b742d227df1970ed96e1ce2bbac885943646951da5825c668cca6",
+  "commit": "7a43f73c394095c3124f41915ea5f0933c171e93",
+  "sourceArchiveSha256": "f22cd960ab78a130463b79a3954202df93ccc07cc372a58fa1f26f037cf485b4",
   "outputFiles": [
     {
       "path": "out/main/index.js",
-      "sha256": "921f424072a7b40ed89039063aad668ebca8f3412ecb81c7d7149db697a89d8b"
+      "sha256": "196ddefd3d40c087f3be565be6c034ef370b66679a8a246b0647eb7fe2701ef1"
     },
     {
       "path": "out/preload/index.js",
@@ -15,44 +15,44 @@
       "sha256": "7f885d7066699db6133cac9e8a8b979c63fc25d74ff633ea8c117727b7af40f3"
     },
     {
-      "path": "out/renderer/assets/AiSettings-BMV7NB-8.js",
-      "sha256": "14be51bc1a273d00a442263cc5d5790467526b4882c86144a53f1b1a11981bcd"
+      "path": "out/renderer/assets/AiSettings-5bCStp9L.js",
+      "sha256": "7c58d568e0e09fb0902baf27e48f3269af8142ef6179fde4bfbad01e757406da"
     },
     {
-      "path": "out/renderer/assets/GeneralSettings-BluQ7VFn.js",
-      "sha256": "23b5fd710d97dc1c1221f0c07c36d9fbbcaa8c0ad13f65a0b444b47ce1180996"
+      "path": "out/renderer/assets/GeneralSettings-DZwMDRA4.js",
+      "sha256": "816c3f37e71d005c0a4fcc986225d6fba48152020e4ef0965c23e163bbe8ca9d"
     },
     {
-      "path": "out/renderer/assets/OptionManager-BYorEooa.js",
-      "sha256": "dbe7d80bb8145732d83eee462498f9c0282b30fb0cc24754cc8d31f359c23247"
+      "path": "out/renderer/assets/OptionManager-CzA40wvH.js",
+      "sha256": "e3d45fdc35534fd7c3d5b794a587f9f57bba7019bfd6eec26303c03fa20c08d6"
     },
     {
-      "path": "out/renderer/assets/PresetSettings-A7gYe3Ne.js",
-      "sha256": "9412995baaa39da592a0eca74005f9f8348d2e6c8ab9129142c764a67f8dc253"
+      "path": "out/renderer/assets/PresetSettings-CiicwE0_.js",
+      "sha256": "623c7c1864297badc75265a9967741033e1ffabc742ef7738457f5743a596f5c"
     },
     {
-      "path": "out/renderer/assets/StorageSettings-DQPxTS0v.js",
-      "sha256": "1813357d4ac554c2afa92a662c5ca39bd5cbe2492c1e8353c9a7ab54beb23d61"
+      "path": "out/renderer/assets/StorageSettings-B_gkdXHb.js",
+      "sha256": "19cf4cca3a8b13136855f196930b953971d8196d1aa53100023d0107c207652f"
     },
     {
-      "path": "out/renderer/assets/SyncSettings-DL6h9fP_.js",
-      "sha256": "423004c4057302973af30f8c787f2f965b885ee28868708862a2bd6df10541e8"
+      "path": "out/renderer/assets/SyncSettings-D9qxxn2z.js",
+      "sha256": "8a4dcfbb149d3e6338b1a5404c46aa8613783f6d7947cb94d533cc4d0528a4d0"
     },
     {
-      "path": "out/renderer/assets/TemplateSettings-B8DZIfod.js",
-      "sha256": "dd0122b55dcc11643ad37a49ef507e298b73a3282a3214614c118bf2fd335312"
+      "path": "out/renderer/assets/TemplateSettings-BmJ15vx7.js",
+      "sha256": "7ec24357af814784073d1845a3e4b65eda1d70578e6c3382c1e4368bfdca190a"
     },
     {
-      "path": "out/renderer/assets/index-DDM7P0N8.js",
-      "sha256": "aa3f6487bdfefaa8ea251e951f45f2698827d3ea5b64931f660e3fb540b14938"
+      "path": "out/renderer/assets/index-BdLtEptN.css",
+      "sha256": "a82855405b956f66f831bc30b19ac5950e92f47ecc06e535666463552f2860f0"
     },
     {
-      "path": "out/renderer/assets/index-Dzctvolf.css",
-      "sha256": "28cf889f322c37bb0f9b0eab01cd9411450765d732466f85452ad0e214d9dfbe"
+      "path": "out/renderer/assets/index-CkVenLGi.js",
+      "sha256": "9f6eee5b610a415b8140bbdc5bf3c7f336c43967eea235cb352b6bc5b4626126"
     },
     {
-      "path": "out/renderer/assets/pencil-DQGn5WCR.js",
-      "sha256": "5c643b78e81f58e8f3c578508e39004535cbeebd196ce641151317b4d3813cda"
+      "path": "out/renderer/assets/pencil-Crfe3xvX.js",
+      "sha256": "ca7accfb59315efc113ebdd2c22c979bae4ddf41104361b269098d73798619b9"
     },
     {
       "path": "out/renderer/favicon.ico",
@@ -64,7 +64,7 @@
     },
     {
       "path": "out/renderer/index.html",
-      "sha256": "4af7d6ace1886be548f3346b5943235801d89f37314a0b54376ffce254a85c23"
+      "sha256": "4ee69751d3c42fb56fb6af05f14dbf667c5e20c3d21739ba2ed26c723ddc788c"
     }
   ]
 }

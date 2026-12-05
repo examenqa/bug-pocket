@@ -9,8 +9,8 @@ $candidate = $PSScriptRoot
 $release = Split-Path -Parent $candidate
 $repo = Split-Path -Parent $release
 $runtimeSeed = Join-Path $release 'v1-electron-45-6'
-# codex/v1-batch-3, including the separate EXA-157 test move.
-$sourceCommit = 'd97a028876d3bea21c4a40d7a8f54eb8017f7f5f'
+# codex/v1-batch-3 with the EXA-157 overlay and EXA-165 dialog fixes.
+$sourceCommit = '7a43f73c394095c3124f41915ea5f0933c171e93'
 $run = Join-Path $candidate ('qa-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
 $source = Join-Path $run 'src'
 $stageOutput = Join-Path $run 'stage'
