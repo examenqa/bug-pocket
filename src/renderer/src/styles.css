@@ -85,7 +85,7 @@ textarea {
   font: inherit;
 }
 
-input,
+input:where(:not([type="checkbox"])),
 select,
 textarea {
   border: 1px solid var(--border-light);
@@ -1265,7 +1265,7 @@ label {
     0 6px 16px rgba(5, 48, 111, 0.04);
 }
 
-input,
+input:where(:not([type="checkbox"])),
 select,
 textarea {
   width: 100%;
@@ -1290,7 +1290,7 @@ textarea {
   line-height: 1.45;
 }
 
-input:focus,
+input:where(:not([type="checkbox"])):focus,
 select:focus,
 textarea:focus {
   border-color: var(--pocket-blue);
@@ -1299,6 +1299,73 @@ textarea:focus {
     0 0 0 3px rgba(11, 99, 206, 0.16),
     inset 0 1px 2px rgba(6, 27, 66, 0.025),
     0 5px 12px rgba(5, 48, 111, 0.06);
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: var(--checkbox-size, 16px);
+  height: var(--checkbox-size, 16px);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  background-color: var(--surface);
+  cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--pocket-blue);
+  background-color: var(--pocket-blue);
+  color: white;
+}
+
+input[type="checkbox"]:checked::before {
+  content: "";
+  box-sizing: border-box;
+  width: 5px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--pocket-blue);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"]:disabled {
+  border-color: var(--muted);
+  background-color: var(--border-light);
+  color: var(--muted);
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  input[type="checkbox"] {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background-color: Canvas;
+  }
+
+  input[type="checkbox"]:checked {
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  input[type="checkbox"]:focus-visible {
+    outline-color: Highlight;
+  }
+
+  input[type="checkbox"]:disabled {
+    border-color: GrayText;
+    background-color: Canvas;
+    color: GrayText;
+  }
 }
 
 .table-wrap {
@@ -2469,7 +2536,7 @@ kbd {
 }
 
 .quick-window select,
-.quick-window input,
+.quick-window input:where(:not([type="checkbox"])),
 .quick-window textarea {
   border: 1px solid #94A3B8 !important;
   background-color: #FFFFFF;
@@ -2480,7 +2547,7 @@ kbd {
 }
 
 .quick-window select:focus,
-.quick-window input:focus,
+.quick-window input:where(:not([type="checkbox"])):focus,
 .quick-window textarea:focus {
   border-color: var(--brand-navy) !important;
   box-shadow: 0 0 0 3px rgba(2, 47, 99, 0.1) !important;
@@ -2826,11 +2893,6 @@ kbd {
 .checkbox {
   flex-direction: row;
   align-items: center;
-}
-
-.checkbox input {
-  width: auto;
-  min-height: auto;
 }
 
 .screenshots {
@@ -3282,10 +3344,8 @@ figcaption span {
 }
 
 .capture-preference-toggle input {
-  width: 17px;
-  height: 17px;
+  --checkbox-size: 17px;
   margin-top: 2px;
-  accent-color: var(--pocket-blue);
 }
 
 .capture-preference-toggle span {
@@ -3552,11 +3612,6 @@ figcaption span {
   color: var(--muted);
   font-size: 12px;
   font-weight: 800;
-}
-
-.shortcut-toggle input {
-  width: auto;
-  min-height: auto;
 }
 
 .preset-panel {
@@ -3962,11 +4017,6 @@ figcaption span {
   color: var(--muted);
   font-size: 12px;
   font-weight: 800;
-}
-
-.option-sync-toggle input {
-  width: auto;
-  min-height: auto;
 }
 
 .option-merge-select {
@@ -4752,13 +4802,7 @@ html:has(.snip-overlay) {
 }
 
 .settings-compact-toggle input {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  padding: 0;
-  margin: 2px 0 0;
-  accent-color: var(--pocket-blue);
+  margin-top: 2px;
 }
 
 .settings-compact-toggle span {
@@ -5086,11 +5130,6 @@ html:has(.snip-overlay) {
 .sync-role-permission-toggle {
   display: grid;
   place-items: center;
-}
-
-.sync-role-permission-toggle input {
-  width: 16px;
-  height: 16px;
 }
 
 .sync-add-role-button {
@@ -5561,13 +5600,7 @@ dialog[aria-modal="true"] :focus-visible {
 }
 
 .ai-screenshot-row input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  accent-color: var(--pocket-blue);
+  --checkbox-size: 20px;
 }
 
 .ai-screenshot-row img {

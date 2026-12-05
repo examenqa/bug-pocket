@@ -4,11 +4,12 @@ import { useAutoSave } from './useAutoSave';
 import { useHashRoute } from './useHashRoute';
 import { useDraftLifecycleBridge } from './useDraftLifecycleBridge';
 import { testBackupFolderPrompt } from '../components/shared/backupFolderPrompt.renderer-test';
+import { verifySettingsCheckboxes } from '../components/settings/settingsCheckbox.renderer-test';
 import { verifyModuleDefaults } from '../components/moduleDefaults.renderer-test';
 import { CapturePreferencesPanel } from '../components/settings/CapturePreferencesPanel';
 import type { BugDetails, StartupStatus } from '../../../shared/types';
 
-declare global { interface Window { phase1Result?: { passed: string[]; error?: string }; } }
+declare global { interface Window { startLifecycleTests(): void; phase1Result?: { passed: string[]; error?: string }; } }
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const passed: string[] = [];
 async function testStartupPreferences() {
@@ -190,6 +191,10 @@ async function run(): Promise<void> {
   await testStartupPreferences();
   passed.push('First-run backup folder accept, change, skip and reminders');
   await verifyModuleDefaults(passed);
+  await verifySettingsCheckboxes();
+  passed.push('Settings checkbox borders, bounds and keyboard focus');
   window.phase1Result = { passed };
 }
-void run().catch(error => { window.phase1Result = { passed, error: error.stack ?? String(error) }; });
+window.startLifecycleTests = () => {
+  void run().catch(error => { window.phase1Result = { passed, error: error.stack ?? String(error) }; });
+};
