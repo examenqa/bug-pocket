@@ -58,7 +58,6 @@ const storeStartup = isStoreExecution(startupIdentity)
 let mainWindow: BrowserWindow | null = null;
 let quickWindow: BrowserWindow | null = null;
 let snipWindow: BrowserWindow | null = null;
-let quickWindowLoaded = false;
 let quickWindowReady: Promise<void> | null = null;
 let tray: Tray | null = null;
 let db: BugPocketDatabase;
@@ -354,17 +353,15 @@ function createQuickWindow(): void {
     }
   });
   hardenRendererWindow(quickWindow);
-  quickWindowLoaded = false;
-  quickWindowReady = new Promise((resolve) => {
-    quickWindow?.webContents.once('did-finish-load', () => {
-      quickWindowLoaded = true;
-      resolve();
-    });
-  });
-  quickWindow.loadURL(rendererUrl('/capture')).catch((error) => {
-    quickWindowLoaded = true;
-    quickWindowReady = null;
+  quickWindowReady = quickWindow.loadURL(rendererUrl('/capture'));
+  void quickWindowReady.catch((error) => {
     console.error('Unable to load Quick Capture window.', error);
+  });
+  quickWindow.on('closed', () => {
+    quickWindow = null;
+    quickWindowReady = null;
+    if (quickTopmostPulseTimer) clearTimeout(quickTopmostPulseTimer);
+    quickTopmostPulseTimer = null;
   });
   quickWindow.on('close', (event) => {
     if (!isQuitting) {
@@ -375,29 +372,29 @@ function createQuickWindow(): void {
   });
 }
 
-async function ensureQuickWindowReady(): Promise<void> {
-  if (!quickWindow) createQuickWindow();
-  if (!quickWindowLoaded && quickWindowReady) await quickWindowReady;
-}
-
 async function openQuickCapture(): Promise<void> {
   assertAppAcceptingMutations();
   db.beginCapture();
   if (!quickWindow) createQuickWindow();
+  const target = quickWindow;
+  if (!target) return;
+  const canFocus = () => !shutdownInProgress && !isQuitting && target === quickWindow && !target.isDestroyed();
   if (!pendingQuickScreenshotDataUrl) restoreQuickCaptureCompactSize();
   quickWindow?.show();
   quickWindow?.moveTop();
   quickWindow?.setAlwaysOnTop(true);
   if (quickTopmostPulseTimer) clearTimeout(quickTopmostPulseTimer);
   quickTopmostPulseTimer = setTimeout(() => {
-    quickWindow?.setAlwaysOnTop(false);
+    if (canFocus()) target.setAlwaysOnTop(false);
     quickTopmostPulseTimer = null;
   }, 500);
   quickWindow?.focus();
-  await ensureQuickWindowReady();
+  await quickWindowReady;
+  if (!canFocus()) return;
   setTimeout(() => {
-    quickWindow?.focus();
-    quickWindow?.webContents.focus();
+    if (!canFocus()) return;
+    target.focus();
+    target.webContents.focus();
   }, 40);
   quickWindow?.webContents.send('app:quickCaptureOpened');
 }
@@ -794,29 +791,32 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
     return;
   }
   screenshotStarting = true;
+  const quickWasVisible = Boolean(quickWindow?.isVisible());
+  let overlay: BrowserWindow | null = null;
   try {
     screenshotBugId = typeof bugId === 'number' ? bugId : null;
     mainWasVisibleBeforeSnip = !!mainWindow?.isVisible();
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const { width, height } = display.size;
     quickWindow?.hide();
     mainWindow?.hide();
-    const primaryDisplay = screen.getPrimaryDisplay();
-    const { width, height } = primaryDisplay.size;
     const sources = await desktopCapturer.getSources({
       types: ['screen'],
-      thumbnailSize: { width, height }
+      thumbnailSize: {
+        width: Math.round(width * display.scaleFactor),
+        height: Math.round(height * display.scaleFactor)
+      }
     });
-    const source = sources.find((candidate) => candidate.display_id === String(primaryDisplay.id)) ?? sources[0];
-    if (!source) throw new Error('No screen source available.');
+    if (shutdownInProgress || isQuitting) return;
+    const source = sources.find(candidate => candidate.display_id === String(display.id));
+    if (!source || source.thumbnail.isEmpty()) throw new Error('The display under the pointer is unavailable. Try capturing again.');
     currentScreenshotSource = source.thumbnail.toPNG();
-    snipWindow = new BrowserWindow({
-      x: primaryDisplay.bounds.x,
-      y: primaryDisplay.bounds.y,
-      width: primaryDisplay.bounds.width,
-      height: primaryDisplay.bounds.height,
+    overlay = new BrowserWindow({
+      ...display.bounds,
+      show: false,
       frame: false,
       transparent: true,
       alwaysOnTop: true,
-      fullscreen: true,
       skipTaskbar: true,
       webPreferences: {
         preload: preloadPath(),
@@ -826,18 +826,35 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
         webSecurity: true
       }
     });
+    snipWindow = overlay;
     hardenRendererWindow(snipWindow);
-    snipWindow.webContents.once('did-finish-load', () => {
-      snipWindow?.webContents.send('screenshot:source', currentScreenshotSource);
-      snipWindow?.focus();
-    });
-    snipWindow.webContents.on('before-input-event', (event, input) => {
+    overlay.setBounds(display.bounds);
+    overlay.setFullScreen(true);
+    overlay.webContents.on('before-input-event', (event, input) => {
       if (input.key === 'Escape' && input.type === 'keyDown') {
         event.preventDefault();
         void cancelScreenshotCapture();
       }
     });
-    await snipWindow.loadURL(rendererUrl('/snip'));
+    await overlay.loadURL(rendererUrl('/snip'));
+    if (snipWindow !== overlay || overlay.isDestroyed() || shutdownInProgress) return;
+    overlay.webContents.send('screenshot:source', currentScreenshotSource);
+    overlay.show();
+    overlay.focus();
+  } catch (error) {
+    if (overlay && overlay !== snipWindow) return;
+    if (overlay && !overlay.isDestroyed()) overlay.destroy();
+    snipWindow = null;
+    screenshotBugId = null;
+    if (!shutdownInProgress && !isQuitting) {
+      restoreMainAfterSnip();
+      if (quickWasVisible) quickWindow?.show();
+      const message = error instanceof Error ? error.message : 'Unable to capture this display.';
+      const owner = quickWasVisible ? quickWindow : mainWindow;
+      if (quickWasVisible || mainWasVisibleBeforeSnip) owner?.webContents.send('app:toast', message, 'error');
+      else dialog.showErrorBox('Unable to capture display', message);
+    }
+    resetSnipWindowState();
   } finally {
     screenshotStarting = false;
   }
