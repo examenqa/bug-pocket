@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { useAiTriage } from './useAiTriage';
 import { AiSendConfirmationModal } from '../components/shared/AiSendConfirmationModal';
 import { AiSettings } from '../components/settings/AiSettings';
+import { verifyConfirmationFocus } from '../pages/bugDetailAi.renderer-test';
 import type { AiByokConfig, AiConfigSaveInput, AiTriageApproval, AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
 import type { AiRequestResult } from '../../../shared/aiRequest';
 import { getAiErrorMessage } from '../../../shared/aiError';
@@ -210,6 +211,7 @@ async function run(){
  await reset();await start();await act(async()=>setReport({...initial,id:2}));await complete(0,{title:'old report'});equal(current?.id,2,'navigation id');equal(current?.title,'original','navigation ignores result');passed.push('report navigation invalidates pending AI');
  await reset();await start();await act(async()=>shutdown?.());await complete(0,{title:'after shutdown'});equal(current?.title,'original','shutdown ignores late result');equal(api.triaging,false,'shutdown clears busy state');passed.push('shutdown invalidates renderer result before draft flush');
  await reset();await start();const before=dirty;await act(async()=>root.unmount());await complete(0,{title:'unmounted'});equal(dirty,before,'unmount no mutation');equal(cancelled.length,1,'unmount cancels transport');passed.push('unmount cancels AI and blocks late mutation');
+ await verifyConfirmationFocus(target, passed);
  await verifySelectedProviderCredentialRemoval();
  await verifyCredentialRemoval();
 }

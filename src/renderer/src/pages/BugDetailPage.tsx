@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Clipboard, Download, Gauge, Save, Trash2, X } from 'lucide-react';
 import type { AttachmentDownloadResult, BugDetails, CaptureStatus, SettingsData, TaxonomyId } from '../../../shared/types';
 import { Badge, SyncBadge } from '../components/shared/Badge';
@@ -40,6 +40,7 @@ export function BugDetailsView({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [isAiReportOpen, setIsAiReportOpen] = useState(false);
+  const confirmationOpener = useRef<HTMLButtonElement | null>(null);
   const [lastEditedField, setLastEditedField] = useState<keyof BugDetails | null>(null);
   const showDetailsToast = useToast();
   const saveBugCallback = useCallback((bugToSave: BugDetails) => window.bugPocket.updateBug(bugToSave.id, buildBugUpdateInput(bugToSave)) as Promise<BugDetails>, []);
@@ -142,6 +143,11 @@ export function BugDetailsView({
   };
 
   if (!bug) return <section className="details-route-view page">Loading...</section>;
+
+  const openAiConfirmation = (button: HTMLButtonElement, correction?: string): void => {
+    confirmationOpener.current = button;
+    void requestAiConfirmation(correction);
+  };
 
   const entryDisplay = getEntryDisplay(bug);
   const detailTitleValue = entryDisplay.isDerived ? entryDisplay.title : bug.title;
@@ -364,7 +370,7 @@ export function BugDetailsView({
                 <div className="ai-triage-panel">
                   {triaging && <button type="button" onClick={cancelAi}>Cancel AI</button>}
                   {aiStatus !== 'completed' ? (
-                    <button className="ai-triage-button" disabled={aiTriageDisabled} onClick={() => void requestAiConfirmation()}>
+                    <button className="ai-triage-button" disabled={aiTriageDisabled} onClick={event => openAiConfirmation(event.currentTarget)}>
                       <Gauge size={16} /> {triaging ? 'Triaging...' : 'AI Triage'}
                     </button>
                   ) : (
@@ -375,7 +381,7 @@ export function BugDetailsView({
                       {showAiRefinement && (
                         <div className="ai-refinement-box">
                           <textarea value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
-                          <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={() => void requestAiConfirmation(aiRefinementNote)}>Submit Correction</button>
+                          <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={event => openAiConfirmation(event.currentTarget, aiRefinementNote)}>Submit Correction</button>
                         </div>
                       )}
                     </>
@@ -394,6 +400,7 @@ export function BugDetailsView({
       {aiConfirmation && (
         <AiSendConfirmationModal
           key={aiConfirmation.version}
+          opener={confirmationOpener.current}
           target={aiConfirmation.target}
           attachmentName={aiConfirmation.attachment ? aiConfirmation.attachment.file_name ?? '' : null}
           refining={Boolean(aiConfirmation.refinementNote.trim())}

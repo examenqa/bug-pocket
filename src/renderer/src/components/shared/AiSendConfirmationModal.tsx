@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { AiTriageTarget } from '../../../../shared/types';
 
 interface AiSendConfirmationModalProps {
+  opener?: HTMLButtonElement | null;
   target: AiTriageTarget;
   attachmentName: string | null;
   refining: boolean;
@@ -13,7 +14,7 @@ interface AiSendConfirmationModalProps {
 }
 
 export function AiSendConfirmationModal({
-  target, attachmentName, refining, refreshed, checking, onCancel, onSend
+  target, attachmentName, refining, refreshed, checking, onCancel, onSend, opener
 }: AiSendConfirmationModalProps) {
   const [includeFirstScreenshot, setIncludeFirstScreenshot] = useState(false);
   const dialogRef = useRef<HTMLElement | null>(null);
@@ -25,7 +26,6 @@ export function AiSendConfirmationModal({
   useEffect(() => { cancelRef.current = onCancel; }, [onCancel]);
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cancelButtonRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
@@ -53,9 +53,9 @@ export function AiSendConfirmationModal({
     window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
-      if (previousFocus?.isConnected) previousFocus.focus();
+      if (opener?.isConnected && !opener.disabled) opener.focus();
     };
-  }, []);
+  }, [opener]);
 
   return createPortal(
     <div className="support-modal-backdrop" role="presentation" onMouseDown={(event) => {
