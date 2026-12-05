@@ -5,13 +5,11 @@ export function CapturePreferencesPanel({
   screenshotReviewEnabled,
   runOnSystemStartup,
   startupStatus,
-  startupChoiceRequired = false,
   refresh
 }: {
   screenshotReviewEnabled: boolean;
   runOnSystemStartup: boolean;
   startupStatus?: StartupStatus;
-  startupChoiceRequired?: boolean;
   refresh: () => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
@@ -44,54 +42,41 @@ export function CapturePreferencesPanel({
     }
   };
 
+  const blockedByUser = startupStatus?.state === 'blocked' || startupStatus?.state === 'disabledByUser';
+  const blockedByPolicy = startupStatus?.state === 'disabledByPolicy';
+  const enabled = startupStatus?.enabled ?? runOnSystemStartup;
   return (
-    <div className="panel capture-preferences-panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Capture Preferences</h2>
-          <p className="settings-helper">Control screenshot review and Windows startup behavior.</p>
-        </div>
-      </div>
-      {startupChoiceRequired && (
-        <div className="settings-helper" role="region" aria-label="Choose Windows startup behavior">
-          <p>Keep Bug Pocket quietly available after Windows sign-in, with its global shortcuts ready?</p>
-          <button type="button" disabled={saving || startupStatus?.canEnable !== true} onClick={() => void updateStartupPreference(true)}>Enable startup</button>
-          <button type="button" disabled={saving} onClick={() => void updateStartupPreference(false)}>No thanks</button>
-          <p>Bug Pocket requests startup only after you choose Enable startup. You can change this preference here later; Windows controls the final state.</p>
-        </div>
-      )}
-      <div className="settings-compact-toggle-list">
-        <label className="settings-compact-toggle">
-          <input
-            type="checkbox"
-            checked={screenshotReviewEnabled}
-            disabled={saving}
-            onChange={(event) => void updatePreference(event.target.checked)}
-          />
+    <div className="settings-compact-toggle-list">
+      <section className="panel" aria-labelledby="capture-preferences-title">
+        <h2 id="capture-preferences-title">Capture Preferences</h2>
+        <div className="settings-compact-toggle">
+          <input id="quick-capture-review" type="checkbox" checked={screenshotReviewEnabled} disabled={saving}
+            aria-describedby="quick-capture-review-description" onChange={event => void updatePreference(event.target.checked)} />
           <span>
-            <strong>Review screenshots before attaching in Quick Capture</strong>
-            <small>When enabled, snips open in the annotation editor before they are attached.</small>
+            <label htmlFor="quick-capture-review">Review screenshots before attaching in Quick Capture</label>
+            <small id="quick-capture-review-description">Open snips in the annotation editor before attaching them.</small>
           </span>
-        </label>
-        <label className="settings-compact-toggle">
-          <input
-            type="checkbox"
-            checked={runOnSystemStartup}
-            disabled={saving || !startupStatus || startupStatus.state === 'unsupported' || startupStatus.state === 'unavailable' ||
-              (runOnSystemStartup ? startupStatus.canDisable === false : startupStatus.canEnable === false)}
-            aria-describedby="startup-status"
-            onChange={(event) => void updateStartupPreference(event.target.checked)}
-          />
-          <span>
-            <strong>Run on System Startup</strong>
-            <small id="startup-status" role="status">
-              {startupFeedback || startupStatus?.message || 'Reading startup status...'}
-              {startupStatus && startupStatus.enabled !== runOnSystemStartup && ` Saved preference: ${runOnSystemStartup ? 'on' : 'off'}.`}
-              {startupStatus?.enabled === null && ' Windows startup status is unknown.'}
-            </small>
-          </span>
-        </label>
-      </div>
+        </div>
+      </section>
+      <section className="panel" aria-labelledby="startup-title">
+        <h2 id="startup-title">Startup</h2>
+        {blockedByUser || blockedByPolicy ? (
+          <p className="settings-helper" role="status">{blockedByPolicy
+            ? 'Windows policy disables startup. Check Settings → Apps → Startup or contact your administrator.'
+            : 'To enable Bug Pocket at sign-in, turn it on in Windows Settings → Apps → Startup.'}</p>
+        ) : (
+          <div className="settings-compact-toggle">
+            <input id="run-on-startup" type="checkbox" checked={enabled}
+              disabled={saving || !startupStatus || startupStatus.enabled === null ||
+                (enabled ? startupStatus.canDisable === false : startupStatus.canEnable === false)}
+              aria-describedby="startup-status" onChange={event => void updateStartupPreference(event.target.checked)} />
+            <span>
+              <label htmlFor="run-on-startup">Run on System Startup</label>
+              <small id="startup-status" role="status">{startupFeedback || startupStatus?.message || 'Reading startup status…'}</small>
+            </span>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

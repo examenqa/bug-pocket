@@ -4761,6 +4761,8 @@ figcaption span {
   flex: 0 0 auto;
   width: 16px;
   height: 16px;
+  min-height: 0;
+  padding: 0;
   margin: 2px 0 0;
   accent-color: var(--pocket-blue);
 }
@@ -4771,9 +4773,10 @@ figcaption span {
   min-width: 0;
 }
 
-.settings-compact-toggle strong {
+.settings-compact-toggle label {
   color: var(--ink);
   font-size: 13px;
+  font-weight: 700;
   line-height: 1.25;
 }
 
