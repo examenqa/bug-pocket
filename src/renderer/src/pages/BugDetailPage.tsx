@@ -15,7 +15,7 @@ import {
   statusOptionsForEntryType,
   getWorkflowStatusOptions
 } from '../utils/display';
-import { getModulesForApplication } from '../utils/filters';
+import { defaultModuleId, getModulesForApplication } from '../utils/filters';
 import { resolveTaxonomyId } from '../utils/taxonomyIds';
 import { formatStepsAsNumberedList } from '../utils/formatSteps';
 import { buildBugUpdateInput } from '../utils/bugUpdate';
@@ -238,10 +238,8 @@ export function BugDetailsView({
   };
   const detailModuleOptions = getModulesForApplication(settings, bug.application_id, bug.module_id);
   const changeApplication = (applicationId: TaxonomyId | null): void => {
-    const modules = getModulesForApplication(settings, applicationId, bug.module_id);
-    const currentModuleStillVisible = modules.some((module) => module.id === bug.module_id);
     updateField('application_id', applicationId);
-    if (!currentModuleStillVisible) updateField('module_id', modules[0]?.id ?? null, { trackStatus: false });
+    updateField('module_id', defaultModuleId(settings.modules, applicationId), { trackStatus: false });
   };
 
   return (

@@ -15,6 +15,90 @@ type ExposedDatabase = {
   workspaceDb: Database.Database | null;
 };
 
+test('legacy app presets acquire their own General while explicit and app-less presets survive', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-legacy-presets-'));
+  let db = new BugPocketDatabase(profile);
+  try {
+    const app = db.addApplication('Desktop');
+    const general = db.getSettings().modules.find(module => module.application_id === app.id)!;
+    db.updateModule(general.id, 'Accessibility', app.id);
+    const local = (db as unknown as ExposedDatabase).localDb;
+    const insert = local.prepare('INSERT INTO presets(name, application_id, module_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
+    for (const [name, application, module] of [
+      ['Old default', app.id, null], ['Specific', app.id, general.id], ['No app', null, null]
+    ]) insert.run(name, application, module, '2026-01-01', '2026-01-01');
+    db.close();
+    db = new BugPocketDatabase(profile);
+    const settings = db.getSettings();
+    const defaultModule = settings.modules.find(module => module.application_id === app.id && module.name === 'General');
+    assert.ok(defaultModule);
+    assert.deepEqual(settings.presets.map(preset => [preset.name, String(preset.module_id)]), [
+      ['Old default', String(defaultModule.id)], ['Specific', String(general.id)], ['No app', 'null']
+    ]);
+    const stored = (db as unknown as ExposedDatabase).localDb.prepare("SELECT module_id FROM presets WHERE name = 'Old default'").get() as { module_id: string };
+    assert.equal(stored.module_id, String(defaultModule.id));
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('legacy workspace presets wait for their own taxonomy and respect read-only access', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-workspace-presets-'));
+  const db = new BugPocketDatabase(profile);
+  try {
+    db.connectToWorkspace('original');
+    const app = db.addApplication('Mobile');
+    const general = db.getSettings().modules.find(module => module.application_id === app.id)!;
+    db.updateModule(general.id, 'Payments', app.id);
+    const local = (db as unknown as ExposedDatabase).localDb;
+    local.prepare('INSERT INTO presets(name, application_id, created_at, updated_at) VALUES (?, ?, ?, ?)').run('Mobile tests', app.id, '2026-01-01', '2026-01-01');
+    db.connectToWorkspace('different');
+    assert.equal(db.getPresets()[0].module_id, null);
+    db.connectToWorkspace('original');
+    db.updateWorkspacePermissions('original', true, false);
+    assert.equal(db.getPresets()[0].module_id, null);
+    assert.deepEqual(db.getSettings().modules.filter(module => module.application_id === app.id).map(module => module.name), ['Payments']);
+    db.updateWorkspacePermissions('original', true, true);
+    const settings = db.getSettings();
+    const recovered = settings.modules.find(module => module.application_id === app.id && module.name === 'General');
+    assert.ok(recovered);
+    assert.equal(settings.presets[0].module_id, recovered.id);
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('presets require a module from the chosen application and the last active module is protected', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-preset-guard-'));
+  const db = new BugPocketDatabase(profile);
+  try {
+    for (const workspace of ['', 'preset-workspace']) {
+      db.connectToWorkspace(workspace);
+      const app = db.addApplication('Checkout');
+      const other = db.addApplication('Portal');
+      const modules = db.getSettings().modules;
+      const general = modules.find(module => module.application_id === app.id)!;
+      const wrong = modules.find(module => module.application_id === other.id)!;
+      const input = { name: 'Checkout preset', application_id: app.id, module_id: null, environment_id: null, user_role_id: null, entry_type_id: null };
+      assert.throws(() => db.createPreset(input), /Choose a module/);
+      assert.throws(() => db.createPreset({ ...input, module_id: wrong.id }), /Choose a module/);
+      const preset = db.createPreset({ ...input, module_id: general.id });
+      assert.throws(() => db.updatePreset(preset.id, input), /Choose a module/);
+      assert.throws(() => db.deleteModule(general.id), /active preset/);
+      db.deletePreset(preset.id);
+      const second = db.addModule('Payments', app.id);
+      db.deleteModule(general.id);
+      assert.throws(() => db.deleteModule(second.id), /at least one module/);
+      assert.ok(db.getSettings().modules.some(module => module.id === second.id));
+    }
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
 test('older profiles infer triage once without classifying future manual drafts as AI-generated', () => {
   const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-legacy-triage-'));
   let db = new BugPocketDatabase(profile);

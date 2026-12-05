@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react';
 import type { CapturePreset, CapturePresetInput, SettingsData } from '../../../../shared/types';
-import { getModulesForApplication } from '../../utils/filters';
+import { defaultModuleId, getModulesForApplication } from '../../utils/filters';
 import { resolveTaxonomyId } from '../../utils/taxonomyIds';
 import { getSettingsPreviewItems } from './settingsUtils';
 
@@ -16,10 +16,10 @@ const emptyPresetDraft: CapturePresetInput = {
 
 function presetSummary(preset: CapturePreset, settings: SettingsData): string {
   const parts = [
-    settings.applications.find((application) => application.id === preset.application_id)?.name,
-    settings.modules.find((module) => module.id === preset.module_id)?.name,
-    settings.environments.find((environment) => environment.id === preset.environment_id)?.value,
-    settings.userRoles.find((role) => role.id === preset.user_role_id)?.value
+    settings.applications.find((application) => String(application.id) === String(preset.application_id))?.name,
+    settings.modules.find((module) => String(module.id) === String(preset.module_id))?.name,
+    settings.environments.find((environment) => String(environment.id) === String(preset.environment_id))?.value,
+    settings.userRoles.find((role) => String(role.id) === String(preset.user_role_id))?.value
   ].filter(Boolean);
   return parts.length ? parts.join(' / ') : 'No fields mapped';
 }
@@ -44,18 +44,17 @@ export function PresetManager({
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState('');
   const presetLimitReached = settings.presets.length >= 3 && editingId == null;
-  const moduleChoices = getModulesForApplication(settings, draft.application_id, draft.module_id);
+  const moduleChoices = getModulesForApplication(settings, draft.application_id);
   const bugEntryTypeId = useMemo(
     () => settings.entryTypes.find((entryType) => entryType.value.toLowerCase() === 'bug')?.id ?? null,
     [settings.entryTypes]
   );
 
   const updateDraft = <K extends keyof CapturePresetInput>(key: K, value: CapturePresetInput[K]): void => {
+    setError('');
     setDraft((current) => {
       const next = { ...current, [key]: value };
-      if (key === 'application_id' && !getModulesForApplication(settings, value as CapturePresetInput['application_id'], next.module_id).some((module) => module.id === next.module_id)) {
-        next.module_id = null;
-      }
+      if (key === 'application_id') next.module_id = defaultModuleId(settings.modules, next.application_id);
       return next;
     });
   };
@@ -90,6 +89,10 @@ export function PresetManager({
 
   const save = async (): Promise<void> => {
     setError('');
+    if (draft.application_id != null && !moduleChoices.some(module => String(module.id) === String(draft.module_id))) {
+      setError('Choose a module for this application.');
+      return;
+    }
     const payload: CapturePresetInput = {
       ...draft,
       entry_type_id: bugEntryTypeId
@@ -150,11 +153,11 @@ export function PresetManager({
                 </div>
               </div>
               <div className="preset-form-grid">
-                <select value={draft.application_id ?? ''} onChange={(event) => updateDraft('application_id', resolveTaxonomyId(event.target.value, settings.applications))} disabled={formDisabled}>
+                <select aria-label="Preset application" value={draft.application_id ?? ''} onChange={(event) => updateDraft('application_id', resolveTaxonomyId(event.target.value, settings.applications))} disabled={formDisabled}>
                   <option value="">Application</option>
                   {settings.applications.map((application) => <option key={application.id} value={application.id}>{application.name}</option>)}
                 </select>
-                <select value={draft.module_id ?? ''} onChange={(event) => updateDraft('module_id', resolveTaxonomyId(event.target.value, moduleChoices))} disabled={formDisabled}>
+                <select aria-label="Preset module" value={draft.module_id ?? ''} onChange={(event) => updateDraft('module_id', resolveTaxonomyId(event.target.value, moduleChoices))} disabled={formDisabled}>
                   <option value="">Module</option>
                   {moduleChoices.map((module) => <option key={module.id} value={module.id}>{module.name}</option>)}
                 </select>
@@ -185,7 +188,7 @@ export function PresetManager({
           </div>
 
           {presetLimitReached && !formOpen && <p className="settings-helper">Preset limit reached. Edit or delete a preset to create another.</p>}
-          {error && <p className="settings-error">{error}</p>}
+          {error && <p className="settings-error" role="alert">{error}</p>}
         </div>
       )}
     </div>

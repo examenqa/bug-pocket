@@ -7,6 +7,9 @@ import type { ScreenshotAnnotatorHandle } from './ScreenshotAnnotator';
 import { useToast } from './shared/ToastContext';
 import { BrandMark } from './shared/BrandMark';
 import { QuickSearchSelect } from './QuickSearchSelect';
+import { defaultModuleId } from '../utils/filters';
+import { resolveTaxonomyId } from '../utils/taxonomyIds';
+import { taxonomyIdKey } from '../../../shared/taxonomyId';
 
 const quickPanelShortcuts = {
   presets: ['Alt+1', 'Alt+2', 'Alt+3'],
@@ -86,7 +89,7 @@ export function QuickCaptureForm({
   );
   const moduleOptions = useMemo(
     () => settings.modules
-      .filter((module) => module.application_id === applicationId || (!applicationId && module.application_id == null))
+      .filter((module) => taxonomyIdKey(module.application_id) === taxonomyIdKey(applicationId))
       .map((module) => ({ key: String(module.id), value: module.id, label: module.name })),
     [applicationId, settings.modules]
   );
@@ -104,11 +107,13 @@ export function QuickCaptureForm({
 
   useEffect(() => {
     if (applicationId == null && settings.applications[0]) setApplicationId(settings.applications[0].id);
-    if ((moduleId == null || !moduleOptions.some((module) => module.value === moduleId)) && moduleOptions[0]) setModuleId(moduleOptions[0].value);
+    if ((moduleId == null || !moduleOptions.some((module) => module.value === moduleId)) && moduleOptions[0]) {
+      setModuleId(defaultModuleId(settings.modules, applicationId) ?? moduleOptions[0].value);
+    }
     if (moduleId != null && !moduleOptions.length) setModuleId(null);
     if (environmentId == null && settings.environments[0]) setEnvironmentId(settings.environments[0].id);
     if (userRoleId == null && settings.userRoles[0]) setUserRoleId(settings.userRoles[0].id);
-  }, [applicationId, moduleId, environmentId, userRoleId, moduleOptions, settings.applications, settings.environments, settings.userRoles]);
+  }, [applicationId, moduleId, environmentId, userRoleId, moduleOptions, settings.applications, settings.modules, settings.environments, settings.userRoles]);
 
   useEffect(() => {
     if (selectedPresetId != null && !presetOptions.some((preset) => preset.id === selectedPresetId)) setSelectedPresetId(null);
@@ -150,10 +155,10 @@ export function QuickCaptureForm({
   const applyPreset = (preset: CapturePreset): void => {
     setPresetNotice('');
     setSelectedPresetId(preset.id);
-    setApplicationId(preset.application_id);
-    setModuleId(preset.module_id);
-    setEnvironmentId(preset.environment_id);
-    setUserRoleId(preset.user_role_id);
+    setApplicationId(resolveTaxonomyId(String(preset.application_id ?? ''), settings.applications));
+    setModuleId(resolveTaxonomyId(String(preset.module_id ?? ''), settings.modules));
+    setEnvironmentId(resolveTaxonomyId(String(preset.environment_id ?? ''), settings.environments));
+    setUserRoleId(resolveTaxonomyId(String(preset.user_role_id ?? ''), settings.userRoles));
     window.setTimeout(() => noteRef.current?.focus(), 0);
   };
 
@@ -359,7 +364,7 @@ export function QuickCaptureForm({
           shortcut={quickPanelShortcuts.application}
           value={applicationId}
           options={applicationOptions}
-          onChange={(value) => { setSelectedPresetId(null); setApplicationId(value); }}
+          onChange={(value) => { setSelectedPresetId(null); setApplicationId(value); setModuleId(defaultModuleId(settings.modules, value)); }}
           onCreate={taxonomyReadOnly ? undefined : onCreateApplication}
         />
         <QuickSearchSelect

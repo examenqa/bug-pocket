@@ -4,6 +4,7 @@ import { useAutoSave } from './useAutoSave';
 import { useHashRoute } from './useHashRoute';
 import { useDraftLifecycleBridge } from './useDraftLifecycleBridge';
 import { testBackupFolderPrompt } from '../components/shared/backupFolderPrompt.renderer-test';
+import { verifyModuleDefaults } from '../components/moduleDefaults.renderer-test';
 import { CapturePreferencesPanel } from '../components/settings/CapturePreferencesPanel';
 import type { BugDetails, StartupStatus } from '../../../shared/types';
 
@@ -188,6 +189,7 @@ async function run(): Promise<void> {
   await testBackupFolderPrompt();
   await testStartupPreferences();
   passed.push('First-run backup folder accept, change, skip and reminders');
+  await verifyModuleDefaults(passed);
   window.phase1Result = { passed };
 }
 void run().catch(error => { window.phase1Result = { passed, error: error.stack ?? String(error) }; });

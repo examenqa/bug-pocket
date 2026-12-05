@@ -1,6 +1,7 @@
 import type { CaptureContext } from '../shared/types';
 import { DEFAULT_OLLAMA_MODEL_NAME, normalizeOllamaModelName } from '../shared/ollamaModel';
 import { defaultReportTemplates } from '../shared/reportTemplates';
+import { taxonomyIdKey } from '../shared/taxonomyId';
 import { installSyncIdentity, identityFor } from './sync/localSyncIdentity';
 import Database from 'better-sqlite3';
 import { CLOUD_SYNC_ENABLED } from '../shared/features';
@@ -2060,6 +2061,8 @@ Attachments:
   getSettings(): Omit<SettingsData, 'defaultAutoBackupDirectoryPath'> {
     const taxonomyDb = this.taxonomyDb();
     const autoBackupDirectoryPath = this.getAutoBackupDirectoryPath();
+    // Repair legacy presets before reading the module list, so a newly supplied General is selectable.
+    const presets = this.getPresets();
     return {
       applications: taxonomyDb.prepare('SELECT * FROM applications WHERE is_active = 1 ORDER BY name').all() as Application[],
       modules: taxonomyDb
@@ -2100,7 +2103,7 @@ Attachments:
       currentWorkspaceCanRead: this.getWorkspacePermissions(this.getCurrentWorkspaceId()).canRead,
       currentWorkspaceCanWrite: this.getWorkspacePermissions(this.getCurrentWorkspaceId()).canWrite,
       cloudSyncActive: this.isCloudSyncActive(),
-      presets: this.getPresets()
+      presets
     };
   }
 
@@ -3098,7 +3101,25 @@ Attachments:
     return rows.map((row) => ({ ...row, missing_binary: Boolean(row.missing_binary) }));
   }
   getPresets(): CapturePreset[] {
-    return this.db.prepare('SELECT * FROM presets ORDER BY id LIMIT ?').all(MAX_CAPTURE_PRESETS) as CapturePreset[];
+    const presets = this.localDb.prepare('SELECT * FROM presets ORDER BY id LIMIT ?').all(MAX_CAPTURE_PRESETS) as CapturePreset[];
+    const taxonomy = this.taxonomyDb();
+    for (const preset of presets) {
+      preset.application_id = taxonomyIdKey(preset.application_id);
+      preset.module_id = taxonomyIdKey(preset.module_id);
+      preset.environment_id = taxonomyIdKey(preset.environment_id);
+      if (preset.application_id == null || preset.module_id != null) continue;
+      const app = taxonomy.prepare('SELECT id FROM applications WHERE id = ? AND is_active = 1').get(preset.application_id) as Pick<Application, 'id'> | undefined;
+      if (!app) continue; // A preset can belong to another workspace.
+      let general = taxonomy.prepare("SELECT id FROM modules WHERE application_id = ? AND name = 'General' COLLATE NOCASE AND is_active = 1 ORDER BY id LIMIT 1")
+        .get(app.id) as Pick<Module, 'id'> | undefined;
+      if (!general) {
+        if (this.workspaceDb && !this.getWorkspacePermissions(this.getCurrentWorkspaceId()).canWrite) continue;
+        general = this.addModule('General', app.id);
+      }
+      preset.module_id = taxonomyIdKey(general.id);
+      this.localDb.prepare('UPDATE presets SET module_id = ? WHERE id = ? AND module_id IS NULL').run(preset.module_id, preset.id);
+    }
+    return presets;
   }
 
   createPreset(input: CapturePresetInput): CapturePreset {
@@ -3142,7 +3163,11 @@ Attachments:
   }
 
   private validatePresetReferences(input: CapturePresetInput): void {
-    if (input.application_id != null) this.requireExists('applications', input.application_id, 'Application');
+    if (input.application_id != null) {
+      this.requireExists('applications', input.application_id, 'Application');
+      if (input.module_id == null || !this.taxonomyDb().prepare('SELECT id FROM modules WHERE id = ? AND application_id = ? AND is_active = 1')
+        .get(input.module_id, input.application_id)) throw new Error('Choose a module for this application.');
+    }
     if (input.module_id != null) this.requireExists('modules', input.module_id, 'Module');
     if (input.environment_id != null) this.requireExists('environments', input.environment_id, 'Environment');
     if (input.user_role_id != null) this.requireExists('user_roles', input.user_role_id, 'User role');
@@ -3161,7 +3186,9 @@ Attachments:
   }
 
   private assertNotUsedByPreset(column: 'application_id' | 'module_id' | 'environment_id' | 'user_role_id' | 'entry_type_id', id: TaxonomyId): void {
-    const row = this.localDb.prepare(`SELECT COUNT(*) AS count FROM presets WHERE ${column} = ?`).get(id) as { count: number };
+    const key = taxonomyIdKey(id)!;
+    const legacyKey = /^\d+$/.test(key) ? key + '.0' : key;
+    const row = this.localDb.prepare(`SELECT COUNT(*) AS count FROM presets WHERE ${column} IN (?, ?)`).get(key, legacyKey) as { count: number };
     if (row.count > 0) throw new Error('Cannot delete because it is currently used by an active preset. Please update or delete the preset first.');
   }
 
@@ -3483,7 +3510,14 @@ Attachments:
   deleteModule(id: TaxonomyId): void {
     return this.workspaceDataDb().transaction(() => {
       this.assertNotUsedByPreset('module_id', id);
-      this.taxonomyDb().prepare('UPDATE modules SET is_active = 0, updated_at = ? WHERE id = ?').run(now(), id);
+      const db = this.taxonomyDb();
+      const last = db.prepare(`
+        SELECT id FROM modules AS current
+        WHERE current.id = ? AND current.is_active = 1 AND current.application_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM modules AS sibling WHERE sibling.application_id = current.application_id AND sibling.id != current.id AND sibling.is_active = 1)
+      `).get(id);
+      if (last) throw new Error('An application must keep at least one module.');
+      db.prepare('UPDATE modules SET is_active = 0, updated_at = ? WHERE id = ?').run(now(), id);
       this.enqueueModuleSyncEvent(id, 'DELETE', this.modulePayload(id));
     })();
   }

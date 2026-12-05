@@ -1,12 +1,19 @@
 import type { BugFilters, Module, SettingsData, TaxonomyId } from '../../../shared/types';
+import { taxonomyIdKey } from '../../../shared/taxonomyId';
 
 export function getModulesForApplication(settings: SettingsData, applicationId: TaxonomyId | null, currentModuleId?: TaxonomyId | null): Module[] {
-  const modules = settings.modules.filter((module) => (applicationId != null ? module.application_id === applicationId : true));
-  if (currentModuleId != null && !modules.some((module) => module.id === currentModuleId)) {
-    const currentModule = settings.modules.find((module) => module.id === currentModuleId);
+  const modules = settings.modules.filter((module) => applicationId == null || taxonomyIdKey(module.application_id) === taxonomyIdKey(applicationId));
+  if (currentModuleId != null && !modules.some((module) => taxonomyIdKey(module.id) === taxonomyIdKey(currentModuleId))) {
+    const currentModule = settings.modules.find((module) => taxonomyIdKey(module.id) === taxonomyIdKey(currentModuleId));
     if (currentModule) return [...modules, currentModule];
   }
   return modules;
+}
+
+export function defaultModuleId(modules: Module[], applicationId: TaxonomyId | null): TaxonomyId | null {
+  if (applicationId == null) return null;
+  const choices = modules.filter(module => taxonomyIdKey(module.application_id) === taxonomyIdKey(applicationId));
+  return (choices.find(module => module.name.trim().toLowerCase() === 'general') ?? choices[0])?.id ?? null;
 }
 
 export function getActiveFilterChips(filters: BugFilters, settings: SettingsData): Array<{ label: string; value: string }> {
