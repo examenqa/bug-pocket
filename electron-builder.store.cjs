@@ -82,7 +82,7 @@ module.exports = {
   },
   extraMetadata: {
     ...base.extraMetadata,
-    version: '1.1.0'
+    version: '1.1.1'
   },
   directories: {
     ...base.directories,

@@ -65,11 +65,11 @@ function fixture(t) {
   for (const [id, bytes] of Object.entries(existing)) write(appOutDir, id, bytes);
   const identity = {
     packageName: 'ExamenQA.BugPocket', packagePublisher: 'CN=Test Publisher', applicationId: 'BugPocket',
-    applicationVersion: '1.1.0', packageVersion: '1.1.0.0', electronVersion: '45.6.1',
+    applicationVersion: '1.1.1', packageVersion: '1.1.1.0', electronVersion: '45.6.1',
     platform: 'win32', architecture: 'x64'
   };
   const release = { ...identity, ffmpegDllSha256: hash(existing['ffmpeg.dll']) };
-  const archiveBase = 'bug-pocket-1.1.0.0-win-x64-electron-45.6.1-ffmpeg-source';
+  const archiveBase = 'bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source';
   const archiveName = archiveBase + '.zip';
   const deliveryDir = 'release-store/ffmpeg-source-delivery/' + archiveBase;
   const archive = Buffer.from('synthetic archive checked against the fixture lock');
