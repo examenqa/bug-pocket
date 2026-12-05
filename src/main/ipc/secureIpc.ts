@@ -335,7 +335,7 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
     'window:restoreQuickCaptureCompact', 'settings:get', 'get-ai-config', 'ai:getTriageTarget', 'shortcuts:suspend',
     'shortcuts:resume', 'bugs:count', 'bugs:statusCounts', 'capture:context', 'screenshot:getSource',
     'screenshot:cancel',
-    'backup:export', 'backup:import', 'backup:chooseDirectory', 'app:clearCurrentWorkspace', 'app:factoryReset',
+    'backup:export', 'backup:import', 'backup:chooseDirectory', 'settings:skipBackupFolderPrompt', 'app:clearCurrentWorkspace', 'app:factoryReset',
     'sync:testConnection', 'sync:authSignOut', 'sync:getSessionStatus', 'sync:listWorkspaces',
     'sync:getDiagnostics', 'sync:getRuntimeStatus', 'sync:retryNow', 'sync:forceRetry'
   ];

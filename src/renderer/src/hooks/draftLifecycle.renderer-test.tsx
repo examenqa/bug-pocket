@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { useAutoSave } from './useAutoSave';
 import { useHashRoute } from './useHashRoute';
 import { useDraftLifecycleBridge } from './useDraftLifecycleBridge';
+import { testBackupFolderPrompt } from '../components/shared/backupFolderPrompt.renderer-test';
 import type { BugDetails } from '../../../shared/types';
 
 declare global { interface Window { phase1Result?: { passed: string[]; error?: string }; } }
@@ -144,6 +145,8 @@ async function run(): Promise<void> {
   equal(router.route, '/dashboard', 'global navigation completes');
   passed.push('main-triggered navigation');
   await act(async () => root.unmount());
+  await testBackupFolderPrompt();
+  passed.push('First-run backup folder accept, change, skip and reminders');
   window.phase1Result = { passed };
 }
 void run().catch(error => { window.phase1Result = { passed, error: error.stack ?? String(error) }; });

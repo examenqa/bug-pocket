@@ -2037,8 +2037,9 @@ Attachments:
     );
   }
 
-  getSettings(): SettingsData {
+  getSettings(): Omit<SettingsData, 'defaultAutoBackupDirectoryPath'> {
     const taxonomyDb = this.taxonomyDb();
+    const autoBackupDirectoryPath = this.getAutoBackupDirectoryPath();
     return {
       applications: taxonomyDb.prepare('SELECT * FROM applications WHERE is_active = 1 ORDER BY name').all() as Application[],
       modules: taxonomyDb
@@ -2064,7 +2065,8 @@ Attachments:
       reportTemplates: this.db.prepare('SELECT * FROM report_templates ORDER BY name').all() as ReportTemplate[],
       shortcuts: this.getShortcutSettings(),
       jiraWorkspaceUrl: this.getJiraWorkspaceUrl(),
-      autoBackupDirectoryPath: this.getAutoBackupDirectoryPath(),
+      autoBackupDirectoryPath,
+      backupFolderPromptPending: !autoBackupDirectoryPath && this.getSetting('backup_folder_prompt_dismissed') !== 'true',
       quickCaptureAnnotateScreenshots: this.getQuickCaptureAnnotationReview(),
       runOnSystemStartup: this.getRunOnSystemStartup(),
       aiTriageEnabled: this.getAiTriageEnabled(),
@@ -2172,8 +2174,15 @@ Attachments:
 
   updateAutoBackupDirectoryPath(value: string): string | null {
     const cleaned = value.trim();
-    this.setSetting('auto_backup_directory_path', cleaned);
+    this.localDb.transaction(() => {
+      this.setSetting('auto_backup_directory_path', cleaned);
+      this.skipBackupFolderPrompt();
+    })();
     return cleaned || null;
+  }
+
+  skipBackupFolderPrompt(): void {
+    this.setSetting('backup_folder_prompt_dismissed', 'true');
   }
 
   getQuickCaptureAnnotationReview(): boolean {

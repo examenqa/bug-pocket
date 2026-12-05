@@ -5362,6 +5362,24 @@ button.danger-soft {
   text-decoration: none;
 }
 
+.support-popover .settings-helper {
+  margin: 4px 10px;
+}
+
+.backup-folder-prompt::backdrop {
+  background: rgba(6, 27, 66, 0.32);
+}
+
+.backup-folder-prompt {
+  max-height: calc(100vh - 24px);
+  overflow-wrap: anywhere;
+}
+
+.backup-folder-prompt button:focus-visible {
+  outline: 2px solid var(--pocket-blue);
+  outline-offset: 2px;
+}
+
 .support-popover button:hover,
 .support-popover button:focus-visible,
 .support-popover a:hover,

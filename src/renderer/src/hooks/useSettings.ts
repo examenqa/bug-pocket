@@ -17,6 +17,8 @@ const emptySettings: SettingsData = {
   shortcuts: [],
   jiraWorkspaceUrl: null,
   autoBackupDirectoryPath: null,
+  defaultAutoBackupDirectoryPath: '',
+  backupFolderPromptPending: false,
   quickCaptureAnnotateScreenshots: true,
   runOnSystemStartup: false,
   aiTriageEnabled: false,

@@ -9,7 +9,7 @@ const entry = dashboardKeyboard
   : 'src/renderer/src/hooks/draftLifecycle.renderer-test.tsx';
 const directory = mkdtempSync(join(tmpdir(), 'bug-pocket-renderer-lifecycle-'));
 try {
-  buildSync({ entryPoints: [entry], bundle: true, outfile: join(directory, 'test.js'), platform: 'browser', define: { 'process.env.NODE_ENV': '"development"' } });
+  buildSync({ entryPoints: [entry], bundle: true, outfile: join(directory, 'test.js'), platform: 'browser', loader: { '.svg': 'text' }, define: { 'process.env.NODE_ENV': '"development"' } });
   const style = dashboardKeyboard ? '<link rel="stylesheet" href="test.css">' : '';
   writeFileSync(join(directory, 'test.html'), `<!doctype html><html><head>${style}</head><body><script src="test.js"></script></body></html>`);
   writeFileSync(join(directory, 'main.cjs'), `

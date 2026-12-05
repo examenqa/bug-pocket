@@ -228,6 +228,8 @@ export interface SettingsData {
   shortcuts: ShortcutSetting[];
   jiraWorkspaceUrl: string | null;
   autoBackupDirectoryPath: string | null;
+  defaultAutoBackupDirectoryPath: string;
+  backupFolderPromptPending: boolean;
   quickCaptureAnnotateScreenshots: boolean;
   runOnSystemStartup: boolean;
   // Added by the main-process OS adapter; the persisted preference is separate.

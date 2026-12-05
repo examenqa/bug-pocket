@@ -9,10 +9,11 @@ import { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, type OpenDialo
 import log from 'electron-log/main';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { readdir, stat, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { BugPocketDatabase } from './database';
+import { prepareAutoBackupDirectory } from './autoBackupDirectory';
 import { triageBugWithOllama } from './ai/ollamaTriage';
 import { getByokAiConfig, processIssueWithByokAi, saveByokAiConfig, triageBugWithByokAi } from './ai/byokIssueProcessor';
 import { registerGetByokAiConfigIpc } from './ipc/byokAiConfigIpc';
@@ -501,6 +502,7 @@ function settingsWithShortcutStatus(): SettingsData {
   const settings = db.getSettings();
   return {
     ...settings,
+    defaultAutoBackupDirectoryPath: defaultAutoBackupDirectoryPath(),
     startupStatus: storeStartup?.snapshot() ?? readStartupStatus(startupIdentity, app, backgroundStartArg),
     startupChoiceRequired: Boolean(storeStartup && !db.hasStoreStartupChoice()),
     shortcuts: settings.shortcuts.map((shortcut) => ({
@@ -578,7 +580,13 @@ async function exportBackup(): Promise<BackupExportResult> {
   }
 }
 
-async function chooseBackupDirectory(): Promise<string | null> {
+const chosenBackupDirectories = new WeakMap<Electron.WebContents, string>();
+
+function defaultAutoBackupDirectoryPath(): string {
+  return join(app.getPath('documents'), 'Bug Pocket Backups');
+}
+
+async function chooseBackupDirectory(sender: Electron.WebContents): Promise<string | null> {
   const result = mainWindow
     ? await dialog.showOpenDialog(mainWindow, {
         title: 'Choose Automated Backup Location',
@@ -589,6 +597,7 @@ async function chooseBackupDirectory(): Promise<string | null> {
         properties: ['openDirectory']
       });
   if (result.canceled || !result.filePaths[0]) return null;
+  chosenBackupDirectories.set(sender, result.filePaths[0]);
   return result.filePaths[0];
 }
 
@@ -1027,7 +1036,17 @@ function registerIpc(): void {
   secureIpc.handle('settings:deleteConfigOption', (_event, id: number) => mutateWorkspaceSettings(() => db.deleteConfigOption(id)));
   secureIpc.handle('settings:saveTemplate', (_event, id: number | null, name: string, templateText: string) => mutateWorkspaceSettings(() => db.saveTemplate(id, name, templateText)));
   secureIpc.handle('settings:updateJiraWorkspaceUrl', (_event, value: string) => mutateSettings(() => db.updateJiraWorkspaceUrl(value)));
-  secureIpc.handle('settings:updateAutoBackupDirectoryPath', (_event, value: string) => mutateSettings(() => db.updateAutoBackupDirectoryPath(value)));
+  secureIpc.handle('settings:updateAutoBackupDirectoryPath', (event, value: string) => operationBarrier.acquire(async () => {
+    assertAppAcceptingMutations();
+    const directory = value ? await prepareAutoBackupDirectory(
+      value, defaultAutoBackupDirectoryPath(), chosenBackupDirectories.get(event.sender),
+      [app.getPath('userData'), app.isPackaged ? dirname(process.execPath) : app.getAppPath()]
+    ) : '';
+    const saved = mutateSettings(() => db.updateAutoBackupDirectoryPath(directory));
+    chosenBackupDirectories.delete(event.sender);
+    return saved;
+  }));
+  secureIpc.handle('settings:skipBackupFolderPrompt', () => mutateSettings(() => db.skipBackupFolderPrompt()));
   secureIpc.handle('settings:updateQuickCaptureAnnotationReview', (_event, enabled: boolean) => mutateSettings(() => db.updateQuickCaptureAnnotationReview(enabled)));
   secureIpc.handle('settings:updateAiTriageOptions', (_event, enabled: boolean, modelName: string) => {
     assertAiProviderAvailable('Ollama');
@@ -1185,7 +1204,7 @@ function registerIpc(): void {
   secureIpc.handle('quickScreenshot:discardPending', (_event, context: CaptureContext | null) => { requireCapture(context); return discardPendingQuickScreenshot(); });
   secureIpc.handle('backup:export', () => exportBackup());
   secureIpc.handle('backup:import', () => withFlushedDetails(() => importBackup()));
-  secureIpc.handle('backup:chooseDirectory', () => chooseBackupDirectory());
+  secureIpc.handle('backup:chooseDirectory', event => chooseBackupDirectory(event.sender));
   secureIpc.handle('app:clearCurrentWorkspace', async () => {
     const result = await runDestructiveDatabaseOperation(() => db.clearCurrentWorkspace());
     mainWindow?.webContents.send('bugs:changed');

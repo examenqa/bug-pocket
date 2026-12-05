@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import type Database from 'better-sqlite3';
 import { BugPocketDatabase } from './database';
+import { prepareAutoBackupDirectory } from './autoBackupDirectory';
 import { SyncEngine } from './sync/syncService';
 import { SafeStorageAdapter } from './sync/SafeStorageAdapter';
 
@@ -21,6 +22,58 @@ type ExposedSyncEngine = {
     };
   };
 };
+
+test('fresh profiles offer external backups and accepting creates and remembers the startup backup folder', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug-pocket-first-backup-'));
+  const profile = join(root, 'profile');
+  const suggested = join(root, 'Documents', 'Bug Pocket Backups');
+  let db = new BugPocketDatabase(profile);
+  try {
+    assert.equal(db.getSettings().backupFolderPromptPending, true);
+    const selected = await prepareAutoBackupDirectory(suggested, suggested, undefined, [profile]);
+    db.updateAutoBackupDirectoryPath(selected);
+    assert.equal(existsSync(suggested), true);
+    db.close();
+    db = new BugPocketDatabase(profile);
+    assert.equal(db.getAutoBackupDirectoryPath(), selected);
+    assert.equal(db.getSettings().backupFolderPromptPending, false);
+    db.updateAutoBackupDirectoryPath('');
+    assert.equal(db.getAutoBackupDirectoryPath(), null);
+    assert.equal(db.getSettings().backupFolderPromptPending, false);
+  } finally {
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('skipping the first-run backup prompt survives restart and leaves automatic backups disabled', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-skip-backup-'));
+  let db = new BugPocketDatabase(profile);
+  try {
+    db.skipBackupFolderPrompt();
+    db.close();
+    db = new BugPocketDatabase(profile);
+    assert.equal(db.getSettings().backupFolderPromptPending, false);
+    assert.equal(db.getAutoBackupDirectoryPath(), null);
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('backup folder changes require a native picker selection outside app-managed directories', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug-pocket-backup-selection-'));
+  const profile = mkdtempSync(join(root, 'profile-'));
+  const selected = mkdtempSync(join(root, 'external-'));
+  const suggested = join(root, 'Documents', 'Bug Pocket Backups');
+  try {
+    assert.ok(await prepareAutoBackupDirectory(selected, suggested, selected, [profile]));
+    await assert.rejects(prepareAutoBackupDirectory(selected, suggested, undefined, [profile]), /folder picker/);
+    await assert.rejects(prepareAutoBackupDirectory(profile, suggested, profile, [profile]), /outside/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('logout closes and unmounts the active workspace database', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-logout-'));

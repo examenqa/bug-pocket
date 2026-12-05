@@ -13,6 +13,7 @@ import { SnipOverlay } from './pages/SnipOverlay';
 import { SupportModal, type SupportModalMode } from './components/shared/SupportModal';
 import { ToastProvider, useToast } from './components/shared/ToastContext';
 import { BrandMark } from './components/shared/BrandMark';
+import { BackupFolderPrompt, backupReminder } from './components/shared/BackupFolderPrompt';
 import { useDraftLifecycleBridge } from './hooks/useDraftLifecycleBridge';
 import { bugDetailsRoute, resolveMainShellRoute } from '../../shared/navigation';
 
@@ -149,17 +150,18 @@ function SupportPopover({ anchorRect, open, onClose, onSelectMode }: { anchorRec
 
   if (!open || !anchorRect) return null;
 
-  const top = Math.max(12, anchorRect.top - (hasFfmpegSource ? 190 : 154));
+  const bottom = window.innerHeight - anchorRect.top + 4;
   const left = Math.max(12, anchorRect.left);
   const width = Math.max(220, anchorRect.width);
 
   return createPortal(
     <div className="support-popover-layer" role="presentation" onMouseDown={onClose}>
-      <div className="support-popover" role="menu" aria-label="Help and support options" style={{ left, top, width }} onMouseDown={(event) => event.stopPropagation()}>
+      <div className="support-popover" role="menu" aria-label="Help and support options" aria-describedby="help-backup-note" style={{ left, bottom, width }} onMouseDown={(event) => event.stopPropagation()}>
         <button type="button" role="menuitem" onClick={() => onSelectMode('bug')}>Report a Bug</button>
         <button type="button" role="menuitem" onClick={() => onSelectMode('feature')}>Request a Feature</button>
         {hasFfmpegSource && <button type="button" role="menuitem" onClick={() => void saveFfmpegSource()}>FFmpeg source and licence</button>}
         <a href={howToGuideUrl} target="_blank" rel="noreferrer" role="menuitem" onClick={(event) => { event.preventDefault(); onClose(); void window.bugPocket.openExternalUrl(howToGuideUrl); }}>How-To Guide</a>
+        <p id="help-backup-note" className="settings-helper">{backupReminder}</p>
       </div>
     </div>,
     document.body
@@ -295,6 +297,9 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
         }}
       />
       <SupportModal mode={supportModalMode} open={isSupportModalOpen} onClose={() => setIsSupportModalOpen(false)} />
+      {settings.backupFolderPromptPending && (
+        <BackupFolderPrompt defaultPath={settings.defaultAutoBackupDirectoryPath} refresh={refresh} />
+      )}
       <main className="content">
         {syncRuntimeStatus?.code === 'SYNC_CONFLICT' && (
           <div className="sync-paused-banner" role="alert">

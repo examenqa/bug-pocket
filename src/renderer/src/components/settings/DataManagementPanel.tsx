@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Download, RefreshCw, Trash2, Upload } from 'lucide-react';
 import type { BackupExportResult, BackupImportResult, SettingsData } from '../../../../shared/types';
 import { restorePendingKey, restoreSuccessKey, restoreSettingsSegmentKey } from '../../utils/settingsKeys';
+import { backupReminder } from '../shared/BackupFolderPrompt';
 
 export function DataManagementPanel({
   settings,
@@ -158,11 +159,12 @@ export function DataManagementPanel({
           <div className="data-management-copy">
             <strong>Automated Backup Location</strong>
             <p className="settings-helper">On startup, Bug Pocket writes a silent rolling backup here and keeps the latest 3 files.</p>
+            <p className="settings-helper">{backupReminder}</p>
             <div className="backup-location-row">
               <div className="backup-location-copy">
                 <span className="backup-location-title">Location Path</span>
                 <p className={settings.autoBackupDirectoryPath ? 'backup-location configured' : 'backup-location'}>
-                  {settings.autoBackupDirectoryPath || 'Not Configured - Auto Backups Disabled'}
+                  {settings.autoBackupDirectoryPath || 'Choose a folder to enable automatic backups.'}
                 </p>
               </div>
               <div className="backup-location-actions">

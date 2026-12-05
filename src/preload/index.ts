@@ -44,6 +44,7 @@ const api = {
   updateShortcut: (action: ShortcutAction, accelerator: string, enabled: boolean) => ipcRenderer.invoke('settings:updateShortcut', action, accelerator, enabled),
   updateJiraWorkspaceUrl: (value: string) => ipcRenderer.invoke('settings:updateJiraWorkspaceUrl', value),
   updateAutoBackupDirectoryPath: (value: string) => ipcRenderer.invoke('settings:updateAutoBackupDirectoryPath', value),
+  skipBackupFolderPrompt: (): Promise<void> => ipcRenderer.invoke('settings:skipBackupFolderPrompt'),
   updateQuickCaptureAnnotationReview: (enabled: boolean) => ipcRenderer.invoke('settings:updateQuickCaptureAnnotationReview', enabled),
   updateAiTriageOptions: (enabled: boolean, modelName: string) => ipcRenderer.invoke('settings:updateAiTriageOptions', enabled, modelName),
   getAiConfig: (): Promise<AiByokConfig> => ipcRenderer.invoke('get-ai-config'),
