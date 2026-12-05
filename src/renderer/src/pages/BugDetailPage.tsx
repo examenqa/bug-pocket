@@ -185,8 +185,12 @@ export function BugDetailsView({
   };
   const openIssuePlatform = async (platform: IssuePlatformLink): Promise<void> => {
     try {
-      await openTrackerIssue(platform, reportBug, settings.reportTemplates.find(template => template.name === `${platform} Format`),
-        { jiraWorkspaceUrl: settings.jiraWorkspaceUrl }, window.bugPocket);
+      const template = settings.reportTemplates.find(item => item.name === `${platform} Format`);
+      await openTrackerIssue(platform, reportBug, template, {
+        jiraWorkspaceUrl: settings.jiraWorkspaceUrl,
+        workspaceId: settings.currentWorkspaceId,
+        showToast: showDetailsToast
+      }, window.bugPocket);
     } catch (error) { showDetailsToast(error instanceof Error ? error.message : String(error), 'error'); }
   };
   const openTicketUrl = async (): Promise<void> => {
