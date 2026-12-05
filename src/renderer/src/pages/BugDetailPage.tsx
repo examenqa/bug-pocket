@@ -24,6 +24,7 @@ import { useAiTriage } from '../hooks/useAiTriage';
 import { useAttachmentSpotlight } from '../hooks/useAttachmentSpotlight';
 import { SupportModal } from '../components/shared/SupportModal';
 import { AiSendConfirmationModal } from '../components/shared/AiSendConfirmationModal';
+import { AiRequestProgress } from '../components/shared/AiRequestProgress';
 
 
 export function BugDetailsView({
@@ -71,6 +72,7 @@ export function BugDetailsView({
     confirmAiSend,
     noteUserEdit,
     aiStatus,
+    aiAnnouncement,
     aiConfirmation,
     checkingAiConfirmation,
     aiRefinementNote,
@@ -376,8 +378,9 @@ export function BugDetailsView({
             <div className="copy-grid">
               {!developerReadOnly && (
                 <div className="ai-triage-panel">
-                  {triaging && <button type="button" onClick={cancelAi}>Cancel AI</button>}
-                  {aiStatus !== 'completed' ? (
+                  <span className="ai-request-announcement" role="status" aria-live="polite" aria-atomic="true">{aiAnnouncement}</span>
+                  {triaging && <AiRequestProgress onCancel={cancelAi} />}
+                  {aiStatus !== 'completed' && !(triaging && showAiRefinement) ? (
                     <button className="ai-triage-button" disabled={aiTriageDisabled} onClick={event => openAiConfirmation(event.currentTarget)}>
                       <Gauge size={16} /> {triaging ? 'Triaging...' : 'AI Triage'}
                     </button>
@@ -388,7 +391,7 @@ export function BugDetailsView({
                       </button>
                       {showAiRefinement && (
                         <div className="ai-refinement-box">
-                          <textarea value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
+                          <textarea aria-label="Correction for AI refinement" value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
                           <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={event => openAiConfirmation(event.currentTarget, aiRefinementNote)}>Submit Correction</button>
                         </div>
                       )}

@@ -3061,6 +3061,42 @@ figcaption span {
   width: 100%;
 }
 
+.ai-request-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ai-request-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-request-progress button {
+  margin-left: auto;
+}
+
+.ai-request-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--pocket-blue);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-request-spinner { animation: ai-request-spin 1s linear infinite; }
+}
+
+@keyframes ai-request-spin {
+  to { transform: rotate(360deg); }
+}
+
 .ai-triage-button.secondary {
   border-color: rgba(13, 83, 156, 0.26);
   background:

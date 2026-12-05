@@ -44,16 +44,23 @@ export function useAiTriage({
   const [aiRefinementNote, setAiRefinementNote] = useState('');
   const [aiConfirmation, setAiConfirmation] = useState<AiConfirmation | null>(null);
   const [checkingAiConfirmation, setCheckingAiConfirmation] = useState(false);
+  const [aiAnnouncement, setAiAnnouncement] = useState('');
   const confirmation = useRef<AiConfirmation | null>(null);
   const confirmationCheck = useRef<symbol | null>(null);
   const confirmationVersion = useRef(0);
   const currentView = useRef({ settings, developerReadOnly });
   currentView.current = { settings, developerReadOnly };
-  const requestBusy = useRef(false);
+  const requestBusy = useRef<false | 'triage' | 'refinement'>(false);
   const requests = useRef(new LatestAiRequest(id => { void window.bugPocket.cancelAiRequest(id).catch(() => {}); }));
   const fieldVersions = useRef<AiFieldVersions>({});
 
-  const cancelAi = (): void => { requests.current.cancel(); requestBusy.current = false; setAiStatus('idle'); };
+  const cancelAi = (): void => {
+    if (!requestBusy.current) return;
+    requests.current.cancel();
+    setAiStatus(requestBusy.current === 'refinement' ? 'completed' : 'idle');
+    setAiAnnouncement('AI request cancelled.');
+    requestBusy.current = false;
+  };
   const cancelAiConfirmation = (): void => {
     confirmationCheck.current = null;
     confirmation.current = null;
@@ -65,6 +72,7 @@ export function useAiTriage({
   };
   useEffect(() => {
     setAiStatus('idle');
+    setAiAnnouncement('');
     setAiConfirmation(null);
     setCheckingAiConfirmation(false);
     return () => {
@@ -214,11 +222,15 @@ export function useAiTriage({
       showToast('The first screenshot is unavailable. Try sending text only.', 'error');
       return;
     }
-    requestBusy.current = true;
+    const refining = Boolean(review.refinementNote.trim());
+    const restingStatus = refining ? 'completed' : 'idle';
+    const operation = refining ? 'AI refinement' : 'AI triage';
+    requestBusy.current = refining ? 'refinement' : 'triage';
     const request = requests.current.start();
     const signal = request.controller.signal;
     const versionsAtStart = { ...fieldVersions.current };
     setAiStatus('loading');
+    setAiAnnouncement(operation + ' started.');
     try {
       const attachment = screenshot?.content_hash
         ? { id: screenshot.id, contentHash: screenshot.content_hash, fileExtension: screenshot.file_extension }
@@ -229,10 +241,20 @@ export function useAiTriage({
         attachment ? { target: review.target, attachment } : { target: review.target }
       ), signal);
       if (!requests.current.isCurrent(request)) return;
-      if (result.status === 'cancelled') { setAiStatus('idle'); return; }
-      if (result.status === 'timed_out') { setAiStatus('idle'); showToast(result.message, 'error'); return; }
+      if (result.status === 'cancelled') {
+        setAiStatus(restingStatus);
+        setAiAnnouncement('AI request cancelled.');
+        return;
+      }
+      if (result.status === 'timed_out') {
+        setAiStatus(restingStatus);
+        setAiAnnouncement(operation + ' timed out.');
+        showToast(result.message, 'error');
+        return;
+      }
       if (result.status === 'failed' && parseAiErrorCode(result.message) === 'AI_TRIAGE_CONFIRMATION_CHANGED') {
-        setAiStatus('idle');
+        setAiStatus(restingStatus);
+        setAiAnnouncement('Review the updated request before sending.');
         requestBusy.current = false;
         await reviewAiRequest(review.refinementNote, undefined, true);
         return;
@@ -249,12 +271,14 @@ export function useAiTriage({
         return merged.bug;
       });
       setAiStatus('completed');
+      setAiAnnouncement(operation + ' finished.');
       setShowAiRefinement(false);
       setAiRefinementNote('');
       showToast('AI suggestions merged. Fields you edited during generation were kept. Review before saving.');
     } catch (caught) {
       if (!requests.current.isCurrent(request)) return;
-      setAiStatus('idle');
+      setAiStatus(restingStatus);
+      setAiAnnouncement(operation + ' failed.');
       showToast(parseErrorForUI(caught), 'error');
     } finally {
       if (requests.current.isCurrent(request)) requestBusy.current = false;
@@ -271,6 +295,7 @@ export function useAiTriage({
     },
     noteUserEdit,
     aiStatus,
+    aiAnnouncement,
     aiConfirmation,
     checkingAiConfirmation,
     aiRefinementNote,

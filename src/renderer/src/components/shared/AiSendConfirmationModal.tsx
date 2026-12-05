@@ -93,13 +93,14 @@ export function AiSendConfirmationModal({
               type="checkbox"
               checked={includeFirstScreenshot}
               disabled={checking}
-              aria-describedby={attachmentName ? `${dialogId}-attachment` : undefined}
+              aria-describedby={`${dialogId}-timing${attachmentName ? ` ${dialogId}-attachment` : ''}`}
               onChange={(event) => setIncludeFirstScreenshot(event.target.checked)}
               style={{ width: 'auto', minHeight: 0, padding: 0 }}
             />
             <span>Include first screenshot</span>
           </label>
         )}
+        {attachmentName !== null && <p id={`${dialogId}-timing`}>Text only is usually ready in a few seconds. Including the screenshot takes up to a minute but gives more specific suggestions.</p>}
         {attachmentName && <p id={`${dialogId}-attachment`}>{attachmentName}</p>}
         {checking && <p role="status">Checking the current request…</p>}
         <footer>

@@ -1,5 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { AiRequestResult } from '../../../shared/aiRequest';
 import type { AiTriageTarget, BugDetails, SettingsData } from '../../../shared/types';
 import { ToastProvider } from '../components/shared/ToastContext';
 import { BugDetailsView } from './BugDetailPage';
@@ -20,12 +21,12 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, passed: st
     issuePlatforms: [], reportTemplates: []
   } as unknown as SettingsData;
   let targetRead = Promise.resolve(target);
-  let sent = 0;
+  const pending: Array<(value: AiRequestResult<string>) => void> = [];
   window.bugPocket = {
     ...originalBridge, onToast: () => () => {}, onScreenshotCaptured: () => () => {},
     setDetailsDirty: async () => {}, getBug: async () => bug, getSettings: async () => settings,
     getAiTriageTarget: () => targetRead,
-    triageBug: async () => { sent++; return { status: 'completed', value: '{"title":"Generated report"}' }; },
+    triageBug: async () => new Promise(resolve => pending.push(resolve)),
     updateBug: async (_id, input) => ({ ...bug, ...input, reported: Number(input.reported) })
   };
   function button(label: string) {
@@ -33,6 +34,21 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, passed: st
     if (!found) throw new Error('Missing button ' + label);
     return found;
   }
+  function check(condition: unknown, message: string): asserts condition {
+    if (!condition) throw new Error(message);
+  }
+  const originalInterval = window.setInterval;
+  const originalNow = Object.getOwnPropertyDescriptor(performance, 'now');
+  let now = 0;
+  let tick: (() => void) | undefined;
+  window.setInterval = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
+    if (typeof handler === 'function' && delay === 1000) {
+      tick = () => handler(...args);
+      return 0;
+    }
+    return originalInterval(handler, delay, ...args);
+  }) as typeof window.setInterval;
+  Object.defineProperty(performance, 'now', { configurable: true, value: () => now });
   async function dismiss(label: string, mode: 'Escape' | 'Cancel') {
     let finishPreflight!: (result: AiTriageTarget) => void;
     targetRead = new Promise(resolve => { finishPreflight = resolve; });
@@ -56,8 +72,20 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, passed: st
     await act(async () => root.render(<ToastProvider><BugDetailsView bugId={1} settings={settings} onBack={() => {}} /></ToastProvider>));
     await dismiss('AI Triage', 'Escape');
     await dismiss('AI Triage', 'Cancel');
+    const live = container.querySelector('.ai-triage-panel [role="status"][aria-live="polite"]');
+    check(live, 'AI status must be mounted before dispatch');
     await act(async () => button('AI Triage').click());
     await act(async () => button('Send text only').click());
+    const timer = container.querySelector('[role="timer"][aria-live="off"]');
+    check(timer?.textContent === '0s elapsed' && live.textContent === 'AI triage started.', 'Triage starts with progress and a separate announcement');
+    const editor = container.querySelector<HTMLElement>('textarea.report-preview')!;
+    editor.focus();
+    now = 3200;
+    await act(async () => tick?.());
+    check(String(timer.textContent) === '3s elapsed' && live.textContent === 'AI triage started.', 'Elapsed time advances without changing the announcement');
+    await act(async () => pending[0]({ status: 'completed', value: '{"title":"Generated report"}' }));
+    check(String(live.textContent) === 'AI triage finished.' && !timer.isConnected && document.activeElement === editor, 'Completion clears progress and preserves editor focus');
+    passed.push('AI triage shows elapsed seconds and announces completion without moving focus');
     await act(async () => button('Refine AI Draft').click());
     const correction = container.querySelector<HTMLTextAreaElement>('.ai-refinement-box textarea')!;
     await act(async () => {
@@ -66,8 +94,24 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, passed: st
     });
     await dismiss('Submit Correction', 'Escape');
     await dismiss('Submit Correction', 'Cancel');
-    if (sent !== 1) throw new Error('Dismissed confirmation dispatched a request');
+    if (pending.length !== 1) throw new Error('Dismissed confirmation dispatched a request');
+    await act(async () => button('Submit Correction').click());
+    await act(async () => button('Send text only').click());
+    check(String(live.textContent) === 'AI refinement started.' && !button('Cancel AI').disabled, 'Refinement exposes progress and Cancel');
+    await act(async () => button('Cancel AI').click());
+    check(String(live.textContent) === 'AI request cancelled.' && !container.querySelector('[role="timer"]'), 'Cancellation clears progress');
+    await act(async () => button('Submit Correction').click());
+    await act(async () => button('Send text only').click());
+    await act(async () => pending[1]({ status: 'completed', value: '{"title":"stale"}' }));
+    check(String(live.textContent) === 'AI refinement started.', 'An older completion cannot clear newer progress');
+    editor.focus();
+    await act(async () => pending[2]({ status: 'failed', message: '{"code":"AI_SERVER"}' }));
+    check(String(live.textContent) === 'AI refinement failed.' && !container.querySelector('[role="timer"]') && document.activeElement === editor, 'Failure clears progress and preserves focus');
+    passed.push('AI refinement reports start, cancellation and failure, ignoring stale results');
   } finally {
+    window.setInterval = originalInterval;
+    if (originalNow) Object.defineProperty(performance, 'now', originalNow);
+    else Reflect.deleteProperty(performance, 'now');
     await act(async () => root.unmount());
     container.remove();
     window.bugPocket = originalBridge;

@@ -60,6 +60,8 @@ test('Gemini fallback disclosure renders the preferred model, then fallbacks, wi
   assert.ok(checkbox, 'first screenshot opt-in is available');
   assert.doesNotMatch(checkbox, /\bchecked\b/);
   assert.match(markup, /Include first screenshot/);
+  assert.match(markup, /Text only is usually ready in a few seconds\. Including the screenshot takes up to a minute but gives more specific suggestions\./);
+  assert.match(checkbox, /aria-describedby="[^"]*-timing/);
   assert.match(markup, /Send text only/);
 });
 
