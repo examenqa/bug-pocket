@@ -1,6 +1,10 @@
 # Bug Pocket Store recipient terms and source access
 
-26 November 2026 · EXA-65
+## 5 December 2026 — candidate source access
+
+The nine-file source set for Bug Pocket Store 1.1.1.0 on Windows x64 with Electron 45.6.1 contains `bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip` (SHA-256 `a54354b3c9a8cbbf5ded9813cbf88fb5ebb768359678c350031def9debf5b70a`). Use this release's bundled Help export or, after publication, the planned mirror at `/help/ffmpeg/1.1.1.0/win-x64/`. The mirror files are prepared locally. The installed export and public download evidence below applies to the November release.
+
+## 26 November 2026 · EXA-65
 
 Examen QA's SDK acquisition and Vali Sheik's acceptance are recorded in the [Microsoft runtime rights record](store-microsoft-runtime-rights.md). The [Store agreement review](#free-store-msix-agreement-review--26-november-2026) records the current decision. The earlier notice-corrected Bug Pocket 1.1.0.0 x64 AppX had SHA-256 `d46a201a3ea77fded4f6ccdbee2ba2cf11047d607ba73ea79f364daac53de471`. The fresh candidate is SHA-256 `1ba64e9af2a8da2c963bcf055004dbd7b701c500605096b67d001fc4186c9cc0`.
 

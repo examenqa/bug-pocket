@@ -1,6 +1,14 @@
 # FFmpeg distribution closure for the Store candidate
 
-Latest: the [26 November installed source-export result](#26-november-2026--bundled-source-export-validated) verifies the new candidate and Help export with complete rollback. Earlier preparation and pending-publication statements below are historical; locked delivery bytes and instructions are unchanged.
+## 5 December 2026 — Bug Pocket 1.1.1.0 x64, Electron 45.6.1
+
+Chromium 156.0.8078.100 and 156.0.8078.129 both pin FFmpeg `9db86ce5b5b454dfc96c435f9f0723012980c37f`. The vendored Opus subtree is `4b02723565af08f67e76c7b55fc7d1ece1b3b1ba` in both releases. Electron retains the four original patches and adds `cherry-pick-42a2a7a2b2ce.patch` to `libavformat/mov.c`. The alternate `ffmpeg.gn` profile, build action, FFmpeg ZIP target and ZIP writer match the previous release. The imported `all.gn` changes the Node source location and V8 patch fingerprint configuration. [Previous Chromium DEPS](https://chromium.googlesource.com/chromium/src/+/46876a0c2df3492ed67a8846950ba6d37170b58c/DEPS) · [Candidate Chromium DEPS](https://chromium.googlesource.com/chromium/src/+/1a2e4e6fe632976b81792a677a258fff32de7c05/DEPS) · [Candidate Electron patch series](https://github.com/electron/electron/tree/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/patches/ffmpeg) · [Candidate GN profile](https://github.com/electron/electron/tree/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/build/args)
+
+The official alternate DLL has SHA-256 `7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630`. Its 53 named AMD64 exports and ordinals match the prior interface and cover all 45 FFmpeg delay imports in the candidate Electron executable. The regenerated archive `bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip` has 24,595,583 bytes, 61 entries and SHA-256 `a54354b3c9a8cbbf5ded9813cbf88fb5ebb768359678c350031def9debf5b70a`. The nine file receipts are in `compliance/ffmpeg-source-delivery.json`. Matching website files are staged under `release-store/v1-electron-45-6/website-mirror`. Store packaging and website publication are pending.
+
+## November 2026 verification history
+
+The [26 November installed source-export result](#26-november-2026--bundled-source-export-validated) applies to Bug Pocket 1.1.0.0 and Electron 45.3.3.
 
 Prepared 25 November 2026. This advances only the FFmpeg disposition in the completed seven-item review in `compliance/README.md`. Public distribution, external handoff and Store flighting remain held. The same-owner installed trial completed separately on 25 November 2026. The local source-material set and release-specific remaining work are recorded in the 25 November follow-up below. [Local installed retry](store-local-trial-approval.md#completed-installed-retry)
 

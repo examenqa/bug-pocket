@@ -1,5 +1,7 @@
 # Provisional notice collector
 
+For the Bug Pocket Store 1.1.1.0 x64 candidate, the FFmpeg distribution inputs pin Electron 45.6.1 and its five-patch series. The source-delivery lock lists the regenerated nine-file set. The [candidate FFmpeg distribution record](../docs/store-ffmpeg-distribution.md) covers the source comparison, DLL identity and local mirror.
+
 This host-Node groundwork preserves reviewed source inputs. Collection success is **not release compliance approval**. The [current Store checkpoint](#25-november-2026--installed-local-retry-and-distribution-status) records installed QA and the remaining distribution requirements. The historical strict CLI below remains available. The 12 November addendum describes the Store-only packaging adapter.
 
 Use Node 24.22.1 and the repository's existing installed dependencies. The collector uses only Node built-ins, reads JSON and bytes, and never imports application or dependency code. No installation, network call, build or runtime execution is part of collection.

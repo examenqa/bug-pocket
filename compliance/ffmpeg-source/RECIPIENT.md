@@ -1,12 +1,12 @@
-# FFmpeg source and licence for Bug Pocket 1.1.0.0 x64
+# FFmpeg source and licence for Bug Pocket 1.1.1.0 x64
 
 Bug Pocket uses FFmpeg under the GNU Lesser General Public License, version 2.1 or later. Bug Pocket’s original application code is MIT licensed. See `original-notices/ffmpeg` and `original-notices/opus` for the respective licences and notices. The full candidate Chromium notices are included separately under `resources/notices/electron` in the Store app.
 
 ## Get the matching source
 
-In the Store app, open **Help and support → FFmpeg source and licence**. Choose a destination folder. Bug Pocket saves a copy of the bundled files in a new subfolder. The installed resource folder `resources/notices/ffmpeg-source` contains the archive, checksum, this guide, LGPL and Opus licences, and source inventory. The planned additional download route is the [Bug Pocket Help page](https://bugpocket.app/help). A version-specific archive link will be added there after publication approval. The source and licence are intended to be available without sign-in, purchase proof or assent to Microsoft component terms.
+In the Store app, open **Help and support → FFmpeg source and licence**. Choose a destination folder. Bug Pocket saves a copy of the bundled files in a new subfolder. The installed resource folder `resources/notices/ffmpeg-source` contains the archive, checksum, this guide, LGPL and Opus licences, and source inventory. The planned publisher mirror for this release is the [Bug Pocket 1.1.1.0 Windows x64 source page](https://bugpocket.app/help/ffmpeg/1.1.1.0/win-x64/). Publication of this candidate is pending. The source and licence are intended to be available without sign-in, purchase proof or assent to Microsoft component terms.
 
-Choose the entry for Bug Pocket Store `1.1.0.0` on Windows x64, with Electron `45.3.3`. Compare `Get-FileHash -Algorithm SHA256 <source-zip>` to its `.sha256` file. Extract the archive and check `SHA256SUMS` for each included file. `SOURCE-MAP.json` records the exact shipped DLL identity and corresponding source revisions. Follow `BUILDING.md` to plan and build your compatible modification. The LGPL permits modification for your own use and reverse engineering the combined work to debug those modifications.
+Choose the entry for Bug Pocket Store `1.1.1.0` on Windows x64, with Electron `45.6.1`. Compare `Get-FileHash -Algorithm SHA256 <source-zip>` to its `.sha256` file. Extract the archive and check `SHA256SUMS` for each included file. `SOURCE-MAP.json` records the exact shipped DLL identity and corresponding source revisions. Follow `BUILDING.md` to plan and build your compatible modification. The LGPL permits modification for your own use and reverse engineering the combined work to debug those modifications.
 
 ## Matching application payload and replacement
 

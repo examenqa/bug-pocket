@@ -1,6 +1,6 @@
 # Build the Windows x64 FFmpeg library
 
-This source set matches the alternate FFmpeg DLL for Bug Pocket Store 1.1.0.0 x64 and Electron 45.3.3. `SOURCE-MAP.json` records the shipped DLL hash, source revisions and ordered patches. Verify the ZIP against its companion `.sha256` file and verify the extracted entries against `SHA256SUMS` before building.
+This source set matches the alternate FFmpeg DLL for Bug Pocket Store 1.1.1.0 x64 and Electron 45.6.1. `SOURCE-MAP.json` records the shipped DLL hash, source revisions and ordered patches. Verify the ZIP against its companion `.sha256` file and verify the extracted entries against `SHA256SUMS` before building.
 
 ## Prepare and inspect
 
@@ -9,11 +9,11 @@ Extract the source ZIP into a regular directory. Open a Windows x64 Visual Studi
 From the extracted source ZIP directory run the following. Choose a workspace name that does not already exist.
 
 ```powershell
-$ffmpegWork = Join-Path $env:TEMP 'bug-pocket-1.1.0.0-ffmpeg-work'
+$ffmpegWork = Join-Path $env:TEMP 'bug-pocket-1.1.1.0-ffmpeg-work'
 python .\build-win-x64.py $ffmpegWork --prepare > .\build-plan.json
 ```
 
-`--prepare` checks the original archive hashes, checks the overlay, extracts it into the Chromium-style `third_party/ffmpeg` and `third_party/opus` layout, then applies the verified post-patch files. Those files are the result of the four Electron patches listed in `SOURCE-MAP.json` in their original order. If applying the included patches yourself, begin with the unpatched archive and use that order on a separate tree. The preserved GN and generation inputs document the selected Windows x64 configuration.
+`--prepare` checks the original archive hashes, checks the overlay, extracts it into the Chromium-style `third_party/ffmpeg` and `third_party/opus` layout, then applies the verified post-patch files. Those files are the result of the five Electron patches listed in `SOURCE-MAP.json` in their original order. If applying the included patches yourself, begin with the unpatched archive and use that order on a separate tree. The preserved GN and generation inputs document the selected Windows x64 configuration.
 
 Planning checks that all selected sources exist and emits the tool paths, command vectors and response-file contents without executing tools. The generated wrappers use the Chromium root and wrapper-specific `libavcodec` include paths. The linker definition assigns all 53 export names their recorded ordinals.
 

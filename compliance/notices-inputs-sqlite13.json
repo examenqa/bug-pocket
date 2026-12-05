@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "status": "provisional",
   "releaseComplianceApproved": false,
-  "reviewBasis": "17 November 2026 SQLite13 migration: exact67-package production closure; historical text carried by hash, new13.2.0/node-addon-api8.9.2 supplied source notices reviewed. Provisional source/native identities only; no packaged/release acceptance.",
-  "packageJsonSha256": "30f715a7febb2a23841038e12e8bb135d92619b63ca88644adb9899444ebc676",
-  "packageLockSha256": "2dbb3f233ce387686dbd658dc259605a61612f935924bbe3b31fbf3d3da9aa5d",
+  "reviewBasis": "5 December 2026: Bug Pocket 1.1.1, Electron 45.6.1 win32-x64. The 67 production packages and their reviewed notices match the 17 November SQLite 13 review. Root hashes identify the Git blobs. SQLite build hashes identify the candidate files.",
+  "packageJsonSha256": "184ce54bf6599d794d6f3c7a6ac5f71a5ba4a589721e1cbbc7aa562b728707c4",
+  "packageLockSha256": "eaa4e4cabce0c2c6058b59efbe86c09030170a0b6e51ba92eae1421529cad531",
   "packages": [
     {
       "path": "node_modules/@supabase/auth-js",
@@ -13364,12 +13364,12 @@
     },
     {
       "path": "node_modules/better-sqlite3/build/Release/better_sqlite3.node",
-      "sha256": "08afdeece45236e9e9fa0f77e73f0c5a735ba5e6647ec676ce356a73dd9bff25",
+      "sha256": "679059f8f40b21249751b7a0096523fb92a8b5ccb5b20945f541a4208b378f0d",
       "bytes": 2022400
     },
     {
       "path": "node_modules/better-sqlite3/build/Release/test_extension.node",
-      "sha256": "54be0348139783aad7dd62266c0f78287f3cd61df0794087f8fef499b4a0808a",
+      "sha256": "0ab4cf4171d4b7192e3cf6c75cb6e1d10994e8f2fd897bb187ac1652dfe25a76",
       "bytes": 103936
     },
     {
