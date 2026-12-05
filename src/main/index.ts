@@ -5,7 +5,7 @@ import { assertAiTriageApproval, getConfiguredAiTriageTarget } from './ai/triage
 import { AiPublicError, parseAiErrorCode } from '../shared/aiError';
 import type { CaptureContext } from '../shared/types';
 import { DetailsFlushGate } from './detailsFlush';
-import { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
+import { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, ClipboardItem, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
 import log from 'electron-log/main';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { readdir, stat, unlink } from 'node:fs/promises';
@@ -1163,6 +1163,13 @@ function registerIpc(): void {
   });
   secureIpc.handle('attachments:lineage', (_event, id: number) => db.getAttachmentLineage(id));
   secureIpc.handle('clipboard:copy', (_event, text: string) => clipboard.writeText(text));
+  secureIpc.handle('clipboard:copyReportImage', (_event, bugId: number, workspaceId: string | null) => {
+    if (db.getCurrentWorkspaceId() !== workspaceId) throw new Error('The workspace has changed. Reopen the report.');
+    const image = nativeImage.createFromPath(db.getReportImagePath(bugId));
+    if (image.isEmpty()) throw new Error('The report screenshot could not be opened.');
+    const png = new Blob([Uint8Array.from(image.toPNG())], { type: 'image/png' });
+    return clipboard.write([new ClipboardItem({ 'image/png': png })]);
+  });
   secureIpc.handle('help:hasFfmpegSource', () =>
     process.windowsStore === true && findBundledFfmpegSource(process.resourcesPath) !== null);
   secureIpc.handle('help:copyFfmpegSource', async () => {

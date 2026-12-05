@@ -1,4 +1,5 @@
 import type { BugDetails, ReportTemplate } from '../../../shared/types';
+import { defaultReportTemplates } from '../../../shared/reportTemplates';
 import { formatStepsAsNumberedList } from '../utils/formatSteps';
 
 export type IssuePlatformLink = 'Linear' | 'Jira';
@@ -13,6 +14,10 @@ export function formatDate(value: string): string {
 
 export function generateReport(bug: BugDetails, template?: ReportTemplate): string {
   const attachments = bug.attachments.length ? `${bug.attachments.length} attachment${bug.attachments.length === 1 ? '' : 's'} included in Bug Pocket.` : '[No attachments]';
+  const environmentBlock = [
+    ['Application', bug.application_name], ['Module', bug.module_name], ['Environment', bug.environment],
+    ['Device', bug.device], ['Browser', bug.browser], ['User role', bug.user_role]
+  ].filter(([, value]) => value?.trim()).map(([label, value]) => `- ${label}: ${value?.trim()}`).join('\n');
   const values: Record<string, string> = {
     title: bug.title || bug.note.split(/\r?\n/)[0] || 'Untitled bug',
     entry_type: bug.entry_type || 'Bug',
@@ -20,6 +25,7 @@ export function generateReport(bug: BugDetails, template?: ReportTemplate): stri
     application: bug.application_name || '',
     module: bug.module_name || '',
     environment: bug.environment || '',
+    environment_block: environmentBlock || '- Not specified',
     device: bug.device || '',
     browser: bug.browser || '',
     user_role: bug.user_role || '',
@@ -33,13 +39,19 @@ export function generateReport(bug: BugDetails, template?: ReportTemplate): stri
     attachments
   };
 
-  return (template?.template_text ?? '').replace(/\{\{(\w+)\}\}/g, (_match, key) => values[key] ?? '');
+  values.bugNote = values.note;
+  values.stepsToReproduce = values.steps;
+  values.expectedResult = values.expected;
+  values.actualResult = values.actual;
+  const text = template?.template_text ?? defaultReportTemplates['Full Bug Report'];
+  return text.replace(/\{\{(\w+)\}\}/g, (token, key) =>
+    Object.hasOwn(values, key) ? values[key]?.trim().replace(/\r\n/g, '\n') ?? '' : token);
 }
 
 export function buildIssueDeepLink(platform: IssuePlatformLink, bug: BugDetails, body: string, options: IssueDeepLinkOptions = {}): string | null {
   const title = bug.title || bug.note.split(/\r?\n/)[0] || 'Untitled bug';
   const environmentLine = bug.environment ? `Environment: ${bug.environment}` : 'Environment: Not specified';
-  const description = [body || bug.note, '', environmentLine].filter(Boolean).join('\n');
+  const description = body || [bug.note, environmentLine].filter(Boolean).join('\n\n');
 
   if (platform === 'Linear') {
     const params = new URLSearchParams({ title, description });

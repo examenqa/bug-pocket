@@ -6,6 +6,7 @@ import test from 'node:test';
 import type Database from 'better-sqlite3';
 import { BugPocketDatabase } from './database';
 import { prepareAutoBackupDirectory } from './autoBackupDirectory';
+import { defaultReportTemplates } from '../shared/reportTemplates';
 import { SyncEngine } from './sync/syncService';
 import { SafeStorageAdapter } from './sync/SafeStorageAdapter';
 
@@ -13,6 +14,51 @@ type ExposedDatabase = {
   localDb: Database.Database;
   workspaceDb: Database.Database | null;
 };
+
+test('copy image resolves an original until an annotation exists, then prefers the latest annotation', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-copy-image-'));
+  const db = new BugPocketDatabase(profile);
+  try {
+    const originalHash = 'aa'.repeat(32);
+    const original = db.createAttachment(originalHash, '.png', 'image/png', 'snip', true);
+    const bug = db.createQuickBug({
+      entry_type: 'Bug', application_id: db.getSettings().applications[0].id, module_id: null, environment_id: null,
+      device_id: null, browser_id: null, user_role_id: null, note: 'Screenshot', attachment_ids: [original]
+    });
+    assert.equal(db.getReportImagePath(bug.id), db.resolveAttachmentPath(originalHash, '.png'));
+    const annotation = db.createAnnotatedAttachment(original, 'bb'.repeat(32), '.png');
+    const editedHash = 'cc'.repeat(32);
+    db.createAnnotatedAttachment(annotation.id, editedHash, '.png');
+    const nextOriginal = db.createAttachment('dd'.repeat(32), '.png', 'image/png', 'snip', true);
+    db.attachScreenshotToBug(bug.id, nextOriginal);
+    assert.equal(db.getReportImagePath(bug.id), db.resolveAttachmentPath(editedHash, '.png'));
+    assert.throws(() => db.getReportImagePath(bug.id + 1), /unavailable/);
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('report template migration updates untouched defaults and preserves edited templates', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-markdown-templates-'));
+  let db = new BugPocketDatabase(profile);
+  try {
+    const originals = db.getSettings().reportTemplates;
+    assert.deepEqual(Object.fromEntries(originals.map(t => [t.name, t.template_text])), defaultReportTemplates);
+    const quick = originals.find(t => t.name === 'Quick Report')!;
+    const full = originals.find(t => t.name === 'Full Bug Report')!;
+    db.saveTemplate(quick.id, quick.name, '{{title}}\n\n{{note}}\n\n{{application}} / {{module}}\nSeverity: {{severity}}');
+    db.saveTemplate(full.id, full.name, 'Custom report\n\n{{title}}');
+    db.close();
+    db = new BugPocketDatabase(profile);
+    const restored = db.getSettings().reportTemplates;
+    assert.equal(restored.find(t => t.id === quick.id)?.template_text, defaultReportTemplates['Quick Report']);
+    assert.equal(restored.find(t => t.id === full.id)?.template_text, 'Custom report\n\n{{title}}');
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
 
 type ExposedSyncEngine = {
   client: {

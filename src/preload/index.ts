@@ -89,6 +89,7 @@ const api = {
   getAttachmentPreview: (id: number) => ipcRenderer.invoke('attachments:previewDataUrl', id),
   getAttachmentLineage: (id: number) => ipcRenderer.invoke('attachments:lineage', id),
   copyText: (text: string) => ipcRenderer.invoke('clipboard:copy', text),
+  copyReportImage: (bugId: number, workspaceId: string | null): Promise<void> => ipcRenderer.invoke('clipboard:copyReportImage', bugId, workspaceId),
   openExternalUrl: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   hasFfmpegSource: (): Promise<boolean> => ipcRenderer.invoke('help:hasFfmpegSource'),
   copyFfmpegSource: (): Promise<string | null> => ipcRenderer.invoke('help:copyFfmpegSource'),

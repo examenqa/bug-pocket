@@ -1,5 +1,6 @@
 import type { CaptureContext } from '../shared/types';
 import { DEFAULT_OLLAMA_MODEL_NAME, normalizeOllamaModelName } from '../shared/ollamaModel';
+import { defaultReportTemplates } from '../shared/reportTemplates';
 import { installSyncIdentity, identityFor } from './sync/localSyncIdentity';
 import Database from 'better-sqlite3';
 import { CLOUD_SYNC_ENABLED } from '../shared/features';
@@ -1795,12 +1796,21 @@ export class BugPocketDatabase {
     const templateInsert = this.db.prepare(
       'INSERT OR IGNORE INTO report_templates (name, template_text, created_at, updated_at) VALUES (?, ?, ?, ?)'
     );
-    templateInsert.run('Full Bug Report', fullReportTemplate, stamp, stamp);
-    templateInsert.run('Quick Report', quickReportTemplate, stamp, stamp);
-    templateInsert.run('Linear Format', '{{title}}\n\n{{note}}\n\nApplication: {{application}}\nModule: {{module}}\nEnvironment: {{environment}}\nUser Role: {{user_role}}\nDevice: {{device}}\nBrowser: {{browser}}\nSeverity: {{severity}}\nAttachments:\n{{attachments}}', stamp, stamp);
-    templateInsert.run('Jira Format', '{{title}}\n\nSummary:\n{{note}}\n\nApplication: {{application}}\nModule: {{module}}\nEnvironment: {{environment}}\nUser Role: {{user_role}}\nDevice: {{device}}\nBrowser: {{browser}}\n\nSteps to Reproduce:\n{{steps}}\n\nExpected Result:\n{{expected}}\n\nActual Result:\n{{actual}}\n\nSeverity: {{severity}}\nAttachments:\n{{attachments}}', stamp, stamp);
+    for (const [name, markdown] of Object.entries(defaultReportTemplates)) {
+      templateInsert.run(name, markdown, stamp, stamp);
+    }
     this.upgradeDefaultTemplatesForEnvironment(stamp);
     this.upgradeDefaultTemplatesForUserRole(stamp);
+    const previousDefaults = [
+      ['Full Bug Report', fullReportTemplate],
+      ['Quick Report', quickReportTemplate],
+      ['Linear Format', '{{title}}\n\n{{note}}\n\nApplication: {{application}}\nModule: {{module}}\nEnvironment: {{environment}}\nUser Role: {{user_role}}\nDevice: {{device}}\nBrowser: {{browser}}\nSeverity: {{severity}}\nAttachments:\n{{attachments}}'],
+      ['Jira Format', '{{title}}\n\nSummary:\n{{note}}\n\nApplication: {{application}}\nModule: {{module}}\nEnvironment: {{environment}}\nUser Role: {{user_role}}\nDevice: {{device}}\nBrowser: {{browser}}\n\nSteps to Reproduce:\n{{steps}}\n\nExpected Result:\n{{expected}}\n\nActual Result:\n{{actual}}\n\nSeverity: {{severity}}\nAttachments:\n{{attachments}}'],
+    ];
+    const updateTemplate = this.db.prepare('UPDATE report_templates SET template_text = ?, updated_at = ? WHERE name = ? AND template_text = ?');
+    for (const [name, previous] of previousDefaults) {
+      updateTemplate.run(defaultReportTemplates[name], stamp, name, previous);
+    }
   }
 
   private seedWorkspaceEnvironments(stamp = now()): void {
@@ -3638,6 +3648,13 @@ Attachments:
       (this.workspaceDataDb().prepare(`SELECT attachments.*, ${attachmentFileNameSql} FROM attachments WHERE id = ?`).get(id) as Attachment | undefined) ??
       null
     );
+  }
+
+  getReportImagePath(bugId: number): string {
+    const attachments = this.getBug(bugId)?.attachments ?? [];
+    const image = attachments.find(attachment => attachment.source_type === 'annotation') ?? attachments[0];
+    if (!image?.content_hash) throw new Error('The report screenshot is unavailable.');
+    return this.resolveAttachmentPath(image.content_hash, image.file_extension);
   }
 
   getAttachmentLineage(id: number): Attachment[] {

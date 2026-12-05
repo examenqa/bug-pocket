@@ -383,6 +383,7 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   }
   validators['attachments:saveAnnotated'] = args(positiveInteger, pngDataUrl);
   validators['clipboard:copy'] = args(stringValue(maxTextLength));
+  validators['clipboard:copyReportImage'] = args(positiveInteger, nullable(nonEmptyString(128)));
   validators['shell:openExternal'] = args(webUrl);
   validators['help:hasFfmpegSource'] = args();
   validators['help:copyFfmpegSource'] = args();

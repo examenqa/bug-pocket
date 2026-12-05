@@ -173,6 +173,14 @@ export function BugDetailsView({
     setCopied(name);
     setTimeout(() => setCopied(''), 1200);
   };
+  const copyImage = async (): Promise<void> => {
+    try {
+      await window.bugPocket.copyReportImage(bug.id, settings.currentWorkspaceId);
+      showDetailsToast('Image copied.');
+    } catch (error) {
+      showDetailsToast(error instanceof Error ? error.message : 'Unable to copy the screenshot.', 'error');
+    }
+  };
   const openIssuePlatform = async (platform: IssuePlatformLink): Promise<void> => {
     try {
       await openTrackerIssue(platform, reportBug, settings.reportTemplates.find(template => template.name === `${platform} Format`),
@@ -388,7 +396,9 @@ export function BugDetailsView({
                   )}
                 </div>
               )}
-              {['Quick Report', 'Full Bug Report', 'Linear Format', 'Jira Format'].map((name) => (
+              <button type="button" onClick={() => void copy('Full Bug Report')}>{copied === 'Full Bug Report' ? <Check size={16} /> : <Clipboard size={16} />} Copy report</button>
+              <button type="button" onClick={() => void copyImage()} disabled={!bug.attachments.length}>Copy image</button>
+              {['Quick Report', 'Linear Format', 'Jira Format'].map((name) => (
                 <button key={name} onClick={() => copy(name)}>{copied === name ? <Check size={16} /> : <Clipboard size={16} />} Copy {name}</button>
               ))}
               <button onClick={() => openIssuePlatform('Linear')}><ChevronRight size={16} /> Open Linear</button>

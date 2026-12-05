@@ -12,7 +12,7 @@ export function formatStepsAsNumberedList(value: string): string {
   const sentenceSteps = splitSingleLineSteps(lines[0] ?? normalized);
   if (sentenceSteps.length > 1) return sentenceSteps.map((line, index) => `${index + 1}. ${line}`).join('\n');
 
-  return lines[0] ?? normalized;
+  return lines[0] ? `1. ${lines[0]}` : '';
 }
 
 function cleanStepLine(value: string): string {
