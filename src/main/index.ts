@@ -7,7 +7,7 @@ import type { CaptureContext } from '../shared/types';
 import { DetailsFlushGate } from './detailsFlush';
 import { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, ClipboardItem, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
 import log from 'electron-log/main';
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { readdir, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -57,7 +57,8 @@ const storeStartup = isStoreExecution(startupIdentity)
 
 let mainWindow: BrowserWindow | null = null;
 let quickWindow: BrowserWindow | null = null;
-let snipWindow: BrowserWindow | null = null;
+type SnipOverlay = { window: BrowserWindow; display: Electron.Display; sourceId: string; png: Buffer };
+let snipOverlays: Map<Electron.WebContents, SnipOverlay> | null = null;
 let quickWindowReady: Promise<void> | null = null;
 let tray: Tray | null = null;
 let db: BugPocketDatabase;
@@ -67,7 +68,6 @@ let isQuitting = false;
 let shutdownInProgress = false;
 let gracefulShutdownComplete = false;
 let gracefulShutdownPromise: Promise<void> | null = null;
-let currentScreenshotSource: Buffer | null = null;
 let pendingQuickScreenshotDataUrl = '';
 let screenshotStarting = false;
 const aiRequests = new AiRequestRegistry();
@@ -473,7 +473,6 @@ function restoreMainAfterSnip(): void {
 
 function resetSnipWindowState(): void {
   mainWasVisibleBeforeSnip = false;
-  currentScreenshotSource = null;
 }
 
 function notifySaved(message = 'Capture saved locally.'): void {
@@ -741,9 +740,17 @@ function suspendAppShortcuts(): void {
   globalShortcut.unregisterAll();
 }
 
+function closeSnipOverlays(): void {
+  const closing = snipOverlays;
+  snipOverlays = null;
+  if (!closing) return;
+  for (const { window } of closing.values()) {
+    if (!window.isDestroyed()) window.destroy();
+  }
+}
+
 async function cancelScreenshotCapture(): Promise<void> {
-  snipWindow?.close();
-  snipWindow = null;
+  closeSnipOverlays();
   if (screenshotBugId) {
     openMainWindow(`/bugs/${screenshotBugId}`);
     screenshotBugId = null;
@@ -777,12 +784,49 @@ function createTray(): void {
   tray.on('double-click', () => { void openQuickCapture(); });
 }
 
+function logCapture(event: string, details: () => object): void {
+  if (process.env.BUG_POCKET_DEBUG_CAPTURE !== '1') return;
+  try {
+    const entry = { time: new Date().toISOString(), event, ...details() };
+    appendFileSync(join(app.getPath('userData'), 'capture-debug.jsonl'), JSON.stringify(entry) + '\n');
+  } catch {
+    // A failed diagnostic write must never interrupt a snip.
+  }
+}
+
+async function captureDisplayImages(displays: Electron.Display[]) {
+  const captures = [];
+  const requests = new Map<string, Electron.DesktopCapturerSource[]>();
+  for (const display of displays) {
+    const thumbnailSize = {
+      width: Math.round(display.size.width * display.scaleFactor),
+      height: Math.round(display.size.height * display.scaleFactor)
+    };
+    const key = `${thumbnailSize.width}x${thumbnailSize.height}`;
+    let sources = requests.get(key);
+    if (!sources) {
+      const entries = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
+      logCapture('sources', () => ({
+        thumbnailSize,
+        sources: entries.map(({ id, display_id, name, thumbnail }) => ({ id, display_id, name, size: thumbnail.getSize() }))
+      }));
+      requests.set(key, entries);
+      sources = entries;
+    }
+    const source = sources.find(candidate => candidate.display_id === String(display.id));
+    if (source && !source.thumbnail.isEmpty()) captures.push({ display, source });
+  }
+  return captures;
+}
+
 async function startScreenshotCapture(bugId?: number): Promise<void> {
   assertAppAcceptingMutations();
   if (!bugId) db.beginCapture();
   if (screenshotStarting) return;
-  if (snipWindow) {
-    snipWindow.focus();
+  if (snipOverlays) {
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const target = [...snipOverlays.values()].find(overlay => overlay.display.id === display.id);
+    target?.window.focus();
     return;
   }
   if (!bugId && pendingQuickScreenshotDataUrl) {
@@ -792,59 +836,79 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
   }
   screenshotStarting = true;
   const quickWasVisible = Boolean(quickWindow?.isVisible());
-  let overlay: BrowserWindow | null = null;
+  const overlays = new Map<Electron.WebContents, SnipOverlay>();
+  snipOverlays = overlays;
   try {
     screenshotBugId = typeof bugId === 'number' ? bugId : null;
     mainWasVisibleBeforeSnip = !!mainWindow?.isVisible();
-    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const { width, height } = display.size;
+    const cursor = screen.getCursorScreenPoint();
+    const initialDisplay = screen.getDisplayNearestPoint(cursor);
+    const displays = screen.getAllDisplays();
+    logCapture('display', () => {
+      const describe = ({ id, bounds, workArea, scaleFactor }: Electron.Display) => ({ id, bounds, workArea, scaleFactor });
+      return { displays: displays.map(describe), cursor, chosen: describe(initialDisplay) };
+    });
     quickWindow?.hide();
     mainWindow?.hide();
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: {
-        width: Math.round(width * display.scaleFactor),
-        height: Math.round(height * display.scaleFactor)
-      }
-    });
-    if (shutdownInProgress || isQuitting) return;
-    const source = sources.find(candidate => candidate.display_id === String(display.id));
-    if (!source || source.thumbnail.isEmpty()) throw new Error('The display under the pointer is unavailable. Try capturing again.');
-    currentScreenshotSource = source.thumbnail.toPNG();
-    overlay = new BrowserWindow({
-      ...display.bounds,
-      show: false,
-      frame: false,
-      transparent: true,
-      alwaysOnTop: true,
-      skipTaskbar: true,
-      webPreferences: {
-        preload: preloadPath(),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        webSecurity: true
-      }
-    });
-    snipWindow = overlay;
-    hardenRendererWindow(snipWindow);
-    overlay.setBounds(display.bounds);
-    overlay.setFullScreen(true);
-    overlay.webContents.on('before-input-event', (event, input) => {
-      if (input.key === 'Escape' && input.type === 'keyDown') {
-        event.preventDefault();
-        void cancelScreenshotCapture();
-      }
-    });
-    await overlay.loadURL(rendererUrl('/snip'));
-    if (snipWindow !== overlay || overlay.isDestroyed() || shutdownInProgress) return;
-    overlay.webContents.send('screenshot:source', currentScreenshotSource);
-    overlay.show();
-    overlay.focus();
+    // Capture every source before showing any overlay, so a snip can start on either monitor.
+    const captures = await captureDisplayImages(displays);
+    if (shutdownInProgress || isQuitting) {
+      closeSnipOverlays();
+      return;
+    }
+    if (!captures.some(({ display }) => display.id === initialDisplay.id)) {
+      throw new Error('The display under the pointer is unavailable. Try capturing again.');
+    }
+    await Promise.all(captures.map(async ({ display, source }) => {
+      const png = source.thumbnail.toPNG();
+      const snipWindow = new BrowserWindow({
+        ...display.bounds,
+        show: false,
+        frame: false,
+        transparent: true,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        webPreferences: {
+          preload: preloadPath(),
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          webSecurity: true
+        }
+      });
+      overlays.set(snipWindow.webContents, { window: snipWindow, display, sourceId: source.id, png });
+      snipWindow.on('closed', () => {
+        if (snipOverlays !== overlays) return;
+        if (shutdownInProgress || isQuitting) closeSnipOverlays();
+        else void cancelScreenshotCapture();
+      });
+      hardenRendererWindow(snipWindow);
+      snipWindow.setBounds(display.bounds);
+      snipWindow.webContents.on('before-input-event', (event, input) => {
+        if (input.key === 'Escape' && input.type === 'keyDown') {
+          event.preventDefault();
+          void cancelScreenshotCapture();
+        }
+      });
+      await snipWindow.loadURL(rendererUrl('/snip'));
+    }));
+    if (snipOverlays !== overlays) return;
+    if (shutdownInProgress || isQuitting) {
+      closeSnipOverlays();
+      return;
+    }
+    for (const target of overlays.values()) {
+      target.window.webContents.send('screenshot:source', target.png);
+      target.window.showInactive();
+      logCapture('overlay', () => ({
+        displayId: target.display.id, source: target.sourceId, requested: target.display.bounds, actual: target.window.getBounds()
+      }));
+    }
+    const initial = [...overlays.values()].find(overlay => overlay.display.id === initialDisplay.id);
+    initial?.window.focus();
   } catch (error) {
-    if (overlay && overlay !== snipWindow) return;
-    if (overlay && !overlay.isDestroyed()) overlay.destroy();
-    snipWindow = null;
+    if (snipOverlays !== overlays) return;
+    closeSnipOverlays();
     screenshotBugId = null;
     if (!shutdownInProgress && !isQuitting) {
       restoreMainAfterSnip();
@@ -872,8 +936,7 @@ function persistScreenshotDataUrl(dataUrl: string): { id: number; fileName: stri
 }
 
 async function saveScreenshot(dataUrl: string): Promise<{ id: number; fileName: string; contentHash: string } | null> {
-  snipWindow?.close();
-  snipWindow = null;
+  closeSnipOverlays();
   if (screenshotBugId) {
     const result = persistScreenshotDataUrl(dataUrl);
     db.attachScreenshotToBug(screenshotBugId, result.id);
@@ -995,7 +1058,7 @@ function requireCapture(context: CaptureContext | null): void {
 
 function assertCaptureTransition(): void {
   db.assertCaptureTransition();
-  if (screenshotStarting || snipWindow || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before changing workspace.');
+  if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before changing workspace.');
 }
 
 function registerIpc(): void {
@@ -1128,7 +1191,7 @@ function registerIpc(): void {
   secureIpc.handle('bugs:statusCounts', () => db.getBugStatusCounts());
   secureIpc.handle('bugs:get', (_event, id: number) => db.getBug(id));
   secureIpc.handle('bugs:createQuick', (_event, input) => {
-    if (screenshotStarting || snipWindow || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before saving.');
+    if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before saving.');
     if (!input.capture_context) throw new Error('Capture context is required. Reopen Quick Capture.');
     db.assertCaptureContext(input.capture_context);
     const bug = mutateWorkspace(() => db.createQuickBug(input));
@@ -1220,9 +1283,12 @@ function registerIpc(): void {
     if (event.sender === quickWindow?.webContents) requireCapture(context);
     return mutateWorkspace(() => startScreenshotCapture(bugId));
   });
-  secureIpc.handle('screenshot:getSource', () => currentScreenshotSource);
-  secureIpc.handle('screenshot:complete', (_event, dataUrl: string) => mutateWorkspace(() => saveScreenshot(dataUrl)));
-  secureIpc.handle('screenshot:cancel', () => cancelScreenshotCapture());
+  secureIpc.handle('screenshot:getSource', (event) => snipOverlays?.get(event.sender)?.png ?? null);
+  secureIpc.handle('screenshot:complete', (event, dataUrl: string) =>
+    snipOverlays?.has(event.sender) ? mutateWorkspace(() => saveScreenshot(dataUrl)) : null);
+  secureIpc.handle('screenshot:cancel', (event) => {
+    if (snipOverlays?.has(event.sender)) return cancelScreenshotCapture();
+  });
   secureIpc.handle('quickScreenshot:getPending', (_event, context: CaptureContext | null) => { if (pendingQuickScreenshotDataUrl) requireCapture(context); return pendingQuickScreenshotDataUrl; });
   secureIpc.handle('quickScreenshot:attachPending', (_event, dataUrl: string, context: CaptureContext | null) => { requireCapture(context); return mutateWorkspace(() => attachPendingQuickScreenshot(dataUrl)); });
   secureIpc.handle('quickScreenshot:discardPending', (_event, context: CaptureContext | null) => { requireCapture(context); return discardPendingQuickScreenshot(); });

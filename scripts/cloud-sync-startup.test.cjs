@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { mkdirSync, mkdtempSync, rmSync } = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { spawnSync } = require('node:child_process');
 
@@ -76,7 +76,9 @@ async function exerciseMain(profile) {
   const sender = { senderFrame: { url: pathToFileURL(resolve(__dirname, '../src/renderer/index.html')).href } };
   const invoke = (channel, ...args) => handlers.get(channel)(sender, ...args);
   if (process.env.BUG_POCKET_CURSOR_TEST === '1') {
-    await exerciseCursorCapture(invoke);
+    const invokeFrom = (window, channel, ...args) => handlers.get(channel)({ ...sender, sender: window.webContents }, ...args);
+    await exerciseCursorCapture(invoke, invokeFrom);
+    await exerciseDualMonitorCapture(invoke, invokeFrom, userData);
     console.log(cursorPassed);
     return;
   }
@@ -100,7 +102,7 @@ async function exerciseMain(profile) {
   console.log(passed);
 }
 
-async function exerciseCursorCapture(invoke) {
+async function exerciseCursorCapture(invoke, invokeFrom) {
   const { BrowserWindow, desktopCapturer, dialog, nativeImage, screen } = require('electron');
   const bounds = { x: -320, y: -80, width: 320, height: 200 };
   const point = { x: -160, y: -20 };
@@ -109,6 +111,7 @@ async function exerciseCursorCapture(invoke) {
     assert.deepEqual(value, point);
     return { id: 72, bounds, size: { width: 320, height: 200 }, scaleFactor: 1.5 };
   };
+  screen.getAllDisplays = () => [screen.getDisplayNearestPoint(point)];
   const expected = nativeImage.createFromBitmap(Buffer.alloc(480 * 300 * 4, 255), { width: 480, height: 300 });
   let includeTarget = false;
   let requests = 0;
@@ -138,7 +141,9 @@ async function exerciseCursorCapture(invoke) {
     return originalSetBounds.call(this, value, ...args);
   };
   // The test display is synthetic. Keep the real host desktop untouched.
-  BrowserWindow.prototype.setFullScreen = () => {};
+  BrowserWindow.prototype.showInactive = () => {};
+  BrowserWindow.prototype.focus = () => {};
+  BrowserWindow.prototype.setFullScreen = () => assert.fail('Snip overlays must respect explicit display bounds');
   await invoke('screenshot:start', undefined, null);
   assert.ok(dashboardVisible, 'capture failure restores the dashboard');
   assert.match(errors[0][0], /display under the pointer is unavailable/);
@@ -147,8 +152,9 @@ async function exerciseCursorCapture(invoke) {
   await invoke('screenshot:start', undefined, null);
   assert.equal(requests, 2);
   assert.deepEqual(positions.at(-1), bounds);
-  assert.deepEqual(await invoke('screenshot:getSource'), expected.toPNG());
-  await invoke('screenshot:cancel');
+  const overlay = BrowserWindow.getAllWindows().find(window => window !== dashboard && !window.getTitle().startsWith('Quick Capture'));
+  assert.deepEqual(await invokeFrom(overlay, 'screenshot:getSource'), expected.toPNG());
+  await invokeFrom(overlay, 'screenshot:cancel');
   const quick = BrowserWindow.getAllWindows().find(window => window.getTitle().startsWith('Quick Capture'));
   assert.ok(quick);
   quick.destroy();
@@ -156,6 +162,61 @@ async function exerciseCursorCapture(invoke) {
   await new Promise(done => setTimeout(done, 550));
   await invoke('window:openQuickCapture');
   assert.ok(BrowserWindow.getAllWindows().some(window => window.getTitle().startsWith('Quick Capture')));
+}
+
+async function exerciseDualMonitorCapture(invoke, invokeFrom, userData) {
+  const { BrowserWindow, desktopCapturer, nativeImage, screen } = require('electron');
+  // Recorded from the two 100%-scale monitors: display enumeration is the reverse of capture source order.
+  const size = { width: 1920, height: 1080 };
+  const display = (id, x) => ({ id, bounds: { x, y: 0, ...size }, size, scaleFactor: 1, workArea: { x, y: 0, width: 1920, height: 1032 } });
+  const left = display(1898645144, -1920);
+  const right = display(3588070490, 0);
+  const image = value => nativeImage.createFromBitmap(Buffer.alloc(size.width * size.height * 4, value), size);
+  const entries = [
+    { id: 'screen:0:0', display_id: String(right.id), name: 'Screen 1', thumbnail: image(255) },
+    { id: 'screen:1:0', display_id: String(left.id), name: 'Screen 2', thumbnail: image(128) }
+  ];
+  const logPath = join(userData, 'capture-debug.jsonl');
+  assert.equal(existsSync(logPath), false, 'diagnostics are opt-in');
+  process.env.BUG_POCKET_DEBUG_CAPTURE = '1';
+  screen.getCursorScreenPoint = () => ({ x: 664, y: 600 });
+  screen.getDisplayNearestPoint = () => right;
+  screen.getAllDisplays = () => [left, right];
+  let requests = 0;
+  desktopCapturer.getSources = async options => {
+    assert.deepEqual(options, { types: ['screen'], thumbnailSize: size });
+    requests++;
+    return entries;
+  };
+  const placed = new Map();
+  BrowserWindow.prototype.setBounds = function(bounds) { placed.set(bounds.x, this); };
+  let focused;
+  BrowserWindow.prototype.focus = function() { focused = this; };
+  await invoke('screenshot:start', undefined, null);
+  const secondary = placed.get(left.bounds.x);
+  const primary = placed.get(right.bounds.x);
+  assert.equal(requests, 1);
+  assert.equal(focused, primary);
+  assert.deepEqual(await invokeFrom(primary, 'screenshot:getSource'), entries[0].thumbnail.toPNG());
+  assert.deepEqual(await invokeFrom(secondary, 'screenshot:getSource'), entries[1].thumbnail.toPNG());
+  assert.equal(await invoke('screenshot:getSource'), null);
+  const log = readFileSync(logPath, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(log[0].cursor, { x: 664, y: 600 });
+  assert.deepEqual(log[0].displays.map(d => d.id), [left.id, right.id]);
+  assert.equal(log[0].chosen.id, right.id);
+  assert.deepEqual(log[1].sources, entries.map(({id, display_id, name}) => ({id, display_id, name, size})));
+  assert.deepEqual(log.slice(2).map(row => [row.source, row.requested]), [[entries[1].id, left.bounds], [entries[0].id, right.bounds]]);
+  assert.ok(log.slice(2).every(row => Number.isInteger(row.actual.x)));
+  await invokeFrom(secondary, 'screenshot:cancel');
+  assert.ok(secondary.isDestroyed() && primary.isDestroyed(), 'cancel on the secondary closes both overlays');
+  await invoke('screenshot:start', undefined, null);
+  const selected = placed.get(left.bounds.x);
+  const other = placed.get(right.bounds.x);
+  const crop = entries[1].thumbnail.crop({ x: 30, y: 40, width: 12, height: 8 });
+  await invokeFrom(selected, 'screenshot:complete', crop.toDataURL());
+  assert.ok(selected.isDestroyed() && other.isDestroyed(), 'completing a secondary crop closes both overlays');
+  const context = await invoke('capture:context');
+  assert.equal(await invoke('quickScreenshot:getPending', context), crop.toDataURL(), 'Quick Capture received the selected crop');
 }
 
 if (process.versions.electron && !process.env.ELECTRON_RUN_AS_NODE) {
@@ -169,7 +230,7 @@ if (process.versions.electron && !process.env.ELECTRON_RUN_AS_NODE) {
     try {
       const profile = join(directory, 'profile');
       mkdirSync(profile);
-      const env = { ...process.env, BUG_POCKET_SYNC_TEST_PROFILE: profile, BUG_POCKET_CURSOR_TEST: checkCursor ? '1' : '0' };
+      const env = { ...process.env, BUG_POCKET_SYNC_TEST_PROFILE: profile, BUG_POCKET_DEBUG_CAPTURE: '0', BUG_POCKET_CURSOR_TEST: checkCursor ? '1' : '0' };
       delete env.ELECTRON_RUN_AS_NODE;
       delete env.ELECTRON_RENDERER_URL;
       const result = spawnSync(require('electron'), [__filename, '--user-data-dir=' + profile, '--background-start'], {
@@ -182,5 +243,5 @@ if (process.versions.electron && !process.env.ELECTRON_RUN_AS_NODE) {
     } finally { rmSync(directory, { recursive: true, force: true }); }
   }
   test('stored Supabase configuration stays dormant throughout main startup and local capture', () => runMainFixture(false));
-  test('capture matches the scaled cursor display and recovers from a missing source and a destroyed Quick Capture window', () => runMainFixture(true));
+  test('capture covers both recorded displays, handles scaling and missing sources, and restores Quick Capture', () => runMainFixture(true));
 }
