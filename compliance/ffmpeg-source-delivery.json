@@ -13,8 +13,8 @@
   },
   "files": {
     "BUILDING.txt": {
-      "bytes": 3566,
-      "sha256": "fc59e10bf98a74ca909187f9e51f8f891c303c6bbaa4da2e76e2a6fbbea0428d"
+      "bytes": 3181,
+      "sha256": "31cb9d724ebc9d17a7e99ecdbe2a76cc40e7c07a5b3316079882c96e3105ee69"
     },
     "COPYING.LGPL-2.1.txt": {
       "bytes": 26517,
@@ -33,8 +33,8 @@
       "sha256": "7efb4989e0cd1b256229bdf2f09300c5d14e35db0e7476bfb87fac243498273d"
     },
     "RECIPIENT.txt": {
-      "bytes": 4246,
-      "sha256": "1df6d7504c4c89475c40e61c9d374d3249feb2b2428668a0f9aa4afbad949da5"
+      "bytes": 4351,
+      "sha256": "dc935f55a2ed8d6371b84be1ad7cd914deb268824d086b9db2ad3588d2514bfa"
     },
     "SOURCE-MAP.json": {
       "bytes": 24367,

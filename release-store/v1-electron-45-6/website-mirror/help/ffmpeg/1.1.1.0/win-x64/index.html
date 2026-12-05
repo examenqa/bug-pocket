@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FFmpeg source and licence — Bug Pocket 1.1.1.0</title>
+    <meta name="description" content="FFmpeg source, licences, checksums and build instructions for Bug Pocket 1.1.1.0 on Windows x64." />
+    <link rel="canonical" href="https://bugpocket.app/help/ffmpeg/1.1.1.0/win-x64/" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="help-body">
+    <header class="site-header help-topbar">
+      <a class="header-logo" href="/" aria-label="Bug Pocket home">
+        <img src="/assets/favicon.svg" width="36" height="36" alt="" />
+        <span class="logo-text">Bug Pocket</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="/help">Help</a>
+        <a href="/terms">Terms</a>
+      </nav>
+    </header>
+
+    <main class="help-page pattern-dots">
+      <aside class="help-sidebar" aria-label="FFmpeg help topics">
+        <div class="sidebar-card">
+          <nav aria-label="On this page">
+            <a class="sidebar-text-link" href="#source">Source and checksum</a>
+            <a class="sidebar-text-link" href="#licences">Licences and DLL build</a>
+            <a class="sidebar-text-link" href="#rebuild">Build Bug Pocket</a>
+            <a class="sidebar-text-link" href="#replacement">Use your DLL</a>
+          </nav>
+        </div>
+      </aside>
+
+      <article class="help-content">
+        <div class="doc-page-header">
+          <h1>FFmpeg source and licence — Bug Pocket 1.1.1.0</h1>
+          <p>Windows x64 · Electron 45.6.1</p>
+          <p>Bug Pocket runs on Electron. Electron’s Chromium media engine uses <code>ffmpeg.dll</code> to decode supported audio and video for playback. The FFmpeg library in this release is licensed under the GNU Lesser General Public License, version 2.1 or later (LGPL-2.1-or-later).</p>
+        </div>
+
+        <section id="source" class="manual-section manual-section-wide">
+          <div class="section-body">
+            <h2>Source and checksum</h2>
+            <p>The archive contains the pinned FFmpeg and Opus sources, patches, configuration, build recipe and original notices.</p>
+            <p><a class="button button-small" href="./bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip" download>Download FFmpeg source</a></p>
+            <p>ZIP · 24,595,583 bytes · 61 entries</p>
+            <p><strong>SHA-256</strong><br /><code class="help-checksum">a54354b3c9a8cbbf5ded9813cbf88fb5ebb768359678c350031def9debf5b70a</code></p>
+            <ul>
+              <li><a href="./bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip.sha256">SHA-256 checksum file</a></li>
+              <li><a href="./SOURCE-MAP.json">Source and DLL identity</a></li>
+              <li><a href="./INVENTORY.json">Archive inventory</a></li>
+            </ul>
+            <p>In the download folder, run this PowerShell command and compare its result with the checksum file. Extract the ZIP and use its <code>SHA256SUMS</code> to verify the files inside.</p>
+            <pre><code>Get-FileHash -Algorithm SHA256 .\bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip</code></pre>
+            <p>Source and licences are available without signing in, showing proof of purchase or accepting Microsoft component terms.</p>
+          </div>
+        </section>
+
+        <section id="licences" class="manual-section manual-section-wide">
+          <div class="section-body">
+            <h2>Licences and DLL build</h2>
+            <p>Bug Pocket’s own application code is MIT licensed. You may modify the FFmpeg library for your own use and reverse engineer the combined work to debug those modifications.</p>
+            <ul>
+              <li><a href="./COPYING.LGPL-2.1.txt">GNU LGPL 2.1 text</a></li>
+              <li><a href="./OPUS-COPYING.txt">Opus licence</a> and <a href="./OPUS-LICENSE-PLEASE-READ.txt">Opus notices</a></li>
+              <li><a href="./BUILDING.txt">Windows x64 FFmpeg build instructions</a></li>
+              <li><a href="./RECIPIENT.txt">Recipient guide</a></li>
+            </ul>
+            <p>For a matching Store build with bundled source, open <strong>Help and support → FFmpeg source and licence</strong> to save a local copy.</p>
+            <p>Follow the build instructions in an x64 Visual Studio developer shell. Prepare a fresh workspace, make your changes in its prepared FFmpeg tree, then run the execute step. Keep the x64 exports and ordinals documented in <code>interfaces/win-x64-abi.json</code>. The recipe writes <code>build\ffmpeg.dll</code> in that workspace.</p>
+          </div>
+        </section>
+
+        <section id="rebuild" class="manual-section manual-section-wide">
+          <div class="section-body">
+            <h2>Build Bug Pocket from the release source</h2>
+            <p>The release tag for Bug Pocket 1.1.1 is <code>v1.1.1</code>. This draft uses the tag planned for release-candidate freeze. Once it is available, open PowerShell on Windows x64 with Git and Node.js 24.22.1 (x64) installed. Start in a writable folder.</p>
+            <pre><code>git clone --branch v1.1.1 --single-branch https://github.com/examenqa/bug-pocket.git bug-pocket-1.1.1
+Set-Location .\bug-pocket-1.1.1
+npm ci
+npm run build
+.\node_modules\.bin\electron-builder.cmd --win --x64 --dir</code></pre>
+            <p>This uses the desktop packaging configuration in <code>package.json</code> and creates <code>release-build\win-unpacked</code>. That directory contains the executable, its resources and the DLLs it loads.</p>
+          </div>
+        </section>
+
+        <section id="replacement" class="manual-section manual-section-wide">
+          <div class="section-body">
+            <h2>Use your DLL in a copy of the app</h2>
+            <p>From the cloned application folder, copy the whole unpacked app to a fresh directory. Enter the full path of the DLL from your FFmpeg workspace when prompted. The following commands launch the copy with a separate profile for sample reports. You can keep your regular Bug Pocket session open.</p>
+            <pre><code>$rebuiltDll = Read-Host 'Full path to your rebuilt ffmpeg.dll'
+$trial = Join-Path $env:TEMP ('BugPocket-1.1.1-' + [guid]::NewGuid())
+$trialExe = Join-Path $trial 'Bug Pocket.exe'
+$trialDll = Join-Path $trial 'ffmpeg.dll'
+$trialProfile = "$trial-profile"
+Copy-Item -LiteralPath .\release-build\win-unpacked -Destination $trial -Recurse
+Copy-Item -LiteralPath $rebuiltDll -Destination $trialDll -Force
+Start-Process -FilePath $trialExe -ArgumentList ('--user-data-dir="{0}"' -f $trialProfile)</code></pre>
+            <p>Open the Dashboard in the copy. While it is open, run the following in the same shell. This checks the exact path loaded by the copied executable, compares its SHA-256 with your rebuild and prints the verified path and hash.</p>
+            <pre><code>$loadedDll = Get-Process 'Bug Pocket' | Where-Object Path -eq $trialExe |
+  ForEach-Object { $_.Modules } | Where-Object ModuleName -eq 'ffmpeg.dll' |
+  Where-Object FileName -eq $trialDll | Select-Object -First 1
+if (!$loadedDll) { throw "The scratch copy has not loaded $trialDll" }
+$expected = Get-FileHash -Algorithm SHA256 -LiteralPath $rebuiltDll
+$actual = Get-FileHash -Algorithm SHA256 -LiteralPath $loadedDll.FileName
+if ($actual.Hash -ne $expected.Hash) { throw 'Loaded DLL hash differs from the rebuild' }
+$actual | Format-List Path, Hash</code></pre>
+            <p>For a basic smoke check, open Quick Capture in the copy and return to its Dashboard. Quit the copy through its tray menu when finished. This procedure applies to the unpacked desktop build you created from source.</p>
+          </div>
+        </section>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <a href="/help">Help &amp; Docs</a>
+      <span class="footer-sep">·</span>
+      <a href="/privacy">Privacy Policy</a>
+      <span class="footer-sep">·</span>
+      <a href="/terms">Terms of Service</a>
+    </footer>
+  </body>
+</html>

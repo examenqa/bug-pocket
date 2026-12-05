@@ -6,6 +6,12 @@ Chromium 156.0.8078.100 and 156.0.8078.129 both pin FFmpeg `9db86ce5b5b454dfc96c
 
 The official alternate DLL has SHA-256 `7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630`. Its 53 named AMD64 exports and ordinals match the prior interface and cover all 45 FFmpeg delay imports in the candidate Electron executable. The regenerated archive `bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip` has 24,595,583 bytes, 61 entries and SHA-256 `a54354b3c9a8cbbf5ded9813cbf88fb5ebb768359678c350031def9debf5b70a`. The nine file receipts are in `compliance/ffmpeg-source-delivery.json`. Matching website files are staged under `release-store/v1-electron-45-6/website-mirror`. Store packaging and website publication are pending.
 
+### EXA-153 unpacked relinking check
+
+On 5 December 2026, the Windows x64 build ran from the versioned source ZIP above. All 60 entries in its `SHA256SUMS` matched. In an x64 Visual Studio shell, the archived recipe's `--prepare` and `--execute` completed all 390 commands with LLVM 23.1.6, NASM 3.02, MSVC 14.44.35207 and Windows SDK 10.0.26100.0. The rebuilt `ffmpeg.dll` was 1,518,080 bytes, SHA-256 `234dff44bdb335549030ed9e74880e652b3ecaaef57a60189c61c3bef15f5fca`. It matched the recorded AMD64 ABI, all 53 named exports and ordinals, and the single `KERNEL32.dll` import. A standalone decode of a 203-byte Opus frame produced 960 mono 48 kHz PCM samples with zero differences against the reference.
+
+The application was copied from `release-store/v1-electron-45-6/ordinary-final/win-unpacked` at `8918dcb`. The copy's application manifest identified Bug Pocket 1.1.1. After replacing its DLL, a normal launch with a fresh profile opened Bug Pocket and initialized SQLite. PowerShell module enumeration found the replacement at `C:\Users\vali2\AppData\Local\Temp\bp153-9d532f\app\ffmpeg.dll` in processes 21092 and 40436. Both loaded paths hashed to the rebuilt SHA-256 above. A separate packaged smoke launch of the same scratch copy reported isolated preload, database and tray readiness, created its test database and exited 0. These checks exercised the ordinary unpacked desktop application. The public release tag, website publication and Store installation route are pending.
+
 ## November 2026 verification history
 
 The [26 November installed source-export result](#26-november-2026--bundled-source-export-validated) applies to Bug Pocket 1.1.0.0 and Electron 45.3.3.

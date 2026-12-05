@@ -13,8 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MAINTAINED = ("BUILDING.md", "RECIPIENT.md", "CHANGES.md", "build-win-x64.py")
 SUPERSEDED = {"SOURCE-MAP.json", "CUSTOMER-TERMS-DRAFT.md", *MAINTAINED}
 READABLE_COPIES = {
-    "BUILDING.txt": "BUILDING.md",
-    "RECIPIENT.txt": "RECIPIENT.md",
     "COPYING.LGPL-2.1.txt": "original-notices/ffmpeg/COPYING.LGPLv2.1",
     "OPUS-COPYING.txt": "original-notices/opus/src/COPYING",
     "OPUS-LICENSE-PLEASE-READ.txt": "original-notices/opus/src/LICENSE_PLEASE_READ.txt",
@@ -145,6 +143,9 @@ def source_archive(root, release):
         "SOURCE-MAP.json": files["SOURCE-MAP.json"],
         "INVENTORY.json": files["INVENTORY.json"],
         **{name: files[original] for name, original in READABLE_COPIES.items()},
+        # The companion guides can evolve independently of the distributed ZIP.
+        **{name: (root / "compliance/ffmpeg-source" / name).read_text(encoding="utf-8").encode("utf-8")
+           for name in ("BUILDING.txt", "RECIPIENT.txt")},
     }
 
 

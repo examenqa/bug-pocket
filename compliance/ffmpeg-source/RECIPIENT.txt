@@ -1,0 +1,77 @@
+FFmpeg source and licence for Bug Pocket 1.1.1.0 (Windows x64)
+
+Bug Pocket uses FFmpeg through Electron 45.6.1. FFmpeg is licensed under the
+GNU Lesser General Public License, version 2.1 or later. See COPYING.LGPL-2.1.txt
+for the licence and the companion Opus files for its terms. Bug Pocket's
+original application code is MIT licensed. The source ZIP includes the
+upstream notices in original-notices/ffmpeg and original-notices/opus.
+
+Get the matching FFmpeg source
+
+In the Store app, open Help and support > FFmpeg source and licence and choose
+a folder. The app saves the versioned ZIP, checksum, notices, inventory and
+readable guides in a new subfolder. The publisher's mirror for this release is
+https://bugpocket.app/help/ffmpeg/1.1.1.0/win-x64/ (publication pending).
+
+Follow BUILDING.txt beside the ZIP to check the hashes, prepare the sources,
+make your change and build a Windows x64 DLL with the recorded ABI. The ZIP
+also contains BUILDING.md and RECIPIENT.md from the original source delivery.
+Use the instructions below for the ordinary unpacked application.
+
+Build the matching Bug Pocket application
+
+The application source tag is v1.1.1, pending release-candidate freeze.
+Once the tag is available, use Git, Node.js 24.22.1 and npm. From the same x64
+PowerShell used for BUILDING.txt, clone the application into your scratch
+directory and build the ordinary Windows x64 application.
+
+    Set-Location -LiteralPath $scratch
+    git clone --branch v1.1.1 --single-branch https://github.com/examenqa/bug-pocket.git app-source
+    if ($LASTEXITCODE -ne 0) { throw 'Could not obtain tag v1.1.1' }
+    Set-Location -LiteralPath (Join-Path $scratch 'app-source')
+    npm ci
+    if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+    npm run build
+    if ($LASTEXITCODE -ne 0) { throw 'Application build failed' }
+    .\node_modules\.bin\electron-builder.cmd --win --x64 --dir
+    if ($LASTEXITCODE -ne 0) { throw 'Unpacked application build failed' }
+
+Use the library in a scratch copy
+
+Keep this PowerShell open. The following copies the whole unpacked application
+to a new directory and puts your library beside Bug Pocket.exe. If you
+already have the matching unpacked 1.1.1 application, set $unpacked to its
+absolute directory instead of using the release-build path in the first line.
+
+    $unpacked = (Resolve-Path '.\release-build\win-unpacked').Path
+    $appCopy = Join-Path $scratch 'app-with-my-ffmpeg'
+    if (Test-Path -LiteralPath $appCopy) { throw 'Choose a fresh app copy directory' }
+    Copy-Item -LiteralPath $unpacked -Destination $appCopy -Recurse
+    $exe = Join-Path $appCopy 'Bug Pocket.exe'
+    $appDll = Join-Path $appCopy 'ffmpeg.dll'
+    Copy-Item -LiteralPath $builtDll -Destination $appDll -Force
+    $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $builtDll).Hash
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $appDll).Hash -ne $expectedHash) { throw 'Different DLL in scratch copy' }
+
+Launch the scratch executable with a fresh profile inside the working directory.
+Its local database and sample reports are separate from your usual Bug Pocket
+profile. Open the scratch application's dashboard and leave it running while
+you inspect the loaded library.
+
+    $scratchProfile = Join-Path $scratch ('profile-' + [guid]::NewGuid())
+    Start-Process -FilePath $exe -ArgumentList ('--user-data-dir="{0}"' -f $scratchProfile)
+    # Run these commands after the scratch dashboard opens.
+    $modules = Get-Process 'Bug Pocket' | Where-Object Path -eq $exe |
+        ForEach-Object { $_.Modules } | Where-Object { $_.ModuleName -eq 'ffmpeg.dll' -and $_.FileName -eq $appDll }
+    if (-not $modules) { throw 'No loaded ffmpeg.dll found for the scratch application' }
+    foreach ($module in $modules) {
+        $hash = (Get-FileHash -LiteralPath $module.FileName -Algorithm SHA256).Hash
+        [pscustomobject]@{ LoadedPath = $module.FileName; SHA256 = $hash }
+        if ($hash -ne $expectedHash) { throw 'Unexpected loaded FFmpeg library' }
+    }
+
+Open Quick Capture, enter a sample note and check that it appears on the
+scratch dashboard after saving. Quit that copy. Record the loaded paths, SHA-256
+and smoke result. Module inspection verifies which library Windows loaded.
+To verify a codec change, exercise that operation with a known media sample
+and check its output.

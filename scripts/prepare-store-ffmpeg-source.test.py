@@ -66,6 +66,24 @@ class SourceDeliveryTests(unittest.TestCase):
             for source in source_map["sourceArchives"].values():
                 self.assertEqual(sha256(archive.read(source["path"])), source["sha256"])
 
+    def test_unpacked_guides_are_delivered_beside_the_versioned_archive(self):
+        with ZipFile(BytesIO(self.archive)) as archive:
+            for guide in ("BUILDING", "RECIPIENT"):
+                self.assertIn(guide + ".md", archive.namelist())
+                self.assertNotIn(guide + ".txt", archive.namelist())
+                path = delivery.ROOT / "compliance/ffmpeg-source" / (guide + ".txt")
+                self.assertEqual(self.files[path.name], path.read_text(encoding="utf-8").encode("utf-8"))
+
+        building = self.files["BUILDING.txt"].decode("utf-8")
+        self.assertIn(self.archive_name, building)
+        self.assertIn("build-win-x64.py $ffmpegWork --execute", building)
+        recipient = self.files["RECIPIENT.txt"].decode("utf-8")
+        self.assertIn("v" + LOCK["release"]["applicationVersion"], recipient)
+        self.assertIn(r".\release-build\win-unpacked", recipient)
+        self.assertIn('--user-data-dir="{0}"', recipient)
+        self.assertIn("Where-Object Path -eq $exe", recipient)
+        self.assertIn("$_.FileName -eq $appDll", recipient)
+
     def test_retained_material_is_required_and_hash_checked(self):
         with TemporaryDirectory(prefix="bug-pocket-ffmpeg-inputs-") as scratch:
             root = Path(scratch)
