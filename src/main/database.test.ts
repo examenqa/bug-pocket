@@ -15,6 +15,33 @@ type ExposedDatabase = {
   workspaceDb: Database.Database | null;
 };
 
+test('older profiles infer triage once without classifying future manual drafts as AI-generated', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-legacy-triage-'));
+  let db = new BugPocketDatabase(profile);
+  try {
+    const capture = () => db.createQuickBug({ entry_type: 'Bug', application_id: null, module_id: null,
+      environment_id: null, user_role_id: null, note: 'Broken button', attachment_ids: [] });
+    const writeNarrative = (id: number) => db.updateBug(id, { ...db.getBug(id)!, reported: false,
+      steps_to_reproduce: '1. Open settings', expected_result: 'Dialog opens', actual_result: 'Dialog closes',
+      ai_triaged: undefined });
+    const completed = capture(), incomplete = capture();
+    writeNarrative(completed.id);
+    (db as unknown as ExposedDatabase).localDb.exec('ALTER TABLE bugs DROP COLUMN ai_triaged');
+    db.close();
+    db = new BugPocketDatabase(profile);
+    assert.equal(db.getBug(completed.id)?.ai_triaged, 1);
+    assert.equal(db.getBug(incomplete.id)?.ai_triaged, 0);
+    const manual = capture();
+    writeNarrative(manual.id);
+    db.close();
+    db = new BugPocketDatabase(profile);
+    assert.equal(db.getBug(manual.id)?.ai_triaged, 0);
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
 test('copy image resolves an original until an annotation exists, then prefers the latest annotation', () => {
   const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-copy-image-'));
   const db = new BugPocketDatabase(profile);

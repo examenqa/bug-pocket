@@ -615,6 +615,16 @@ export class BugPocketDatabase {
       this.migrate();
       if (workspace) this.ensureWorkspaceUuidTaxonomySchema();
       else this.ensureLocalTextTaxonomyReferences();
+      // Older builds saved the narrative but kept triage completion only in React.
+      // Infer it once, after any legacy table rebuild, and record future triage explicitly.
+      const columns = connection.pragma('table_info(bugs)') as Array<{ name: string }>;
+      if (!columns.some(column => column.name === 'ai_triaged')) {
+        connection.transaction(() => connection.exec(`
+          ALTER TABLE bugs ADD COLUMN ai_triaged INTEGER NOT NULL DEFAULT 0;
+          UPDATE bugs SET ai_triaged = 1
+          WHERE trim(steps_to_reproduce) != '' AND trim(expected_result) != '' AND trim(actual_result) != '';
+        `))();
+      }
       installSyncIdentity(connection);
       connection.exec('CREATE TABLE IF NOT EXISTS capture_draft(id INTEGER PRIMARY KEY CHECK(id=1),draft_id TEXT NOT NULL)');
       if (version < DATABASE_SCHEMA_VERSION) {
@@ -3786,7 +3796,7 @@ Attachments:
           UPDATE bugs SET entry_type = ?, application_id = ?, module_id = ?, title = ?, note = ?, other_details = ?,
             steps_to_reproduce = ?, expected_result = ?, actual_result = ?, environment_id = ?, device_id = ?, browser_id = ?, user_role_id = ?,
             status = ?, severity = ?, reported = ?, issue_platform = ?, issue_id = ?, issue_url = ?,
-            tags = ?, sync_status = ?, updated_at = ?
+            tags = ?, sync_status = ?, updated_at = ?, ai_triaged = MAX(ai_triaged, ?)
           WHERE id = ?
         `
         )
@@ -3813,6 +3823,7 @@ Attachments:
           input.tags,
           this.pendingSyncStatusForBug(applicationId),
           stamp,
+          input.ai_triaged === true ? 1 : 0,
           id
         );
       this.enqueueBugSyncEvent(id, 'UPDATE');

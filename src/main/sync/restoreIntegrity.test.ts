@@ -44,7 +44,10 @@ for (const scenario of ['valid lowercase','valid uppercase','tampered byte','wro
         if(scenario==='valid uppercase')hash=hash.toUpperCase();
         const attachment=source.createAttachment(hash,'.png');
         writeFileSync(source.resolveAttachmentPath(hash,'.png'),payloads[i]);
-        source.createQuickBug(input('archived '+i,[attachment]));
+        const bug = source.createQuickBug(input('archived '+i,[attachment]));
+        if (i === 1) {
+          source.updateBug(bug.id, { ...bug, reported: false, ai_triaged: true });
+        }
       }
       const liveHash=createHash('sha256').update('live blob').digest('hex');
       const liveAttachment=live.createAttachment(liveHash,'.png');
@@ -81,11 +84,13 @@ for (const scenario of ['valid lowercase','valid uppercase','tampered byte','wro
       if(scenario.startsWith('valid')) {
         await restore(); assert.equal(beforeCommit,true);
         assert.equal(live.getCurrentWorkspaceId(),'integrity'); assert.equal(live.getBug(1)?.note,'archived 1');
+        assert.equal(live.getBug(1)?.ai_triaged, 1, 'restored workspace retains explicit triage even for a sparse draft');
         for(const item of manifest.archived_attachments) {
           const bytes=readFileSync(join(liveDir,'attachments',item.file_name));
           assert.equal(createHash('sha256').update(bytes).digest('hex'),item.content_hash.toLowerCase());
         }
         live.connectToWorkspace(''); assert.equal(live.getBug(1)?.note,'archived 0');
+        assert.equal(live.getBug(1)?.ai_triaged, 0, 'untouched capture remains eligible for first triage');
       } else {
         const message=scenario==='missing attachment'?/missing declared attachment/:scenario==='malformed hash'?/64 hexadecimal/:/SHA-256 integrity/;
         await assert.rejects(restore,message);

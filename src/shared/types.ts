@@ -119,6 +119,7 @@ export interface Bug {
 
 export interface BugDetails extends Bug {
   attachments: Attachment[];
+  ai_triaged?: number;
 }
 
 export interface ReportTemplate {
@@ -179,6 +180,7 @@ export interface QuickBugInput {
 }
 
 export interface BugUpdateInput {
+  ai_triaged?: boolean;
   entry_type: string;
   application_id: TaxonomyId | null;
   module_id: TaxonomyId | null;

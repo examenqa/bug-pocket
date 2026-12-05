@@ -231,6 +231,7 @@ const bugUpdateInput = plainObject({
   issue_url: stringValue(2_048),
   tags: stringValue(10_000)
 }, {
+  ai_triaged: booleanValue,
   environment_id: optionalNullableShortId
 });
 

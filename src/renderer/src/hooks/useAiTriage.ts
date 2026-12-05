@@ -71,7 +71,7 @@ export function useAiTriage({
     fieldVersions.current[field as AiField] = (fieldVersions.current[field as AiField] ?? 0) + 1;
   };
   useEffect(() => {
-    setAiStatus('idle');
+    setAiStatus(bug?.ai_triaged === 1 ? 'completed' : 'idle');
     setAiAnnouncement('');
     setAiConfirmation(null);
     setCheckingAiConfirmation(false);
@@ -264,11 +264,12 @@ export function useAiTriage({
       if (!triageText) throw new Error('AI triage returned an empty response.');
       const patch = aiPatch(triageText, currentBug);
       setBug(current => {
-        if (!current || !requests.current.isCurrent(request)) return current;
+        if (!current || current.id !== currentBug.id || !requests.current.isCurrent(request)) return current;
         const merged = mergeAiPatch(currentBug, current, patch, versionsAtStart, fieldVersions.current);
-        bugRef.current = merged.bug;
-        if (merged.changed) markDirty();
-        return merged.bug;
+        const draft = merged.bug.ai_triaged === 1 ? merged.bug : { ...merged.bug, ai_triaged: 1 };
+        bugRef.current = draft;
+        if (merged.changed || current.ai_triaged !== 1) markDirty();
+        return draft;
       });
       setAiStatus('completed');
       setAiAnnouncement(operation + ' finished.');

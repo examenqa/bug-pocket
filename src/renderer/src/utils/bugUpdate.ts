@@ -8,6 +8,7 @@ export function buildBugUpdateInput(bug: BugDetails): BugUpdateInput {
   const entryDisplay = getEntryDisplay(bug);
   const title = entryDisplay.isDerived ? entryDisplay.title : bug.title;
   return {
+    ...(bug.ai_triaged === 1 ? { ai_triaged: true } : {}),
     entry_type: bug.entry_type || 'Bug',
     application_id: bug.application_id,
     module_id: bug.module_id,

@@ -27,7 +27,7 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, passed: st
     setDetailsDirty: async () => {}, getBug: async () => bug, getSettings: async () => settings,
     getAiTriageTarget: () => targetRead,
     triageBug: async () => new Promise(resolve => pending.push(resolve)),
-    updateBug: async (_id, input) => ({ ...bug, ...input, reported: Number(input.reported) })
+    updateBug: async (_id, input) => ({ ...bug, ...input, ai_triaged: Number(!!input.ai_triaged), reported: Number(input.reported) })
   };
   function button(label: string) {
     const found = Array.from(document.querySelectorAll('button')).find(item => item.textContent?.trim() === label);
@@ -108,6 +108,10 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, passed: st
     await act(async () => pending[2]({ status: 'failed', message: '{"code":"AI_SERVER"}' }));
     check(String(live.textContent) === 'AI refinement failed.' && !container.querySelector('[role="timer"]') && document.activeElement === editor, 'Failure clears progress and preserves focus');
     passed.push('AI refinement reports start, cancellation and failure, ignoring stale results');
+    bug.ai_triaged = 1;
+    await act(async () => root.render(<ToastProvider><BugDetailsView key="reopened" bugId={1} settings={settings} onBack={() => {}} /></ToastProvider>));
+    check(!button('Refine AI Draft').disabled, 'A reopened triaged report offers refinement without a repeat send');
+    passed.push('Reopening a triaged report restores the refinement control');
   } finally {
     window.setInterval = originalInterval;
     if (originalNow) Object.defineProperty(performance, 'now', originalNow);
