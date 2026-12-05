@@ -1,6 +1,6 @@
 # Bug Pocket Agent Handoff
 
-Last updated: November 19, 2026.
+Last updated: December 5, 2026.
 
 This file is the working source of truth for engineers and coding agents. Prefer the current code and tests when this document and an old chat transcript disagree.
 
@@ -19,7 +19,7 @@ Non-negotiable product rules:
 ## Current Runtime
 
 - App version: `0.9.9`
-- Electron: `45.3.3`
+- Electron: `45.6.1`
 - React: `18.3`
 - TypeScript: `5.9`
 - SQLite: `better-sqlite3@13.2.0` (Node-API10; candidate validation in docs/runtime-validation-runbook.txt)

@@ -28,7 +28,7 @@ function fixture(t) {
   });
   const root = path.join(envelope, 'source');
   const appOutDir = path.join(envelope, 'candidate');
-  const application = { name: 'synthetic-store-notices', dependencies: { alpha: '1.2.3' }, devDependencies: { electron: '45.3.3' } };
+  const application = { name: 'synthetic-store-notices', dependencies: { alpha: '1.2.3' }, devDependencies: { electron: '45.6.1' } };
   const metadata = json({ name: 'alpha', version: '1.2.3', license: 'SEE LICENSE IN LICENSE.txt', main: 'index.js' });
   const license = Buffer.from('Original synthetic licence — α\r\nCopyright Fixture Authors\r\nALL ORIGINAL TERMS\r\n');
   const electron = Buffer.from('Original candidate Electron licence\r\nCopyright Candidate Authors\r\n');
@@ -65,11 +65,11 @@ function fixture(t) {
   for (const [id, bytes] of Object.entries(existing)) write(appOutDir, id, bytes);
   const identity = {
     packageName: 'ExamenQA.BugPocket', packagePublisher: 'CN=Test Publisher', applicationId: 'BugPocket',
-    applicationVersion: '1.1.0', packageVersion: '1.1.0.0', electronVersion: '45.3.3',
+    applicationVersion: '1.1.0', packageVersion: '1.1.0.0', electronVersion: '45.6.1',
     platform: 'win32', architecture: 'x64'
   };
   const release = { ...identity, ffmpegDllSha256: hash(existing['ffmpeg.dll']) };
-  const archiveBase = 'bug-pocket-1.1.0.0-win-x64-electron-45.3.3-ffmpeg-source';
+  const archiveBase = 'bug-pocket-1.1.0.0-win-x64-electron-45.6.1-ffmpeg-source';
   const archiveName = archiveBase + '.zip';
   const deliveryDir = 'release-store/ffmpeg-source-delivery/' + archiveBase;
   const archive = Buffer.from('synthetic archive checked against the fixture lock');
@@ -113,8 +113,8 @@ test('stages original notices with exact candidate bytes and version association
   assert.ok(combined.includes(f.license));
   assert.doesNotMatch(combined.toString('utf8'), /d3dcompiler|direct3d hlsl compiler/i);
   assert.equal(inventory.packages[0].version, '1.2.3');
-  assert.equal(inventory.runtime.selectedElectronVersion, '45.3.3');
-  assert.equal(inventory.runtime.expectedAlternateFFmpegAsset, 'ffmpeg-v45.3.3-win32-x64.zip');
+  assert.equal(inventory.runtime.selectedElectronVersion, '45.6.1');
+  assert.equal(inventory.runtime.expectedAlternateFFmpegAsset, 'ffmpeg-v45.6.1-win32-x64.zip');
   assert.equal(inventory.runtime.artifactVerification, 'pending');
   const archive = f.delivery[f.archiveName];
   assert.deepEqual(inventory.runtime.ffmpegSource, {

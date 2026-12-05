@@ -1,6 +1,10 @@
 # Store startup bridge QA plan
 
-## Current checkpoint — 17 November 2026
+## 5 December 2026 candidate
+
+The rebuilt x64 bridge loaded under Electron 45.6.1. Both `activation()` and `read()` returned the expected `package_identity_unavailable` result in the unpackaged process. The installed startup check is a separate BugPocketQA step. The candidate runner is `release-store/v1-electron-45-6/Run-StoreQA.ps1`.
+
+## Historical checkpoint — 17 November 2026
 
 The phase-one 45.2.1 allowance below is consumed. The corrected trial **passed**; reuse `C:\Users\BugPocketQA\BugPocket-native-retry-20261117-9f41e2a8\RESULT.txt`. It used one Electron launch, one addon load, one `activation()` and one `read()`; both calls returned the expected unpackaged `package_identity_unavailable` result. Root and two descendants closed through held handles with exit 0; cleanup followed closure. This establishes loading/delayed imports and the unpackaged identity gate on **45.2.1 only**.
 

@@ -9,14 +9,14 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 
-# The 27 November EXA-51 package contained 289 app files / 296 ZIP entries.
-# EXA-150 removes Electron's D3DCompiler. DXCompiler and notice bytes carry forward.
+# Both Electron releases have the same 73 ZIP entries. Keep the Store file counts
+# after excluding D3DCompiler and check the retained bytes against the 45.6.1 ZIP.
 APP_FILES = 288
 PACKAGE_FILES = 295
-CHROMIUM_SHA256 = "7dac8267ac6da8d959cfe88f5f055b18a397f10230380b5329125e167bf5639b"
+CHROMIUM_SHA256 = "18dafa1588a758ede0cd0026f2878c8d613a88b99f05930816307b4ec340228e"
 ELECTRON_NOTICE_SHA256 = "5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d"
 RETAINED_HASHES = {
-    "app/dxcompiler.dll": "d4dc0f6bd47938e86f0e1b8006236e18393532702ee9e48cffce09c83872692a",
+    "app/dxcompiler.dll": "c1b8c03905d2921d91baf7ee84c44195b84b9fc09ee7d1391934dd19d34c1d5c",
     "app/LICENSES.chromium.html": CHROMIUM_SHA256,
     "app/resources/notices/electron/LICENSES.chromium.html": CHROMIUM_SHA256,
     "app/LICENSE.electron.txt": ELECTRON_NOTICE_SHA256,

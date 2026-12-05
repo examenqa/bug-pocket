@@ -1,9 +1,9 @@
-Bug Pocket fixed Store startup bridge — 45.2.1 loading passed; 45.3.3 acceptance pending
+Bug Pocket fixed Store startup bridge
 
 Mechanism
 Plain Node-API C interface (NAPI_VERSION=8), C++17 and installed Windows SDK
 C++/WinRT projection. No npm, NodeRT, node-addon-api or Windows App SDK runtime
-dependency. Future builds require approved Electron 45.3.3 headers and x64
+dependency. The current candidate requires Electron 45.6.1 headers and x64
 node.lib, not host
 Node headers/library. See the bounded build script and docs/store-appx-packaging.txt.
 No tool/header/dependency acquisition is implicit.
@@ -55,7 +55,7 @@ rolled back by teardown. There is no forced unload/timeout that frees running
 native work; shutdown can wait on Windows. Graceful draining and forced-exit
 behavior require later native acceptance. No private libuv/V8 APIs are used.
 
-Accepted loading and remaining acceptance
+Historical acceptance (November 2026)
 Compile/link and static PE inspection completed 10 November 2026 with 45.2.1
 headers/library. The corrected 17 November trial passed once on Electron 45.2.1:
 exports, delayed imports and activation()/read() unpackaged identity rejection,

@@ -1,3 +1,12 @@
+Bug Pocket — 5 December 2026 Store candidate
+
+Electron 45.6.1 keeps module ABI 150. The Windows x64 candidate build script
+is release-store/v1-electron-45-6/Run-StoreQA.ps1 and runs as AMIGO\BugPocketQA.
+The ordinary unpacked checks run as AMIGO\amigo. Store packaging and installed
+QA are pending for this candidate.
+
+Historical packaging record
+
 Bug Pocket — Store/AppX trial preparation and completed artwork
 8 November 2026 • Asia/Calcutta
 

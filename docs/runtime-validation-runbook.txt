@@ -1,3 +1,15 @@
+EXA-66 — 5 December 2026 runtime verification
+
+Electron 45.6.1 win32-x64 reports Chromium 156.0.8078.129, Node 24.23.0,
+V8 15.6.75.95-electron.3a67486a9f260d90 and NODE_MODULE_VERSION 150, the
+same module ABI as 45.3.3. The rebuilt better-sqlite3 13.2.0 returned 42
+from an in-memory query. The rebuilt Store startup bridge loaded and returned
+package_identity_unavailable for activation() and read() outside AppX.
+The measured runtime versions, native load paths and hashes are retained under
+release-store/v1-electron-45-6/evidence/.
+
+Historical trials
+
 EXA-66 — Electron 45.3.3 source preparation
 17 November 2026, Asia/Calcutta
 
