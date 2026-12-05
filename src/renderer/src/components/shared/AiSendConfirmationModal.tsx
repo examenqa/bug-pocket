@@ -5,7 +5,7 @@ import type { AiTriageTarget } from '../../../../shared/types';
 interface AiSendConfirmationModalProps {
   opener?: HTMLButtonElement | null;
   target: AiTriageTarget;
-  attachmentName: string | null;
+  firstScreenshot: { preview?: string } | null;
   refining: boolean;
   refreshed: boolean;
   checking: boolean;
@@ -14,14 +14,14 @@ interface AiSendConfirmationModalProps {
 }
 
 export function AiSendConfirmationModal({
-  target, attachmentName, refining, refreshed, checking, onCancel, onSend, opener
+  target, firstScreenshot, refining, refreshed, checking, onCancel, onSend, opener
 }: AiSendConfirmationModalProps) {
   const [includeFirstScreenshot, setIncludeFirstScreenshot] = useState(false);
   const dialogRef = useRef<HTMLElement | null>(null);
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const cancelRef = useRef(onCancel);
   const dialogId = useId();
-  const willSendScreenshot = attachmentName !== null && includeFirstScreenshot;
+  const willSendScreenshot = firstScreenshot !== null && includeFirstScreenshot;
 
   useEffect(() => { cancelRef.current = onCancel; }, [onCancel]);
 
@@ -37,7 +37,7 @@ export function AiSendConfirmationModal({
       if (event.key !== 'Tab') return;
       const dialog = dialogRef.current;
       if (!dialog) return;
-      const controls = Array.from(dialog.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled)'));
+      const controls = Array.from(dialog.querySelectorAll<HTMLElement>('summary, input:not(:disabled), button:not(:disabled)'));
       if (!controls.length) return;
       const first = controls[0];
       const last = controls[controls.length - 1];
@@ -62,51 +62,51 @@ export function AiSendConfirmationModal({
       if (event.target === event.currentTarget) onCancel();
     }}>
       <section
-        className="support-modal"
+        className="support-modal ai-send-confirmation"
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${dialogId}-title`}
-        aria-describedby={`${dialogId}-destination ${dialogId}-details${refreshed ? ` ${dialogId}-refresh` : ''}`}
-        style={{ maxHeight: '90vh', overflowY: 'auto', overflowWrap: 'anywhere' }}
+        aria-describedby={`${dialogId}-destination ${dialogId}-models ${dialogId}-details${refreshed ? ` ${dialogId}-refresh` : ''}`}
       >
         <h2 id={`${dialogId}-title`}>{refining ? 'Confirm AI refinement' : 'Confirm AI Triage'}</h2>
-        <p id={`${dialogId}-destination`}>
-          <strong>{target.provider}</strong><br />
-          {target.endpoint}<br />
-          <strong>{target.provider === 'Gemini' ? 'Preferred model' : 'Model'}</strong> {target.model}
-          {target.fallbackModels.length > 0 && (
-            <>
-              <br />
-              <strong>Fallback models in retry order</strong> {target.fallbackModels.join(', ')}
-            </>
-          )}
-        </p>
+        <div className="ai-send-destination">
+          <p id={`${dialogId}-destination`}><strong>Sends to: {target.provider === 'Gemini' ? 'Gemini (Google)' : target.provider}</strong></p>
+          <p id={`${dialogId}-models`}>
+            <strong>Model:</strong> {target.model}
+            {target.fallbackModels.length > 0 && <> · <strong>Fallbacks:</strong> {target.fallbackModels.join(', ')}</>}
+          </p>
+          <details>
+            <summary>Details</summary>
+            <code>{target.endpoint}</code>
+          </details>
+        </div>
         <p id={`${dialogId}-details`}>
           This request sends report text and context to this destination.
           {refining && ' It also sends your correction.'}
         </p>
         {refreshed && <p id={`${dialogId}-refresh`} role="status">The request details changed. Review them before sending.</p>}
-        {attachmentName !== null && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <input
-              type="checkbox"
-              checked={includeFirstScreenshot}
-              disabled={checking}
-              aria-describedby={`${dialogId}-timing${attachmentName ? ` ${dialogId}-attachment` : ''}`}
-              onChange={(event) => setIncludeFirstScreenshot(event.target.checked)}
-              style={{ width: 'auto', minHeight: 0, padding: 0 }}
-            />
-            <span>Include first screenshot</span>
-          </label>
+        {firstScreenshot && (
+          <div className="ai-screenshot-choice">
+            <label className="ai-screenshot-row">
+              <input
+                type="checkbox"
+                checked={includeFirstScreenshot}
+                disabled={checking}
+                aria-describedby={`${dialogId}-timing`}
+                onChange={(event) => setIncludeFirstScreenshot(event.target.checked)}
+              />
+              <span>Also send the first screenshot</span>
+              {firstScreenshot.preview && <img src={firstScreenshot.preview} alt="" width={64} height={40} />}
+            </label>
+            <p id={`${dialogId}-timing`}>Text only is usually ready in a few seconds. Including the screenshot takes up to a minute but gives more specific suggestions.</p>
+          </div>
         )}
-        {attachmentName !== null && <p id={`${dialogId}-timing`}>Text only is usually ready in a few seconds. Including the screenshot takes up to a minute but gives more specific suggestions.</p>}
-        {attachmentName && <p id={`${dialogId}-attachment`}>{attachmentName}</p>}
         {checking && <p role="status">Checking the current request…</p>}
         <footer>
           <button type="button" ref={cancelButtonRef} onClick={onCancel}>Cancel</button>
           <button className="primary" type="button" disabled={checking} onClick={() => onSend(willSendScreenshot)}>
-            {willSendScreenshot ? 'Send text and screenshot' : 'Send text only'}
+            {willSendScreenshot ? 'Send with screenshot' : 'Send text only'}
           </button>
         </footer>
       </section>

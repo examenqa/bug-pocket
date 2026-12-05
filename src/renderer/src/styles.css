@@ -5495,6 +5495,79 @@ button.danger-soft {
   resize: vertical;
 }
 
+.ai-send-confirmation {
+  width: min(760px, calc(100vw - 44px));
+  max-height: 90vh;
+  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ai-send-destination,
+.ai-screenshot-choice {
+  display: grid;
+  gap: 6px;
+}
+
+.ai-send-destination p {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ai-send-destination details {
+  min-width: 0;
+}
+
+.ai-send-destination summary {
+  color: var(--pocket-blue);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.ai-send-destination code {
+  display: block;
+  overflow-x: auto;
+  white-space: nowrap;
+  margin-top: 4px;
+}
+
+.ai-send-confirmation .ai-screenshot-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.ai-screenshot-row input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--pocket-blue);
+}
+
+.ai-screenshot-row img {
+  margin-left: auto;
+  object-fit: contain;
+}
+
+.ai-screenshot-row:has(input:checked) {
+  background: var(--pocket-blue-soft);
+  border-color: var(--pocket-blue);
+}
+
+.ai-screenshot-row:has(input:focus-visible),
+.ai-send-confirmation :is(summary, button):focus-visible {
+  outline: 2px solid var(--pocket-blue);
+  outline-offset: 2px;
+}
+
 .support-modal-error {
   color: #b42318 !important;
   font-weight: 800;

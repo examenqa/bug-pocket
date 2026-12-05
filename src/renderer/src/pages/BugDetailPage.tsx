@@ -417,7 +417,7 @@ export function BugDetailsView({
           key={aiConfirmation.version}
           opener={confirmationOpener.current}
           target={aiConfirmation.target}
-          attachmentName={aiConfirmation.attachment ? aiConfirmation.attachment.file_name ?? '' : null}
+          firstScreenshot={aiConfirmation.attachment ? { preview: attachmentPreviews[aiConfirmation.attachment.id] } : null}
           refining={Boolean(aiConfirmation.refinementNote.trim())}
           refreshed={aiConfirmation.refreshed}
           checking={checkingAiConfirmation}

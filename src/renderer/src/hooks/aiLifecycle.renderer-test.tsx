@@ -13,7 +13,8 @@ const passed:string[]=[];
 function equal(a:unknown,b:unknown,message:string){if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(message+JSON.stringify({a,b}));}
 function deferred<T>(){let resolve!:(v:T)=>void;const promise=new Promise<T>(yes=>{resolve=yes;});return {promise,resolve};}
 const target: AiTriageTarget = { provider: 'Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'test-model', fallbackModels: [], workspaceId: 'A' };
-const screenshot = { id: 41, bug_id: 1, content_hash: 'a'.repeat(64), file_extension: 'png', file_name: 'synthetic.png' } as Attachment;
+const screenshot = { id: 41, bug_id: 1, content_hash: 'a'.repeat(64), file_extension: 'png', file_name: 'a'.repeat(64) + '.png' } as Attachment;
+const preview = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF5kAAAAASUVORK5CYII=';
 const initial={id:1,title:'original',note:'tester note',steps_to_reproduce:'old steps',expected_result:'expected',actual_result:'actual',severity:'Medium',status:'Draft',attachments:[]} as unknown as BugDetails;
 const settings={applications:[],modules:[],currentWorkspaceId:'A',aiTriageEnabled:false,ollamaModelName:'qwen3-vl:8b'} as unknown as SettingsData;
 let shutdown:(()=>void)|undefined;
@@ -38,7 +39,7 @@ function Host() {
   {review && <AiSendConfirmationModal
    key={review.version}
    target={review.target}
-   attachmentName={review.attachment ? review.attachment.file_name ?? '' : null}
+   firstScreenshot={review.attachment ? { preview } : null}
    refining={Boolean(review.refinementNote.trim())}
    refreshed={review.refreshed}
    checking={api.checkingAiConfirmation}
@@ -186,16 +187,26 @@ async function run(){
  async function optIntoScreenshot() {
   const checkbox = screenshotChoice();
   if (!checkbox) throw new Error('Missing screenshot checkbox');
-  await act(async () => checkbox.click());
+  const label = checkbox.labels?.[0];
+  if (!label || label.control !== checkbox || label.textContent !== 'Also send the first screenshot') {
+   throw new Error('Screenshot checkbox must be associated with its visible label');
+  }
+  await act(async () => label.click());
  }
  async function edit(field:keyof BugDetails,value:string){await act(async()=>{api.noteUserEdit(field);const next={...ref.current!,[field]:value};ref.current=next;setReport(next);});}
  async function complete(index:number,value:unknown){await act(async()=>pending[index].resolve({status:'completed',value:JSON.stringify(value)}));}
  await act(async()=>root.render(<Host/>));
  await act(async () => setReport({ ...initial, attachments: [screenshot] }));
  await open();
- equal(confirmationDialog()?.textContent?.includes(target.endpoint), true, 'the confirmation displays the bridge-selected endpoint');
+ const details = confirmationDialog()?.querySelector('details');
+ if (!details) throw new Error('Missing destination details');
+ equal(details.open, false, 'the full endpoint is initially collapsed');
+ await act(async () => details.querySelector('summary')!.click());
+ equal(details.open, true, 'Details expands the endpoint');
+ equal(details.querySelector('code')?.textContent, target.endpoint, 'Details shows the complete bridge-selected endpoint');
  equal(confirmationDialog()?.textContent?.includes('report text and context'), true, 'the confirmation explains what is sent');
- equal(confirmationDialog()?.textContent?.includes(screenshot.file_name!), true, 'confirmation identifies the first screenshot');
+ equal(confirmationDialog()?.textContent?.includes(screenshot.content_hash!), false, 'the content hash is not shown');
+ equal(screenshotChoice()?.labels?.[0].querySelector('img')?.getAttribute('src'), preview, 'confirmation previews the first screenshot');
  equal(screenshotChoice()?.checked, false, 'screenshot choice initially unchecked');
  equal(requests.length, 0, 'opening confirmation does not dispatch');
  await clickConfirmationButton('Send text only');
@@ -208,7 +219,7 @@ async function run(){
  await act(async () => setReport({ ...initial, attachments: [screenshot] }));
  await open();
  await optIntoScreenshot();
- await clickConfirmationButton('Send text and screenshot');
+ await clickConfirmationButton('Send with screenshot');
  equal(requests[0].payload.attachment_id, String(screenshot.id), 'only the opted-in first screenshot is sent');
  equal(requests[0].approval.attachment?.contentHash, screenshot.content_hash, 'approval identifies the chosen bytes');
  await complete(0, { title: 'opted in' });
@@ -219,6 +230,7 @@ async function run(){
  equal(confirmationDialog()?.textContent?.includes('Confirm AI refinement'), true, 'refinement has its own confirmation');
  equal(confirmationDialog()?.textContent?.includes('your correction'), true, 'refinement discloses the correction');
  equal(screenshotChoice(), null, 'no checkbox without an attachment');
+ equal(confirmationDialog()?.querySelector('.ai-screenshot-choice'), null, 'no screenshot row or timing hint without an attachment');
  equal(requests.length, 0, 'refinement waits for approval');
  await clickConfirmationButton('Cancel');
  equal(requests.length, 0, 'cancelled confirmation cannot send');
@@ -235,7 +247,7 @@ async function run(){
  await open();
  await optIntoScreenshot();
  currentTarget = { ...target, endpoint: 'https://new.example.test/v1/chat/completions' };
- await clickConfirmationButton('Send text and screenshot');
+ await clickConfirmationButton('Send with screenshot');
  equal(requests.length, 0, 'changed destination invalidates the approval');
  equal(confirmationDialog()?.textContent?.includes(currentTarget.endpoint), true, 'refresh displays the current destination');
  equal(confirmationDialog()?.querySelector('[role="status"]')?.textContent?.includes('request details changed'), true, 'refresh announces the changed request');
@@ -258,7 +270,7 @@ async function run(){
  await reset();await start();await act(async()=>setReport({...initial,id:2}));await complete(0,{title:'old report'});equal(current?.id,2,'navigation id');equal(current?.title,'original','navigation ignores result');passed.push('report navigation invalidates pending AI');
  await reset();await start();await act(async()=>shutdown?.());await complete(0,{title:'after shutdown'});equal(current?.title,'original','shutdown ignores late result');equal(api.triaging,false,'shutdown clears busy state');passed.push('shutdown invalidates renderer result before draft flush');
  await reset();await start();const before=dirty;await act(async()=>root.unmount());await complete(0,{title:'unmounted'});equal(dirty,before,'unmount no mutation');equal(cancelled.length,1,'unmount cancels transport');passed.push('unmount cancels AI and blocks late mutation');
- await verifyConfirmationFocus(target, passed);
+ await verifyConfirmationFocus({ ...target, fallbackModels: ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'] }, screenshot, preview, passed);
  await verifySelectedProviderCredentialRemoval();
  await verifyCredentialRemoval();
  await verifyKeyReplacementAndRetention();

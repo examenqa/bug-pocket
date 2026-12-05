@@ -1,18 +1,18 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AiRequestResult } from '../../../shared/aiRequest';
-import type { AiTriageTarget, BugDetails, SettingsData } from '../../../shared/types';
+import type { AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
 import { ToastProvider } from '../components/shared/ToastContext';
 import { BugDetailsView } from './BugDetailPage';
 
-export async function verifyConfirmationFocus(target: AiTriageTarget, passed: string[]): Promise<void> {
+export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot: Attachment, preview: string, passed: string[]): Promise<void> {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
   const originalBridge = window.bugPocket;
   const bug = {
     id: 1, title: 'Capture report', entry_type: 'Bug', note: 'Observed issue', issue_id: '', issue_url: '',
-    steps_to_reproduce: '', expected_result: '', actual_result: '', attachments: [], status: 'Draft', severity: 'Medium',
+    steps_to_reproduce: '', expected_result: '', actual_result: '', attachments: [screenshot], status: 'Draft', severity: 'Medium',
     created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z'
   } as unknown as BugDetails;
   const settings = {
@@ -25,7 +25,7 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, passed: st
   window.bugPocket = {
     ...originalBridge, onToast: () => () => {}, onScreenshotCaptured: () => () => {},
     setDetailsDirty: async () => {}, getBug: async () => bug, getSettings: async () => settings,
-    getAiTriageTarget: () => targetRead,
+    getAiTriageTarget: () => targetRead, getAttachmentPreview: async id => id === screenshot.id ? preview : '',
     triageBug: async () => new Promise(resolve => pending.push(resolve)),
     updateBug: async (_id, input) => ({ ...bug, ...input, ai_triaged: Number(!!input.ai_triaged), reported: Number(input.reported) })
   };
@@ -53,12 +53,37 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, passed: st
     let finishPreflight!: (result: AiTriageTarget) => void;
     targetRead = new Promise(resolve => { finishPreflight = resolve; });
     const opener = button(label);
+    const pageHeight = document.documentElement.scrollHeight;
     if (opener.disabled) throw new Error('Opener must be available before preflight');
     opener.focus();
     await act(async () => opener.click());
     if (!opener.disabled) throw new Error('Expected disabled opener during preflight');
     await act(async () => finishPreflight(target));
     if (document.activeElement !== button('Cancel')) throw new Error('Expected initial focus on Cancel');
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const checkbox = dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const row = checkbox.labels?.[0];
+    check(row?.control === checkbox && row?.textContent === 'Also send the first screenshot', label + ' screenshot label');
+    const thumb = row.querySelector('img');
+    check(thumb?.src === preview && !dialog.textContent?.includes(screenshot.content_hash!), label + ' uses the local thumbnail');
+    check(thumb.offsetWidth === 64 && thumb.offsetHeight === 40 && checkbox.offsetWidth === 16, label + ' thumbnail and checkbox sizes');
+    check(checkbox.getBoundingClientRect().right < thumb.getBoundingClientRect().left, label + ' checkbox precedes thumbnail');
+    check(dialog.clientHeight >= dialog.scrollHeight && document.documentElement.scrollHeight === pageHeight, label + ' opens without new scrolling');
+    const models = dialog.querySelector('.ai-send-destination p:nth-child(2)')!;
+    const modelRange = document.createRange();
+    modelRange.selectNodeContents(models);
+    check(new Set(Array.from(modelRange.getClientRects(), rect => Math.round(rect.bottom))).size === 1, 'Model and fallbacks fit on one line');
+    const initialBorder = getComputedStyle(row).borderColor;
+    await act(async () => row.click());
+    check(checkbox.checked && !button('Send with screenshot').disabled && getComputedStyle(row).borderColor !== initialBorder, label + ' selects the row');
+    await act(async () => row.click());
+    check(!checkbox.checked && !button('Send text only').disabled, label + ' returns to text only');
+    const summary = dialog.querySelector('summary')!;
+    button('Send text only').focus();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    check(document.activeElement === summary, 'Tab wraps to Details');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    check(document.activeElement === button('Send text only'), 'Shift+Tab wraps back from Details');
     await act(async () => {
       if (mode === 'Cancel') button('Cancel').click();
       else window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
