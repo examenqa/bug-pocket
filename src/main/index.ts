@@ -908,6 +908,8 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
     for (const target of ordered) {
       target.window.webContents.send('screenshot:source', target.png);
       target.window.show();
+      // Windows can otherwise demote the opposite monitor's overlay behind the captured app on the first press.
+      if (process.platform === 'win32') target.window.setAlwaysOnTop(true, 'screen-saver');
       logCapture('overlay', () => ({
         displayId: target.display.id, source: target.sourceId, requested: target.display.bounds, actual: target.window.getBounds()
       }));

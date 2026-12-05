@@ -93,6 +93,14 @@ async function exerciseDualMonitorCapture(invoke, invokeFrom, userData) {
   BrowserWindow.prototype.setBounds = function(bounds) { placed.set(bounds.x, this); };
   let focused;
   const shown = [];
+  const raised = [];
+  const setAlwaysOnTop = BrowserWindow.prototype.setAlwaysOnTop;
+  BrowserWindow.prototype.setAlwaysOnTop = function (enabled, level) {
+    if (placed.get(left.bounds.x) === this || placed.get(right.bounds.x) === this) {
+      raised.push({ window: this, enabled, level, shown: shown.includes(this) });
+    }
+    return setAlwaysOnTop.apply(this, arguments);
+  };
   BrowserWindow.prototype.show = function() { shown.push(this); focused = this; };
   BrowserWindow.prototype.showInactive = () => assert.fail('Every snip surface must show as an input window');
   await invoke('screenshot:start', undefined, null);
@@ -101,6 +109,10 @@ async function exerciseDualMonitorCapture(invoke, invokeFrom, userData) {
   assert.equal(requests, 1);
   assert.deepEqual(shown, [secondary, primary], 'the pointer display is shown last and receives keyboard input');
   assert.equal(focused, primary);
+  if (process.platform === 'win32') {
+    assert.deepEqual(raised, [secondary, primary].map(window => ({ window, enabled: true, level: 'screen-saver', shown: true })),
+      'each Windows overlay must be raised after it is shown to retain its stacking position on first press');
+  }
   for (const overlay of [primary, secondary]) {
     assert.equal(overlay.getBackgroundColor().toLowerCase(), '#000000');
     assert.equal(overlay.webContents.getBackgroundThrottling(), false, 'inactive overlays keep painting');
