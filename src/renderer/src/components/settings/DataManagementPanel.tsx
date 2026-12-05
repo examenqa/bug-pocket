@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ModalDialog } from '../shared/ModalDialog';
 import { Download, RefreshCw, Trash2, Upload } from 'lucide-react';
 import type { BackupExportResult, BackupImportResult, SettingsData } from '../../../../shared/types';
 import { restorePendingKey, restoreSuccessKey, restoreSettingsSegmentKey } from '../../utils/settingsKeys';
@@ -204,9 +204,9 @@ export function DataManagementPanel({
         </div>
       </div>
     </div>
-    {destructiveAction && createPortal(
-      <div className="backup-restore-backdrop factory-reset-backdrop" role="alertdialog" aria-modal="true" aria-label={destructiveAction === 'factory' ? 'Confirm factory reset' : 'Confirm workspace deletion'}>
-        <div className="backup-restore-dialog factory-reset-dialog">
+    {destructiveAction && (
+      <ModalDialog className="backup-restore-dialog factory-reset-dialog" role="alertdialog"
+        onDismiss={resetting ? undefined : () => { setDestructiveAction(null); setResetConfirmText(''); }} aria-label={destructiveAction === 'factory' ? 'Confirm factory reset' : 'Confirm workspace deletion'}>
           <Trash2 className="factory-reset-icon" size={28} />
           <div>
             <h2>{destructiveAction === 'factory' ? 'Clear all local data?' : 'Clear the current workspace?'}</h2>
@@ -217,7 +217,7 @@ export function DataManagementPanel({
             </p>
             <label className="factory-reset-phrase">
               <span>Type CLEAR to confirm</span>
-              <input value={resetConfirmText} onChange={(event) => setResetConfirmText(event.target.value)} disabled={resetting} autoFocus />
+              <input value={resetConfirmText} onChange={(event) => setResetConfirmText(event.target.value)} disabled={resetting} />
             </label>
             <div className="factory-reset-actions">
               <button disabled={resetting} onClick={() => { setDestructiveAction(null); setResetConfirmText(''); }}>Cancel</button>
@@ -230,22 +230,17 @@ export function DataManagementPanel({
               </button>
             </div>
           </div>
-        </div>
-      </div>,
-      document.body
+      </ModalDialog>
     )}
 
-    {importing && createPortal(
-      <div className="backup-restore-backdrop" role="alertdialog" aria-modal="true" aria-label="Restoring workspace backup">
-        <div className="backup-restore-dialog">
+    {importing && (
+      <ModalDialog className="backup-restore-dialog" role="alertdialog" aria-label="Restoring workspace backup">
           <RefreshCw className="backup-restore-spinner" size={28} />
           <div>
             <h2>Restoring workspace backup</h2>
             <p>Bug Pocket is replacing the local database and attachments. The app will reload automatically when it is done.</p>
           </div>
-        </div>
-      </div>,
-      document.body
+      </ModalDialog>
     )}
     </>
   );

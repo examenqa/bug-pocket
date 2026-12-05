@@ -12,29 +12,34 @@ import type { AiSendConfirmationModal } from './AiSendConfirmationModal';
 type ModalProps = React.ComponentProps<typeof AiSendConfirmationModal>;
 
 function renderConfirmation(target: ModalProps['target']): string {
-  const filename = resolve(__dirname, 'AiSendConfirmationModal.tsx');
-  const { outputText } = compiler.transpileModule(readFileSync(filename, 'utf8'), {
-    fileName: filename,
-    compilerOptions: {
-      target: compiler.ScriptTarget.ES2022,
-      module: compiler.ModuleKind.CommonJS,
-      jsx: compiler.JsxEmit.ReactJSX
-    }
-  });
-  const exports: { AiSendConfirmationModal?: typeof AiSendConfirmationModal } = {};
-  // Keep React's rendering and hooks. Unwrap only the portal so the exact dialog renders without Electron.
   const dependencies: Record<string, unknown> = {
-    react: React,
+    react: { ...React, useLayoutEffect: React.useEffect },
     'react/jsx-runtime': jsxRuntime,
     'react-dom': { createPortal: (contents: React.ReactNode) => contents }
   };
-  runInNewContext(outputText, {
-    exports, document: { body: {} },
-    require(moduleName: string) {
-      assert.ok(Object.hasOwn(dependencies, moduleName), moduleName);
-      return dependencies[moduleName];
-    }
-  }, { filename, timeout: 2_000 });
+  // Render the real dialog markup. Unwrap only its body portal for server rendering.
+  function loadComponent(name: string) {
+    const filename = resolve(__dirname, name);
+    const { outputText } = compiler.transpileModule(readFileSync(filename, 'utf8'), {
+      fileName: filename,
+      compilerOptions: {
+        target: compiler.ScriptTarget.ES2022,
+        module: compiler.ModuleKind.CommonJS,
+        jsx: compiler.JsxEmit.ReactJSX
+      }
+    });
+    const exports: { AiSendConfirmationModal?: typeof AiSendConfirmationModal } = {};
+    runInNewContext(outputText, {
+      exports, document: { body: {} },
+      require(moduleName: string) {
+        assert.ok(Object.hasOwn(dependencies, moduleName), moduleName);
+        return dependencies[moduleName];
+      }
+    }, { filename, timeout: 2_000 });
+    return exports;
+  }
+  dependencies['./ModalDialog'] = loadComponent('ModalDialog.tsx');
+  const exports = loadComponent('AiSendConfirmationModal.tsx');
   assert.ok(exports.AiSendConfirmationModal);
   return renderToStaticMarkup(React.createElement(exports.AiSendConfirmationModal, {
     target, firstScreenshot: { preview: 'data:image/png;base64,AAAA' }, refining: false, refreshed: false, checking: false,

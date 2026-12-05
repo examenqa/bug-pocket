@@ -5,6 +5,10 @@ import type { AiTriageTarget, Attachment, BugDetails, SettingsData } from '../..
 import { ToastProvider } from '../components/shared/ToastContext';
 import { BugDetailsView } from './BugDetailPage';
 
+declare global {
+  interface Window { pressModalTestKey(key: 'Tab' | 'Escape', shift?: boolean): Promise<void> }
+}
+
 export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot: Attachment, preview: string, passed: string[]): Promise<void> {
   const container = document.createElement('div');
   document.body.append(container);
@@ -20,6 +24,8 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     severities: [], entryTypes: [], environments: [], devices: [], browsers: [], userRoles: [],
     issuePlatforms: [], reportTemplates: []
   } as unknown as SettingsData;
+  let backNavigations = 0;
+  const onBack = () => { backNavigations++; };
   let targetRead = Promise.resolve(target);
   const pending: Array<(value: AiRequestResult<string>) => void> = [];
   window.bugPocket = {
@@ -61,13 +67,37 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     await act(async () => finishPreflight(target));
     if (document.activeElement !== button('Cancel')) throw new Error('Expected initial focus on Cancel');
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    check(dialog.matches('dialog:modal') && dialog.getAttribute('aria-modal') === 'true', 'Native modal dialog is open');
+    check(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent?.startsWith('Confirm AI'), 'Dialog has a visible accessible name');
+    const description = dialog.getAttribute('aria-describedby')!.split(/\s+/)
+      .map(id => document.getElementById(id)?.textContent);
+    check(description.length === 2 && description[0] === 'Sends to: Gemini (Google)' &&
+      description[1] === `Model: ${target.model} · Fallbacks: ${target.fallbackModels.join(', ')}`,
+      'Accessible description contains only the destination, model and ordered fallbacks');
+    check(container.inert, 'Report and navigation are inert while confirmation is open');
+    opener.focus();
+    check(document.activeElement === button('Cancel'), 'Inert opener cannot take focus');
     const checkbox = dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     const row = checkbox.labels?.[0];
-    check(row?.control === checkbox && row?.textContent === 'Also send the first screenshot', label + ' screenshot label');
+    check(row?.control === checkbox && document.getElementById(checkbox.getAttribute('aria-labelledby')!)?.textContent === 'Also send the first screenshot', label + ' screenshot label');
     const thumb = row.querySelector('img');
     check(thumb?.src === preview && !dialog.textContent?.includes(screenshot.content_hash!), label + ' uses the local thumbnail');
-    check(thumb.offsetWidth === 64 && thumb.offsetHeight === 40 && checkbox.offsetWidth === 16, label + ' thumbnail and checkbox sizes');
-    check(checkbox.getBoundingClientRect().right < thumb.getBoundingClientRect().left, label + ' checkbox precedes thumbnail');
+    const caption = document.getElementById(checkbox.getAttribute('aria-labelledby')!)!;
+    const hint = document.getElementById(checkbox.getAttribute('aria-describedby')!)!;
+    const box = checkbox.getBoundingClientRect();
+    const text = caption.getBoundingClientRect();
+    const image = thumb.getBoundingClientRect();
+    check(box.width === 20 && box.height === 20 && image.width >= 150 && image.height === 100, label + ' screenshot control sizes');
+    check(box.right <= text.left && text.right < image.left, label + ' checkbox, caption and image are ordered horizontally');
+    const thumbStyle = getComputedStyle(thumb);
+    // Chromium snaps a CSS pixel to a whole physical pixel at fractional display scales.
+    const border = parseFloat(thumbStyle.borderLeftWidth);
+    check(getComputedStyle(row).gap === '12px' && getComputedStyle(row).textAlign === 'left' &&
+      border > 0 && Math.abs(border - 1) * devicePixelRatio < 1 && thumbStyle.objectFit === 'contain',
+      label + ' option gap, alignment and thumbnail border');
+    check(Math.abs((box.top + box.bottom - text.top - text.bottom) / 2) <= 4, label + ' checkbox and label are vertically centred');
+    check(getComputedStyle(caption).fontWeight === '400' && row.contains(hint) && hint.getBoundingClientRect().top >= text.bottom,
+      label + ' regular weight caption and timing inside the row');
     check(dialog.clientHeight >= dialog.scrollHeight && document.documentElement.scrollHeight === pageHeight, label + ' opens without new scrolling');
     const models = dialog.querySelector('.ai-send-destination p:nth-child(2)')!;
     const modelRange = document.createRange();
@@ -79,28 +109,37 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     await act(async () => row.click());
     check(!checkbox.checked && !button('Send text only').disabled, label + ' returns to text only');
     const summary = dialog.querySelector('summary')!;
-    button('Send text only').focus();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
-    check(document.activeElement === summary, 'Tab wraps to Details');
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
-    check(document.activeElement === button('Send text only'), 'Shift+Tab wraps back from Details');
+    const cancel = button('Cancel');
+    const send = button('Send text only');
+    cancel.focus();
+    for (const expected of [send, summary, checkbox, cancel]) {
+      await window.pressModalTestKey('Tab');
+      check(document.activeElement === expected, 'Tab cycles through every enabled dialog control');
+    }
+    for (const expected of [checkbox, summary, send, cancel]) {
+      await window.pressModalTestKey('Tab', true);
+      check(document.activeElement === expected, 'Shift+Tab cycles in reverse');
+    }
     await act(async () => {
       if (mode === 'Cancel') button('Cancel').click();
-      else window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      else await window.pressModalTestKey('Escape');
     });
-    if (document.querySelector('[role="dialog"]') || document.activeElement !== opener) {
+    if (container.inert || document.querySelector('[role="dialog"]') || document.activeElement !== opener) {
       throw new Error(label + ' did not recover focus after ' + mode);
     }
+    check(backNavigations === 0, 'Dismissing the dialog keeps the report open');
     passed.push(label + ' recovers focus after asynchronous preflight and ' + mode);
   }
   try {
-    await act(async () => root.render(<ToastProvider><BugDetailsView bugId={1} settings={settings} onBack={() => {}} /></ToastProvider>));
+    await act(async () => root.render(<ToastProvider><BugDetailsView bugId={1} settings={settings} onBack={onBack} /></ToastProvider>));
     await dismiss('AI Triage', 'Escape');
     await dismiss('AI Triage', 'Cancel');
     const live = container.querySelector('.ai-triage-panel [role="status"][aria-live="polite"]');
     check(live, 'AI status must be mounted before dispatch');
-    await act(async () => button('AI Triage').click());
+    const triageOpener = button('AI Triage');
+    await act(async () => triageOpener.click());
     await act(async () => button('Send text only').click());
+    check(document.activeElement === triageOpener, 'Sending returns focus to the triage opener');
     const timer = container.querySelector('[role="timer"][aria-live="off"]');
     check(timer?.textContent === '0s elapsed' && live.textContent === 'AI triage started.', 'Triage starts with progress and a separate announcement');
     const editor = container.querySelector<HTMLElement>('textarea.report-preview')!;
@@ -120,8 +159,10 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     await dismiss('Submit Correction', 'Escape');
     await dismiss('Submit Correction', 'Cancel');
     if (pending.length !== 1) throw new Error('Dismissed confirmation dispatched a request');
-    await act(async () => button('Submit Correction').click());
+    const refinementOpener = button('Submit Correction');
+    await act(async () => refinementOpener.click());
     await act(async () => button('Send text only').click());
+    check(document.activeElement === refinementOpener, 'Sending returns focus to the refinement opener');
     check(String(live.textContent) === 'AI refinement started.' && !button('Cancel AI').disabled, 'Refinement exposes progress and Cancel');
     await act(async () => button('Cancel AI').click());
     check(String(live.textContent) === 'AI request cancelled.' && !container.querySelector('[role="timer"]'), 'Cancellation clears progress');
@@ -134,7 +175,7 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     check(String(live.textContent) === 'AI refinement failed.' && !container.querySelector('[role="timer"]') && document.activeElement === editor, 'Failure clears progress and preserves focus');
     passed.push('AI refinement reports start, cancellation and failure, ignoring stale results');
     bug.ai_triaged = 1;
-    await act(async () => root.render(<ToastProvider><BugDetailsView key="reopened" bugId={1} settings={settings} onBack={() => {}} /></ToastProvider>));
+    await act(async () => root.render(<ToastProvider><BugDetailsView key="reopened" bugId={1} settings={settings} onBack={onBack} /></ToastProvider>));
     check(!button('Refine AI Draft').disabled, 'A reopened triaged report offers refinement without a repeat send');
     passed.push('Reopening a triaged report restores the refinement control');
   } finally {

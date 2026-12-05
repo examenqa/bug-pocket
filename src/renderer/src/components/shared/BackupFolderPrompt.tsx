@@ -1,18 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { ModalDialog } from './ModalDialog';
 
 export const backupReminder = 'Uninstalling or resetting the Store app deletes its data, so keep backups outside it.';
 
 export function BackupFolderPrompt({ defaultPath, refresh }: { defaultPath: string; refresh(): Promise<void> }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [path, setPath] = useState(defaultPath);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
 
   async function select(action: 'accept' | 'change' | 'skip'): Promise<void> {
     if (busy) return;
@@ -35,10 +29,9 @@ export function BackupFolderPrompt({ defaultPath, refresh }: { defaultPath: stri
   }
 
   return (
-    <dialog ref={dialogRef} className="support-modal backup-folder-prompt"
+    <ModalDialog className="support-modal backup-folder-prompt"
       aria-labelledby="backup-prompt-title" aria-describedby="backup-prompt-note backup-prompt-path"
-      onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation(); }}
-      onCancel={event => { event.preventDefault(); void select('skip'); }}>
+      onDismiss={() => void select('skip')}>
       <h2 id="backup-prompt-title">Set up automatic backups</h2>
       <p id="backup-prompt-note">{backupReminder}</p>
       <p id="backup-prompt-path" aria-live="polite">Backup folder<br /><strong>{path}</strong></p>
@@ -48,6 +41,6 @@ export function BackupFolderPrompt({ defaultPath, refresh }: { defaultPath: stri
         <button type="button" aria-disabled={busy} onClick={() => void select('change')}>Change</button>
         <button type="button" aria-disabled={busy} onClick={() => void select('skip')}>Skip</button>
       </footer>
-    </dialog>
+    </ModalDialog>
   );
 }

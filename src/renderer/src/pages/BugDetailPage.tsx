@@ -1,3 +1,4 @@
+import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Clipboard, Download, Gauge, Save, Trash2, X } from 'lucide-react';
 import type { AttachmentDownloadResult, BugDetails, CaptureStatus, SettingsData, TaxonomyId } from '../../../shared/types';
@@ -94,7 +95,7 @@ export function BugDetailsView({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !document.querySelector('.spotlight-backdrop, .support-modal-backdrop')) onBack();
+      if (event.key === 'Escape' && !document.querySelector('dialog:modal')) onBack();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -147,6 +148,7 @@ export function BugDetailsView({
   if (!bug) return <section className="details-route-view page">Loading...</section>;
 
   const openAiConfirmation = (button: HTMLButtonElement, correction?: string): void => {
+    if (aiTriageDisabled) return;
     confirmationOpener.current = button;
     void requestAiConfirmation(correction);
   };
@@ -383,7 +385,7 @@ export function BugDetailsView({
                   <span className="ai-request-announcement" role="status" aria-live="polite" aria-atomic="true">{aiAnnouncement}</span>
                   {triaging && <AiRequestProgress onCancel={cancelAi} />}
                   {aiStatus !== 'completed' && !(triaging && showAiRefinement) ? (
-                    <button className="ai-triage-button" disabled={aiTriageDisabled} onClick={event => openAiConfirmation(event.currentTarget)}>
+                    <button className="ai-triage-button" disabled={aiTriageDisabled && !triaging} aria-disabled={aiTriageDisabled} onClick={event => openAiConfirmation(event.currentTarget)}>
                       <Gauge size={16} /> {triaging ? 'Triaging...' : 'AI Triage'}
                     </button>
                   ) : (
@@ -394,7 +396,7 @@ export function BugDetailsView({
                       {showAiRefinement && (
                         <div className="ai-refinement-box">
                           <textarea aria-label="Correction for AI refinement" value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
-                          <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={event => openAiConfirmation(event.currentTarget, aiRefinementNote)}>Submit Correction</button>
+                          <button disabled={(aiTriageDisabled && !triaging) || !aiRefinementNote.trim()} aria-disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={event => openAiConfirmation(event.currentTarget, aiRefinementNote)}>Submit Correction</button>
                         </div>
                       )}
                     </>
@@ -439,8 +441,7 @@ export function BugDetailsView({
         ] : undefined}
       />
       {spotlight && (
-        <div className="spotlight-backdrop" role="dialog" aria-modal="true" aria-label="Screenshot preview" onClick={() => closeSpotlight()}>
-          <div className="spotlight-panel" onClick={(event) => event.stopPropagation()}>
+        <ModalDialog className="spotlight-panel" aria-label="Screenshot preview" onDismiss={() => closeSpotlight()} dismissOnBackdrop>
             <header className="spotlight-header">
               <div>
                 <h2>{spotlight.bugTitle}</h2>
@@ -471,8 +472,7 @@ export function BugDetailsView({
                 <button disabled={spotlight.index === spotlight.attachments.length - 1} onClick={() => showSpotlightIndex(spotlight.index + 1)}>Next <ChevronRight size={16} /></button>
               </div>
             )}
-          </div>
-        </div>
+        </ModalDialog>
       )}
     </section>
   );

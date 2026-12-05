@@ -86,11 +86,14 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
     yield 'Tab';
     check(document.activeElement === preview, 'Tab must reach the separate attachment button');
     yield 'Space';
-    await waitForElement(container, '[role=dialog] img[alt="sample.png"]');
+    const dialog = await waitForElement(document.body, 'dialog:modal[aria-label="Screenshot preview"]');
+    await waitForElement(dialog, 'img[alt="sample.png"]');
+    check(container.inert && dialog.contains(document.activeElement), 'Preview must isolate the dashboard and take focus');
     check(previewed.join() === '42', 'Space must open the attachment preview once');
     check(opened.join() === '42,42', 'Metadata and preview must leave report selection alone');
 
-    flushSync(() => container.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]')!.click());
+    flushSync(() => dialog.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]')!.click());
+    check(!container.inert && !dialog.isConnected && document.activeElement === preview, 'Closing must restore the dashboard and attachment button focus');
     yield clickPosition(row.querySelector('.context-cell strong')!);
     check(opened.join() === '42,42,42', 'Clicking a plain row cell must open the report once');
     yield clickPosition(open);

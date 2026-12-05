@@ -1644,13 +1644,7 @@ td span {
   box-shadow: 0 0 0 2px rgba(11, 99, 206, 0.12);
 }
 
-.spotlight-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 28px;
+.spotlight-panel::backdrop {
   background:
     radial-gradient(circle at 50% 38%, rgba(72, 198, 255, 0.18), transparent 34%),
     rgba(6, 27, 66, 0.76);
@@ -1658,6 +1652,7 @@ td span {
 }
 
 .spotlight-panel {
+  padding: 0;
   display: grid;
   grid-template-rows: auto minmax(260px, 1fr) auto;
   width: min(980px, calc(100vw - 56px));
@@ -3423,12 +3418,7 @@ figcaption span {
   padding-right: 10px;
 }
 
-.backup-restore-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  display: grid;
-  place-items: center;
+.backup-restore-dialog::backdrop {
   background: rgba(6, 27, 66, 0.36);
   backdrop-filter: blur(5px);
 }
@@ -4639,13 +4629,7 @@ figcaption span {
   font-weight: 800;
 }
 
-.sync-help-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 24px;
+.sync-help-modal::backdrop {
   background: rgba(8, 31, 58, 0.34);
   backdrop-filter: blur(5px);
 }
@@ -5405,8 +5389,13 @@ button.danger-soft {
   margin: 4px 10px;
 }
 
-.backup-folder-prompt::backdrop {
-  background: rgba(6, 27, 66, 0.32);
+dialog[aria-modal="true"] {
+  color: var(--ink);
+}
+
+dialog[aria-modal="true"] :focus-visible {
+  outline: 2px solid var(--pocket-blue);
+  outline-offset: 2px;
 }
 
 .backup-folder-prompt {
@@ -5428,12 +5417,7 @@ button.danger-soft {
   outline: none;
 }
 
-.support-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
+.support-modal::backdrop {
   background: rgba(6, 27, 66, 0.32);
   backdrop-filter: blur(5px);
 }
@@ -5502,8 +5486,7 @@ button.danger-soft {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.ai-send-destination,
-.ai-screenshot-choice {
+.ai-send-destination {
   display: grid;
   gap: 6px;
 }
@@ -5532,20 +5515,45 @@ button.danger-soft {
 
 .ai-send-confirmation .ai-screenshot-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 6px 10px;
+  width: 100%;
+  gap: 12px;
+  padding: 10px 12px;
+  font-weight: 400;
+  text-align: left;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
   cursor: pointer;
 }
 
+.ai-screenshot-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-screenshot-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ai-screenshot-row .ai-screenshot-title span {
+  font-size: 14px;
+}
+
+.ai-screenshot-row .ai-screenshot-hint {
+  margin-left: 32px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
 .ai-screenshot-row input {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   min-height: 0;
   padding: 0;
   margin: 0;
@@ -5553,7 +5561,11 @@ button.danger-soft {
 }
 
 .ai-screenshot-row img {
+  flex: none;
+  width: 160px;
+  height: 100px;
   margin-left: auto;
+  border: 1px solid var(--line-strong);
   object-fit: contain;
 }
 

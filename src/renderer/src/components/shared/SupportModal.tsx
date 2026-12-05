@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
+import { ModalDialog } from './ModalDialog';
 import { X } from 'lucide-react';
 import {
   MAX_SUPPORT_EMAIL_LENGTH,
@@ -23,6 +23,7 @@ export type SupportModalMode = SupportDraftMode;
 interface SupportModalProps {
   mode: SupportModalMode;
   open: boolean;
+  opener?: HTMLElement | null;
   onClose: () => void;
   textSelections?: readonly SupportTextSelection[];
 }
@@ -34,7 +35,7 @@ function titleForMode(mode: SupportModalMode): string {
   return mode === 'feature' ? 'Request a Feature' : 'Report a Bug';
 }
 
-export function SupportModal({ mode, open, onClose, textSelections = noTextSelections }: SupportModalProps) {
+export function SupportModal({ mode, open, onClose, opener, textSelections = noTextSelections }: SupportModalProps) {
   const controller = getSupportDraftController(mode);
   const draft = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -43,10 +44,8 @@ export function SupportModal({ mode, open, onClose, textSelections = noTextSelec
   const [handoffBusy, setHandoffBusy] = useState<'copy' | 'email' | null>(null);
   const handoffInFlight = useRef(false);
   const handoffVersion = useRef(0);
-  const dialogRef = useRef<HTMLElement | null>(null);
   const messageRef = useRef<HTMLTextAreaElement | null>(null);
   const reportRef = useRef<HTMLTextAreaElement | null>(null);
-  const closeRef = useRef(onClose);
   const formId = useId();
 
   const closeAndKeepDraft = (): void => {
@@ -58,16 +57,6 @@ export function SupportModal({ mode, open, onClose, textSelections = noTextSelec
   };
 
   useEffect(() => {
-    closeRef.current = () => {
-      setSelectedIds([]);
-      setSelectionNotice('');
-      handoffVersion.current += 1;
-      setHandoff(null);
-      onClose();
-    };
-  }, [onClose]);
-
-  useEffect(() => {
     // Reopening never overwrites an existing message/email; uninserted choices reset.
     setSelectedIds([]);
     setSelectionNotice('');
@@ -76,40 +65,6 @@ export function SupportModal({ mode, open, onClose, textSelections = noTextSelec
   }, [mode, open, draft.category]);
 
   useEffect(() => { setHandoff(null); }, [draft.message, draft.email]);
-
-  useEffect(() => {
-    if (!open) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    messageRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        closeRef.current();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const elements = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
-        'button, input, textarea, select, [tabindex="0"]'
-      ) ?? []).filter((element) => !element.matches(':disabled') && element.tabIndex >= 0);
-      if (!elements?.length) return;
-      const first = elements[0];
-      const last = elements[elements.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || !dialogRef.current?.contains(active))) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || !dialogRef.current?.contains(active))) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, true);
-      if (previousFocus?.isConnected) previousFocus.focus();
-    };
-  }, [open]);
 
   if (!open) return null;
 
@@ -153,13 +108,13 @@ export function SupportModal({ mode, open, onClose, textSelections = noTextSelec
     if (controller.discard()) onClose();
   };
 
-  return createPortal(
-    <div className="support-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeAndKeepDraft(); }}>
-      <section
-        ref={dialogRef}
+  return (
+      <ModalDialog
         className="support-modal"
-        role="dialog"
-        aria-modal="true"
+        initialFocus={messageRef}
+        opener={opener}
+        onDismiss={closeAndKeepDraft}
+        dismissOnBackdrop
         aria-labelledby={`${formId}-title`}
         aria-describedby={`${formId}-availability`}
         style={{ maxHeight: '90vh', overflowY: 'auto' }}
@@ -247,8 +202,6 @@ export function SupportModal({ mode, open, onClose, textSelections = noTextSelec
           <button className="primary" type="button" disabled={inputDisabled || !canCopy} onClick={() => void handoffReport('copy')}>Copy report</button>
           <button type="button" disabled={inputDisabled} onClick={() => void handoffReport('email')}>Open email app</button>
         </footer>
-      </section>
-    </div>,
-    document.body
+      </ModalDialog>
   );
 }

@@ -33,20 +33,21 @@ export async function testBackupFolderPrompt(): Promise<void> {
     if (!condition) throw new Error(message);
   }
   async function click(label: string): Promise<void> {
-    const button = Array.from(container.querySelectorAll('button')).find(item => item.textContent?.trim() === label);
+    const button = Array.from((prompt() ?? container).querySelectorAll('button')).find(item => item.textContent?.trim() === label);
     check(button, 'Missing button ' + label);
     await act(async () => button.click());
   }
-  const prompt = () => container.querySelector('dialog:modal');
+  const prompt = () => document.querySelector<HTMLDialogElement>('dialog:modal');
   try {
     await launch();
     check(prompt()?.textContent?.includes(defaultPath), 'Fresh profile offers the Documents folder');
     check(prompt()?.textContent?.includes(backupReminder), 'First-run prompt explains Store data loss');
+    check(container.inert, 'Background is inert during first-run backup choice');
     check(prompt()?.contains(document.activeElement), 'Keyboard focus starts inside the modal');
     await click('Change');
     check(prompt()?.textContent?.includes(defaultPath), 'Cancelling folder selection retains the proposal');
     await click('Accept');
-    check(saved === defaultPath && !prompt(), 'Accept saves the default and dismisses the prompt');
+    check(saved === defaultPath && !prompt() && !container.inert, 'Accept saves the default and dismisses the prompt');
     await launch();
     check(!prompt(), 'Configured profile opens without prompting');
     check(container.querySelector('.data-management-row:has(.backup-location-row)')?.textContent?.includes(backupReminder), 'Storage repeats the uninstall warning');

@@ -296,7 +296,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
           setIsSupportModalOpen(true);
         }}
       />
-      <SupportModal mode={supportModalMode} open={isSupportModalOpen} onClose={() => setIsSupportModalOpen(false)} />
+      <SupportModal mode={supportModalMode} opener={supportButtonRef.current} open={isSupportModalOpen} onClose={() => setIsSupportModalOpen(false)} />
       {settings.backupFolderPromptPending && (
         <BackupFolderPrompt defaultPath={settings.defaultAutoBackupDirectoryPath} refresh={refresh} />
       )}

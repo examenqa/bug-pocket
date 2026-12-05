@@ -1,3 +1,4 @@
+import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useEffect, useState } from 'react';
 import type { Attachment } from '../../../shared/types';
 import { Camera, ChevronLeft, ChevronRight, Filter, Gauge, Plus, RefreshCw, Search, X } from 'lucide-react';
@@ -299,8 +300,7 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
         </table>
       </div>
       {spotlight && (
-        <div className="spotlight-backdrop" role="dialog" aria-modal="true" aria-label="Screenshot preview" onClick={() => setSpotlight(null)}>
-          <div className="spotlight-panel" onClick={(event) => event.stopPropagation()}>
+        <ModalDialog className="spotlight-panel" aria-label="Screenshot preview" onDismiss={() => setSpotlight(null)} dismissOnBackdrop>
             <header className="spotlight-header">
               <div>
                 <h2>{spotlight.bugTitle}</h2>
@@ -331,8 +331,7 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
                 <button disabled={spotlight.index === spotlight.attachments.length - 1} onClick={() => showSpotlightIndex(spotlight.index + 1)}>Next <ChevronRight size={16} /></button>
               </div>
             )}
-          </div>
-        </div>
+        </ModalDialog>
       )}
     </section>
   );

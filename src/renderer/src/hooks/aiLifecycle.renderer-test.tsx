@@ -2,6 +2,7 @@ import React, { act, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useAiTriage } from './useAiTriage';
 import { AiSendConfirmationModal } from '../components/shared/AiSendConfirmationModal';
+import { ModalDialog } from '../components/shared/ModalDialog';
 import { AiSettings } from '../components/settings/AiSettings';
 import { verifyConfirmationFocus } from '../pages/bugDetailAi.renderer-test';
 import type { AiByokConfig, AiConfigSaveInput, AiTriageApproval, AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
@@ -167,6 +168,46 @@ async function verifyKeyReplacementAndRetention() {
   passed.push('AI settings clears the replacement field and preserves a saved key on empty save');
  } finally { await act(async () => root.unmount()); container.remove(); }
 }
+async function verifyNestedModals() {
+ const host = document.body.appendChild(document.createElement('div'));
+ const previouslyInert = document.body.appendChild(document.createElement('div'));
+ previouslyInert.inert = true;
+ const root = createRoot(host);
+ function Stack({ nested }: { nested: boolean }) {
+  return <ModalDialog aria-label="Outer"><button>Open details</button>
+   {nested && <ModalDialog aria-label="Busy" role="alertdialog"><p>In progress</p></ModalDialog>}
+  </ModalDialog>;
+ }
+ try {
+  await act(async () => root.render(<Stack nested={false} />));
+  const outer = document.querySelector<HTMLDialogElement>('dialog[aria-label="Outer"]')!;
+  const opener = outer.querySelector('button')!;
+  opener.focus();
+  await act(async () => root.render(<Stack nested />));
+  const inner = document.querySelector<HTMLDialogElement>('dialog[aria-label="Busy"]')!;
+  equal([host.inert, outer.inert, inner.inert], [true, true, false], 'only the top modal can receive input');
+  opener.focus();
+  equal(document.activeElement === inner, true, 'modal without controls retains focus');
+  inner.dispatchEvent(new Event('cancel', { cancelable: true }));
+  equal(inner.matches(':modal'), true, 'progress cannot dismiss itself on Escape');
+  await act(async () => root.render(<Stack nested={false} />));
+  equal([outer.inert, host.inert, document.activeElement === opener], [false, true, true], 'closing inner restores the outer dialog and its opener');
+  document.body.inert = true;
+  await Promise.resolve();
+  equal(outer.inert, true, 'lifecycle pause also suspends the top dialog');
+  document.body.inert = false;
+  await Promise.resolve();
+  equal(outer.inert, false, 'resuming draft input restores the top dialog');
+  await act(async () => root.render(null));
+  equal([host.inert, previouslyInert.inert], [false, true], 'closing restores only prior interactive siblings');
+  passed.push('Shared modals isolate stacked dialogs, protect busy operations and restore background and focus');
+ } finally {
+  document.body.inert = false;
+  await act(async () => root.unmount());
+  host.remove();
+  previouslyInert.remove();
+ }
+}
 async function run(){
  const container=document.createElement('div');document.body.append(container);let root=createRoot(container);
  async function reset(){await act(async()=>root.unmount());root=createRoot(container);pending=[];requests=[];currentTarget=target;toasts=[];dirty=0;cancelled=[];await act(async()=>root.render(<Host/>));}
@@ -188,7 +229,7 @@ async function run(){
   const checkbox = screenshotChoice();
   if (!checkbox) throw new Error('Missing screenshot checkbox');
   const label = checkbox.labels?.[0];
-  if (!label || label.control !== checkbox || label.textContent !== 'Also send the first screenshot') {
+  if (!label || label.control !== checkbox || !label.textContent?.includes('Also send the first screenshot')) {
    throw new Error('Screenshot checkbox must be associated with its visible label');
   }
   await act(async () => label.click());
@@ -271,6 +312,7 @@ async function run(){
  await reset();await start();await act(async()=>shutdown?.());await complete(0,{title:'after shutdown'});equal(current?.title,'original','shutdown ignores late result');equal(api.triaging,false,'shutdown clears busy state');passed.push('shutdown invalidates renderer result before draft flush');
  await reset();await start();const before=dirty;await act(async()=>root.unmount());await complete(0,{title:'unmounted'});equal(dirty,before,'unmount no mutation');equal(cancelled.length,1,'unmount cancels transport');passed.push('unmount cancels AI and blocks late mutation');
  await verifyConfirmationFocus({ ...target, fallbackModels: ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'] }, screenshot, preview, passed);
+ await verifyNestedModals();
  await verifySelectedProviderCredentialRemoval();
  await verifyCredentialRemoval();
  await verifyKeyReplacementAndRetention();
