@@ -19,7 +19,7 @@
     "test:navigation": "node --import tsx --test src/shared/navigation.test.ts",
     "test:workspace-selection": "node --import tsx --test src/main/sync/workspaceSelection.test.ts",
     "test:keep-alive": "node --import tsx --test src/main/sync/keepAlive.test.ts scripts/cloud-sync-startup.test.cjs",
-    "test:capture-display": "node --test scripts/capture-display.test.cjs",
+    "test:capture-display": "node --test scripts/capture-display.test.cjs scripts/capture-overlay.test.cjs",
     "test:invite-token": "node --import tsx --test src/main/sync/inviteToken.test.ts",
     "test:support-feedback": "node --import tsx --test src/main/support/feedbackService.test.ts",
     "test:lifecycle": "node --import tsx --test src/main/lifecycle.test.ts",

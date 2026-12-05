@@ -865,11 +865,16 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
         ...display.bounds,
         show: false,
         frame: false,
-        transparent: true,
+        backgroundColor: '#000000',
+        hasShadow: false,
+        thickFrame: false,
+        movable: false,
+        resizable: false,
         alwaysOnTop: true,
         skipTaskbar: true,
         webPreferences: {
           preload: preloadPath(),
+          backgroundThrottling: false,
           contextIsolation: true,
           nodeIntegration: false,
           sandbox: true,
@@ -897,15 +902,16 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
       closeSnipOverlays();
       return;
     }
-    for (const target of overlays.values()) {
+    // Show the pointer display last so it receives the first keyboard command.
+    const ordered = [...overlays.values()].sort((a, b) =>
+      Number(a.display.id === initialDisplay.id) - Number(b.display.id === initialDisplay.id));
+    for (const target of ordered) {
       target.window.webContents.send('screenshot:source', target.png);
-      target.window.showInactive();
+      target.window.show();
       logCapture('overlay', () => ({
         displayId: target.display.id, source: target.sourceId, requested: target.display.bounds, actual: target.window.getBounds()
       }));
     }
-    const initial = [...overlays.values()].find(overlay => overlay.display.id === initialDisplay.id);
-    initial?.window.focus();
   } catch (error) {
     if (snipOverlays !== overlays) return;
     closeSnipOverlays();

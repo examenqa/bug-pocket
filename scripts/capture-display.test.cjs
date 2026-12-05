@@ -92,12 +92,19 @@ async function exerciseDualMonitorCapture(invoke, invokeFrom, userData) {
   const placed = new Map();
   BrowserWindow.prototype.setBounds = function(bounds) { placed.set(bounds.x, this); };
   let focused;
-  BrowserWindow.prototype.focus = function() { focused = this; };
+  const shown = [];
+  BrowserWindow.prototype.show = function() { shown.push(this); focused = this; };
+  BrowserWindow.prototype.showInactive = () => assert.fail('Every snip surface must show as an input window');
   await invoke('screenshot:start', undefined, null);
   const secondary = placed.get(left.bounds.x);
   const primary = placed.get(right.bounds.x);
   assert.equal(requests, 1);
+  assert.deepEqual(shown, [secondary, primary], 'the pointer display is shown last and receives keyboard input');
   assert.equal(focused, primary);
+  for (const overlay of [primary, secondary]) {
+    assert.equal(overlay.getBackgroundColor().toLowerCase(), '#000000');
+    assert.equal(overlay.webContents.getBackgroundThrottling(), false, 'inactive overlays keep painting');
+  }
   assert.deepEqual(await invokeFrom(primary, 'screenshot:getSource'), entries[0].thumbnail.toPNG());
   assert.deepEqual(await invokeFrom(secondary, 'screenshot:getSource'), entries[1].thumbnail.toPNG());
   assert.equal(await invoke('screenshot:getSource'), null);

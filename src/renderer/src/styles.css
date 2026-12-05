@@ -4090,13 +4090,23 @@ figcaption span {
   font-size: 13px;
 }
 
+html:has(.snip-overlay) {
+  scrollbar-gutter: auto;
+  overflow: hidden;
+}
+
 .snip-overlay {
   position: fixed;
   inset: 0;
   overflow: hidden;
   cursor: crosshair;
+  touch-action: none;
   user-select: none;
   background: #000000;
+}
+
+.snip-overlay > * {
+  pointer-events: none;
 }
 
 .snip-overlay > img {
@@ -4116,8 +4126,8 @@ figcaption span {
 .snip-selection {
   position: absolute;
   border: 2px solid #ffffff;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
-  background: rgba(255, 255, 255, 0.08);
+  outline: 1px solid #23384d;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.42);
 }
 
 .snip-hint {

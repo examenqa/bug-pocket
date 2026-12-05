@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 
+function localPoint(event: React.PointerEvent<HTMLDivElement>) {
+  const bounds = event.currentTarget.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)),
+    y: Math.max(0, Math.min(bounds.height, event.clientY - bounds.top))
+  };
+}
+
 function normalizeRect(startX: number, startY: number, endX: number, endY: number) {
   return {
     left: Math.min(startX, endX),
@@ -22,10 +30,11 @@ function pngBytesToDataUrl(pngBytes: Uint8Array): Promise<string> {
 
 export function SnipOverlay() {
   const [source, setSource] = useState('');
-  const [drag, setDrag] = useState<{ startX: number; startY: number; endX: number; endY: number } | null>(null);
+  const [rect, setRect] = useState<ReturnType<typeof normalizeRect> | null>(null);
   const [isFinishing, setIsFinishing] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
-  const pointerDownRef = useRef(false);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const activePointer = useRef<{ id: number; x: number; y: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,10 +53,11 @@ export function SnipOverlay() {
   }, []);
 
   useEffect(() => {
-    overlayRef.current?.focus();
+    const focusOverlay = () => overlayRef.current?.focus({ preventScroll: true });
+    window.addEventListener('focus', focusOverlay);
+    if (document.hasFocus()) focusOverlay();
+    return () => window.removeEventListener('focus', focusOverlay);
   }, []);
-
-  const rect = drag ? normalizeRect(drag.startX, drag.startY, drag.endX, drag.endY) : null;
 
   const finishFullScreen = async (): Promise<void> => {
     if (!source || isFinishing) return;
@@ -55,67 +65,60 @@ export function SnipOverlay() {
     await window.bugPocket.completeScreenshotCapture(source);
   };
 
-  const finish = async (selection = drag): Promise<void> => {
-    const finalRect = selection ? normalizeRect(selection.startX, selection.startY, selection.endX, selection.endY) : null;
-    if (!source || !finalRect || finalRect.width < 8 || finalRect.height < 8 || isFinishing) return;
+  const finish = async (finalRect: ReturnType<typeof normalizeRect>): Promise<void> => {
+    const image = imageRef.current;
+    const bounds = overlayRef.current?.getBoundingClientRect();
+    if (!image?.naturalWidth || !bounds || finalRect.width < 8 || finalRect.height < 8 || isFinishing) return;
+    const scaleX = image.naturalWidth / bounds.width;
+    const scaleY = image.naturalHeight / bounds.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(finalRect.width * scaleX);
+    canvas.height = Math.round(finalRect.height * scaleY);
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.drawImage(image, finalRect.left * scaleX, finalRect.top * scaleY,
+      finalRect.width * scaleX, finalRect.height * scaleY, 0, 0, canvas.width, canvas.height);
     setIsFinishing(true);
-    const image = new Image();
-    image.onload = async () => {
-      const scaleX = image.naturalWidth / window.innerWidth;
-      const scaleY = image.naturalHeight / window.innerHeight;
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(finalRect.width * scaleX);
-      canvas.height = Math.round(finalRect.height * scaleY);
-      const context = canvas.getContext('2d');
-      context?.drawImage(
-        image,
-        finalRect.left * scaleX,
-        finalRect.top * scaleY,
-        finalRect.width * scaleX,
-        finalRect.height * scaleY,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      );
-      await window.bugPocket.completeScreenshotCapture(canvas.toDataURL('image/png'));
-    };
-    image.src = source;
+    await window.bugPocket.completeScreenshotCapture(canvas.toDataURL('image/png'));
   };
 
-  const updateDragEnd = (clientX: number, clientY: number): void => {
-    setDrag((current) => (current ? { ...current, endX: clientX, endY: clientY } : current));
+  const clearPointer = (pointerId: number) => {
+    if (activePointer.current?.id !== pointerId) return;
+    activePointer.current = null;
+    setRect(null);
   };
 
   return (
     <div
       ref={overlayRef}
       className="snip-overlay"
+      role="region"
+      aria-label="Screenshot selection"
+      aria-describedby="snip-instructions"
       onPointerDown={(event) => {
-        if (isFinishing) return;
-        overlayRef.current?.focus();
-        pointerDownRef.current = true;
+        if (event.button !== 0 || !event.isPrimary || isFinishing) return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+        activePointer.current = { id: event.pointerId, ...localPoint(event) };
         event.currentTarget.setPointerCapture(event.pointerId);
-        setDrag({ startX: event.clientX, startY: event.clientY, endX: event.clientX, endY: event.clientY });
+        setRect(null);
       }}
       onPointerMove={(event) => {
-        if (pointerDownRef.current && drag && !isFinishing) updateDragEnd(event.clientX, event.clientY);
+        const start = activePointer.current;
+        if (!start || start.id !== event.pointerId) return;
+        const end = localPoint(event);
+        setRect(normalizeRect(start.x, start.y, end.x, end.y));
       }}
       onPointerUp={(event) => {
-        const selection = drag ? { ...drag, endX: event.clientX, endY: event.clientY } : null;
-        pointerDownRef.current = false;
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-        if (selection) setDrag(selection);
-        void finish(selection);
+        const start = activePointer.current;
+        if (!start || start.id !== event.pointerId) return;
+        clearPointer(event.pointerId);
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        const end = localPoint(event);
+        void finish(normalizeRect(start.x, start.y, end.x, end.y));
       }}
-      onPointerCancel={(event) => {
-        pointerDownRef.current = false;
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-      }}
+      onPointerCancel={(event) => clearPointer(event.pointerId)}
+      onLostPointerCapture={(event) => clearPointer(event.pointerId)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           void window.bugPocket.cancelScreenshotCapture();
@@ -128,10 +131,11 @@ export function SnipOverlay() {
       }}
       tabIndex={0}
     >
-      {source && <img src={source} />}
-      <div className="snip-dim" />
-      {rect && <div className="snip-selection" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />}
-      <div className="snip-hint">
+      {source && <img ref={imageRef} src={source} alt="" draggable={false} />}
+      {rect?.width && rect.height
+        ? <div className="snip-selection" style={rect} />
+        : <div className="snip-dim" />}
+      <div className="snip-hint" id="snip-instructions">
         Drag to capture area.
         <span><kbd>Alt+C</kbd> captures full screen.</span>
         <span><kbd>Esc</kbd> cancels.</span>
