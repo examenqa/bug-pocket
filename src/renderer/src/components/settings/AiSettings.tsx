@@ -209,13 +209,6 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
   }, []);
 
   useEffect(() => {
-    const textarea = promptTextareaRef.current;
-    if (!textarea) return;
-    textarea.style.height = 'auto';
-    textarea.style.height = `${textarea.scrollHeight}px`;
-  }, [customSystemPrompt]);
-
-  useEffect(() => {
     if (!isEditingPrompt) return;
     window.setTimeout(() => promptTextareaRef.current?.focus(), 0);
   }, [isEditingPrompt]);
@@ -320,7 +313,7 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
 
         <div className="ai-prompt-field">
           <div className="ai-api-key-label-row">
-            <label htmlFor="ai-api-key-input">API key {hasApiKey && <em>saved for {provider}</em>}</label>
+            <label htmlFor="ai-api-key-input">API key {hasApiKey && <em>✓ Key saved</em>}</label>
             {provider === 'Gemini' && (
               <span className="settings-helper ai-api-key-helper">
                 Get a free API key from{' '}
@@ -331,21 +324,27 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
               </span>
             )}
           </div>
-          <input
-            id="ai-api-key-input"
-            type="password"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-            placeholder={hasApiKey ? '••••••••' : 'Paste your API key'}
-            disabled={saving || !mutationReady}
-          />
+          <div className="ai-key-controls">
+            <input
+              id="ai-api-key-input"
+              type="password"
+              value={apiKey}
+              autoComplete="off"
+              onChange={(event) => setApiKey(event.target.value)}
+              placeholder={hasApiKey ? 'Key saved. Paste a new key to replace it.' : 'Paste your API key'}
+              disabled={saving || !mutationReady}
+            />
+            <button type="button" disabled={saving || !mutationReady || !hasApiKey} onClick={() => {
+              if (window.confirm(`Clear the saved ${provider} API key from this PC?`)) void saveConfig(true);
+            }}>Clear Key</button>
+          </div>
         </div>
 
         <div className="settings-warning ai-privacy-warning">⚠️ Privacy Notice: If you are using a Free Tier Gemini key, Google's Terms of Service allow them to log and review your inputs (including screenshots and bug text) for model training. Do not use a Free Tier key for confidential, proprietary, or unreleased company data.</div>
 
-        <label className="ai-prompt-field ai-system-prompt-field">
+        <div className="ai-prompt-field ai-system-prompt-field">
           <span className="ai-prompt-label-row">
-            Custom System Prompt
+            <label htmlFor="ai-system-prompt">Custom System Prompt</label>
             <span className="ai-prompt-button-group">
               <button className="ai-prompt-action-button" type="button" disabled={saving || !mutationReady} onClick={resetPrompt}>Reset to Default</button>
               {!isEditingPrompt ? (
@@ -359,6 +358,8 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
             </span>
           </span>
           <textarea
+            id="ai-system-prompt"
+            rows={7}
             ref={promptTextareaRef}
             value={customSystemPrompt}
             onChange={(event) => setCustomSystemPrompt(event.target.value)}
@@ -368,13 +369,12 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
             className={!isEditingPrompt ? 'readonly' : ''}
             placeholder="Return only the strict JSON object."
           />
-        </label>
+        </div>
 
         <div className="sync-action-row">
           <button className="primary" type="button" disabled={saving || !mutationReady} onClick={() => void saveConfig(false)}>{saving ? 'Saving...' : 'Save AI Settings'}</button>
-          <button type="button" disabled={saving || !mutationReady || !hasApiKey} onClick={() => void saveConfig(true)}>Clear Key</button>
-          {status && <span className="sync-test-result success">{status}</span>}
-          {error && <span className="sync-test-result warning">{error}</span>}
+          {status && <span className="sync-test-result success" role="status">{status}</span>}
+          {error && <span className="sync-test-result warning" role="alert">{error}</span>}
         </div>
       </div>
     </div>

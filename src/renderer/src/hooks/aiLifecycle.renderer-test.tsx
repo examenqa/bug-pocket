@@ -54,6 +54,7 @@ async function verifySelectedProviderCredentialRemoval() {
  const calls: AiConfigSaveInput[] = []; let refreshes = 0;
  window.bugPocket = { onSettingsChanged: () => () => {}, getSettings: async () => settings, getAiConfig: async () => ({ ...saved, configuredProviders: { ...saved.configuredProviders } }), saveAiConfig: async (input: AiConfigSaveInput) => { calls.push(input); saved.configuredProviders = { ...saved.configuredProviders, [input.provider]: false }; return { ...saved, configuredProviders: { ...saved.configuredProviders } }; } } as unknown as typeof window.bugPocket;
  const root = createRoot(container);
+ const originalConfirm = window.confirm;
  try {
   await act(async () => root.render(<AiSettings mutationReady refresh={async () => { refreshes++; }} />));
   const provider = container.querySelector('select')!;
@@ -62,6 +63,9 @@ async function verifySelectedProviderCredentialRemoval() {
   const inputs = container.querySelectorAll<HTMLInputElement>('.ai-processing-grid input');
   const prompt = container.querySelector('textarea')!;
   const key = container.querySelector<HTMLInputElement>('#ai-api-key-input')!;
+  equal(key.value, '', 'saved key is never populated');
+  equal(key.placeholder, 'Key saved. Paste a new key to replace it.', 'replacement hint');
+  equal(container.textContent?.includes('✓ Key saved'), true, 'saved status remains visible');
   const button = (text: string) => Array.from(container.querySelectorAll('button')).find(item => item.textContent === text)!;
   await act(async () => button('Edit Context').click());
   await act(async () => {
@@ -71,6 +75,11 @@ async function verifySelectedProviderCredentialRemoval() {
    setValue.call(key, 'discard-this-unsaved-key'); key.dispatchEvent(new Event('input', { bubbles: true }));
    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(prompt, 'unsaved prompt'); prompt.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  window.confirm = message => { equal(message, 'Clear the saved Gemini API key from this PC?', 'confirmation identifies the provider'); return false; };
+  await act(async () => button('Clear Key').click());
+  equal(calls.length, 0, 'declining clear keeps the saved key');
+  equal(key.value, 'discard-this-unsaved-key', 'declining clear preserves the draft key');
+  window.confirm = () => true;
   await act(async () => button('Clear Key').click());
   equal(provider.value, 'Gemini', 'clear preserves the selected provider instead of jumping to the persisted provider');
   equal(inputs[0].value, 'https://generativelanguage.googleapis.com/v1beta/openai', 'clear preserves the Gemini endpoint');
@@ -86,7 +95,7 @@ async function verifySelectedProviderCredentialRemoval() {
   await act(async () => button('Cancel').click());
   equal(prompt.value, original.customSystemPrompt, 'clear preserves the pre-edit prompt for Cancel');
   passed.push('AI settings clears a different provider key without replacing selection or unsaved nonsecret fields');
- } finally { await act(async () => root.unmount()); container.remove(); }
+ } finally { window.confirm = originalConfirm; await act(async () => root.unmount()); container.remove(); }
 }
 async function verifyCredentialRemoval() {
  const container = document.createElement('div'); document.body.append(container);
@@ -104,7 +113,11 @@ async function verifyCredentialRemoval() {
    });
    const clear = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Clear'));
    if (!clear || clear.disabled) throw new Error('Credential removal must remain available');
-   await act(async () => clear.click());
+   const originalConfirm = window.confirm;
+   try {
+    window.confirm = () => true;
+    await act(async () => clear.click());
+   } finally { window.confirm = originalConfirm; }
    equal(calls.length, 1, 'clear reaches main process despite invalid fields');
    equal(calls[0].apiKeyOperation, { action: 'clear' }, 'explicit clear operation');
    equal(calls[0].baseUrl, '', 'clear omits irrelevant endpoint edits');
@@ -118,6 +131,40 @@ async function verifyCredentialRemoval() {
   } finally { await act(async () => root.unmount()); }
  }
  container.remove();
+}
+
+async function verifyKeyReplacementAndRetention() {
+ const container = document.createElement('div');
+ document.body.append(container);
+ const root = createRoot(container);
+ const config: AiByokConfig = {
+  provider: 'Gemini', baseUrl: '', modelId: 'test-model', customSystemPrompt: '', hasApiKey: false,
+  configuredProviders: { Gemini: false, OpenAI: false, Grok: false, OpenRouter: false, 'Custom/Local': false }
+ };
+ const operations: AiConfigSaveInput['apiKeyOperation'][] = [];
+ window.bugPocket = {
+  ...window.bugPocket, getAiConfig: async () => config,
+  saveAiConfig: async input => {
+   operations.push(input.apiKeyOperation);
+   if (input.apiKeyOperation?.action === 'replace') config.hasApiKey = config.configuredProviders.Gemini = true;
+   return config;
+  }
+ };
+ try {
+  await act(async () => root.render(<AiSettings mutationReady refresh={async () => {}} />));
+  const field = container.querySelector<HTMLInputElement>('#ai-api-key-input')!;
+  const save = Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Save AI Settings')!;
+  await act(async () => {
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'synthetic-replacement');
+   field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => save.click());
+  equal(field.value, '', 'replacement is discarded after save');
+  equal(container.textContent?.includes('✓ Key saved'), true, 'saved indicator appears after replace');
+  await act(async () => save.click());
+  equal(operations, [{ action: 'replace', value: 'synthetic-replacement' }, undefined], 'empty field retains existing key');
+  passed.push('AI settings clears the replacement field and preserves a saved key on empty save');
+ } finally { await act(async () => root.unmount()); container.remove(); }
 }
 async function run(){
  const container=document.createElement('div');document.body.append(container);let root=createRoot(container);
@@ -214,5 +261,6 @@ async function run(){
  await verifyConfirmationFocus(target, passed);
  await verifySelectedProviderCredentialRemoval();
  await verifyCredentialRemoval();
+ await verifyKeyReplacementAndRetention();
 }
 void run().then(()=>{window.aiLifecycleResult={passed};}).catch(error=>{window.aiLifecycleResult={passed,error:error.stack||String(error)};});
