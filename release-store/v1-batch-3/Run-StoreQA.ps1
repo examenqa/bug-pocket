@@ -1,4 +1,9 @@
 # Run in a fresh PowerShell process on the interactive BugPocketQA desktop.
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$ConfigPath
+)
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ([Security.Principal.WindowsIdentity]::GetCurrent().Name -ine 'AMIGO\BugPocketQA' -or
@@ -19,8 +24,7 @@ $output = Join-Path $run 'package'
 $builder = Join-Path $source 'node_modules\electron-builder\out\cli\cli.js'
 $node = 'C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\node.exe'
 $sdk = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64'
-$nativeConfig = 'C:\Users\BugPocketQA\BugPocket-exa66-sqlite13-20261117-cd6d931a\batch-config.json'
-$buildEnv = (Get-Content -LiteralPath $nativeConfig -Raw | ConvertFrom-Json).env
+$buildEnv = (Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json).env
 $runtimeReceipt = Join-Path $runtimeSeed 'evidence\prepared-inputs.json'
 $batch = Get-Content -LiteralPath (Join-Path $candidate 'evidence\batch-inputs.json') -Raw | ConvertFrom-Json
 $electronVersion = '45.6.1'
