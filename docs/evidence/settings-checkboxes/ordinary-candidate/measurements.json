@@ -1,0 +1,358 @@
+{
+  "context": "Intermediate evidence from the ordinary Electron app using an isolated profile and synthetic local report.",
+  "baseline": "Retained application output from qa-a14c8b07ada1, loaded by the ordinary app.",
+  "candidate": "Current production renderer loaded by the same ordinary app. A fresh sample profile was used for each scale.",
+  "settings": "Global Shortcuts, Capture Preferences and Startup are sections on Settings > Workspace & Hotkeys. The latter two images are captures of their respective cards.",
+  "results": [
+    {
+      "view": "global-shortcuts",
+      "deviceScaleFactor": 1,
+      "screenshot": "global-shortcuts-100.png",
+      "pixelSize": [
+        1164,
+        721
+      ],
+      "baseline": {
+        "w": 13,
+        "h": 13,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": true
+      },
+      "candidate": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "1px",
+          "1px",
+          "1px",
+          "1px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "capture-preferences",
+      "deviceScaleFactor": 1,
+      "screenshot": "capture-preferences-100.png",
+      "pixelSize": [
+        424,
+        129
+      ],
+      "baseline": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": true
+      },
+      "candidate": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "1px",
+          "1px",
+          "1px",
+          "1px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "startup",
+      "deviceScaleFactor": 1,
+      "screenshot": "startup-100.png",
+      "pixelSize": [
+        424,
+        129
+      ],
+      "baseline": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": true
+      },
+      "candidate": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "1px",
+          "1px",
+          "1px",
+          "1px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "ai-confirmation",
+      "deviceScaleFactor": 1,
+      "screenshot": "ai-confirmation-100.png",
+      "pixelSize": [
+        1164,
+        721
+      ],
+      "baseline": {
+        "w": 20,
+        "h": 20,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": true
+      },
+      "candidate": {
+        "w": 20,
+        "h": 20,
+        "border": [
+          "1px",
+          "1px",
+          "1px",
+          "1px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "support-selection",
+      "deviceScaleFactor": 1,
+      "screenshot": "support-selection-100.png",
+      "pixelSize": [
+        1164,
+        721
+      ],
+      "baseline": {
+        "w": 383,
+        "h": 38,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": false
+      },
+      "candidate": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "1px",
+          "1px",
+          "1px",
+          "1px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "global-shortcuts",
+      "deviceScaleFactor": 1.5,
+      "screenshot": "global-shortcuts-150.png",
+      "pixelSize": [
+        1755,
+        993
+      ],
+      "baseline": {
+        "w": 13,
+        "h": 13,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": true
+      },
+      "candidate": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "0.666667px",
+          "0.666667px",
+          "0.666667px",
+          "0.666667px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "capture-preferences",
+      "deviceScaleFactor": 1.5,
+      "screenshot": "capture-preferences-150.png",
+      "pixelSize": [
+        644,
+        192
+      ],
+      "baseline": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": true
+      },
+      "candidate": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "0.666667px",
+          "0.666667px",
+          "0.666667px",
+          "0.666667px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "startup",
+      "deviceScaleFactor": 1.5,
+      "screenshot": "startup-150.png",
+      "pixelSize": [
+        642,
+        192
+      ],
+      "baseline": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": true
+      },
+      "candidate": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "0.666667px",
+          "0.666667px",
+          "0.666667px",
+          "0.666667px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "ai-confirmation",
+      "deviceScaleFactor": 1.5,
+      "screenshot": "ai-confirmation-150.png",
+      "pixelSize": [
+        1755,
+        993
+      ],
+      "baseline": {
+        "w": 20,
+        "h": 20,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": true
+      },
+      "candidate": {
+        "w": 20,
+        "h": 20,
+        "border": [
+          "0.666667px",
+          "0.666667px",
+          "0.666667px",
+          "0.666667px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    },
+    {
+      "view": "support-selection",
+      "deviceScaleFactor": 1.5,
+      "screenshot": "support-selection-150.png",
+      "pixelSize": [
+        1755,
+        993
+      ],
+      "baseline": {
+        "w": 383.66668701171875,
+        "h": 38,
+        "border": [
+          "0px",
+          "0px",
+          "0px",
+          "0px"
+        ],
+        "style": "none",
+        "appearance": "auto",
+        "contained": false
+      },
+      "candidate": {
+        "w": 16,
+        "h": 16,
+        "border": [
+          "0.666667px",
+          "0.666667px",
+          "0.666667px",
+          "0.666667px"
+        ],
+        "style": "solid",
+        "appearance": "none",
+        "contained": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,345 @@
+EXA-66 — 5 December 2026 runtime verification
+
+Electron 45.6.1 win32-x64 reports Chromium 156.0.8078.129, Node 24.23.0,
+V8 15.6.75.95-electron.3a67486a9f260d90 and NODE_MODULE_VERSION 150, the
+same module ABI as 45.3.3. The rebuilt better-sqlite3 13.2.0 returned 42
+from an in-memory query. The rebuilt Store startup bridge loaded and returned
+package_identity_unavailable for activation() and read() outside AppX.
+The measured runtime versions, native load paths and hashes are retained under
+release-store/v1-electron-45-6/evidence/.
+
+Historical trials
+
+EXA-66 — Electron 45.3.3 source preparation
+17 November 2026, Asia/Calcutta
+
+Latest result: the 26 November 2026 task-only Store build and installed FFmpeg
+source-export trial passed; see the final addendum. Earlier authorization text
+is historical. This completed exception does not authorize further runtime work,
+public application distribution, Store submission or debugger work.
+
+Current decision and authorization
+Bounded source qualification supports preparing Electron 45.3.3; this is not whole-runtime or release clearance. See the 17 November addendum in docs/store-appx-packaging.txt for primary references, exact scope and remaining gates.
+Only source edits and the inspected, relevant host-only syntax/fixture checks are authorized now. No runtime/header/executable acquisition, dependency installation/lifecycle, Electron/addon/application execution, native compilation, build/package/sign/install, startup mutation, commit/push/PR/Linear change or external message is authorized. Both direct-send paths remain disabled and Slack paused.
+
+Current source identity
+Account/profile: AMIGO\BugPocketQA / C:\Users\BugPocketQA.
+Worktree: C:\MyApps\BugPocket-exa66-45-2-1
+Origin: https://github.com/examenqa/bug-pocket.git
+Branch: codex/exa-66-electron-45-2-1
+Starting HEAD: 2e08cd0ca653ff04202c0281f0ef5336a4fb0dfb
+Prepared pin: 45.3.3. All other dependency pins and root application version 0.9.9 remain unchanged. No install occurred; changes remain unstaged and uncommitted. Do not recreate, rename or reset this worktree.
+
+Accepted 45.2.1 native milestone — historical, not candidate acceptance
+C:\Users\BugPocketQA\BugPocket-native-retry-20261117-9f41e2a8\RESULT.txt records PASS: one Electron launch, one addon load, one activation() and one read(), expected unpackaged package_identity_unavailable responses, normal exits and held-handle closure before trial-profile cleanup. The measured tuple was 45.2.1 / Chromium 156.0.8078.75 / Node 24.22.1 / V8 15.6.75.25-electron.0 / ABI 150 / win32 / x64. That loading allowance is consumed. It establishes neither 45.3.3 loading nor installed startup acceptance.
+
+Historical harness implementation identity — 3 November 2026
+Baseline C:\MyApps\BugPocket at 4591ea3bad306bc520c6ea07fa892f69ddfb9bd2.
+Source aggregate 8470c78069ce20550cbabf902d7e4db82c3c15811c340fdc293eff4a28413574; 243 tracked files.
+The earlier host results below keep their original source/date scope. Every candidate 45.3.3 runtime stage below remains NOT RUN and needs separate bounded authority.
+
+Historical 3 November host checks — PASSED
+These checks used the existing portable Node 24.22.1 on Windows x64:
+$node='C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\node.exe'
+$work='C:\MyApps\BugPocket-exa66-45-2-1'
+$review='C:\MyApps\BugPocket-compliance-evidence\EXA-66\20261103-harness-implementation-073505'
+$env:TEMP=Join-Path $review 'scratch'
+$env:TMP=$env:TEMP
+$env:BUG_POCKET_HOST_TEST_ROOT=$env:TEMP
+Set-Location -LiteralPath $work
+# --check was run for all12 changed/new CJS files, including the five test files:
+& $node --check scripts/test-runtime-storage-recovery.cjs
+# Exact focused suite; no native imports/app/socket/process launches in fixtures:
+& $node --test --test-isolation=none --test-reporter=tap scripts/runtime-compatibility-driver.test.cjs scripts/validation-process-lifecycle.test.cjs scripts/test-toolchain-startup.test.cjs scripts/validation-paths.test.cjs scripts/test-runtime-storage-recovery.test.cjs
+
+The final combined suite passed 115 tests, with 0 failures, 0 cancellations and 0 skips: 12 unchanged accepted driver regressions, 35 lifecycle/smoke tests, 18 startup tests, 26 path/identity/compatibility tests and 24 storage-recovery tests.
+Use --test-isolation=none to avoid Node test-worker children. Set BUG_POCKET_HOST_TEST_ROOT explicitly. The initial combined attempt omitted that variable and failed during path-test setup; its output is preserved separately. An earlier plain --test attempt encountered sandbox spawn EPERM. No application launched in either attempt.
+Exact commands, outputs, host versions and raw file identities are in the external review directory. Component success messages produced by synthetic fixtures are host-test output, not real runtime/native acceptance.
+
+Implemented lifecycle behavior
+Smoke and normal-startup profiles are deleted only after confirmed process closure. A directly spawned process must emit ChildProcess close. An exit event, success marker, successful kill request or fixed delay is insufficient.
+For npm dev/start, the paused pre-import inspector identifies the actual Electron PID and executable. A Windows process-handle observer opens and holds that process handle before execution resumes. Cleanup requires matching WaitForExit proof and observer close, plus an independent npm-wrapper close. Missing, failed, late or mismatched ownership proof retains the profile.
+A surviving npm/Vite launcher may be terminated during routine cleanup only after its owned Electron process closed normally with confirmed handle proof. The launcher must still close. Forced, abnormal or unknown Electron termination is a failure.
+Teardown is bounded: defaults are 5 seconds for the graceful request/wait and 5 seconds for termination confirmation. Profiles are retained when process closure is uncertain. After closure, cleanup makes at most four attempts for known transient lock errors, with 100/200/300 ms waits and a fresh ownership check before each attempt.
+The first failure is preserved. Termination, evidence, fixture-restoration and cleanup errors are appended as diagnostics. Late pipe/graceful-response errors also remain diagnostics. Startup CDP connection, commands and quit-response settlement are bounded. Existing smoke assertions and startup security, IPC, preload and HMR assertions are preserved.
+The Windows handle observer reads control input through an explicit IO.StreamReader over OpenStandardInput, avoiding the blocking SyncTextReader ReadLineAsync path. The real observer and default Windows reparse-attribute subprocess are NOT RUN. Host tests use injected fixtures.
+
+Runtime prerequisites — NOT RUN
+Review the implementation and patch, then obtain separate authorization for official binary/header acquisition, isolated dependency installation/rebuild, real application launches, full tests, build/unpacked validation and synthetic OS integration checks.
+Use a preprovisioned disposable Windows account/VM with existing Node 24.22.1, npm 11.19.1 and configured MSVC, Python and Windows SDK. Native rebuild 4.2.1 writes to os.homedir()/.electron-gyp and its rebuild cache. Explicit npm/Electron/builder cache variables do not isolate those paths. Do not repurpose HOME or silently write to the owner's native caches.
+Preserve builder 26.18.1, rebuild 4.2.1, node-abi 4.40.0, electron-vite 6.0.0/Vite 6.4.5, SQLite 12.11.1 and the current source security, preload, unpacking and asset hooks.
+Require an interactive desktop, real available Windows safeStorage, fresh synthetic profiles and no .env files or real account/provider credentials. The required OS matrix remains Windows 10 22H2/build 19045 x64, older Windows 11 and current Windows 11. These are validation targets, not a proven installation floor.
+Before execution, refresh only new or materially changed official advisory/support evidence. Preserve the accepted 56-question totals: 45.2.1 = 55 fixes/1 exclusion/0 unresolved; 43.8.6 = 41/7/8. The named lifetime fix and new 76026 exclusion remain separate. Do not reopen unchanged accepted source, AI or notices reviews.
+
+Future session setup — NOT RUN
+Choose a unique external execution root. Precreate the profile/evidence parents and stop if the chosen destination already exists. Review the successor's existing identity and changes before continuing.
+$node='C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\node.exe'
+$npm='C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\npm.cmd'
+$work='C:\MyApps\BugPocket-exa66-45-2-1'
+$packet='C:\MyApps\BugPocket-compliance-evidence\EXA-66\20261103-runtime-decision-packet'
+# The immutable packet probes assert 45.2.1. During separately authorized trial
+# preparation, make reviewed candidate copies outside the packet; update only
+# their runtime tuple and native-probe manifest pin to the current EXPECTED_VERSIONS.
+# Set candidateVersionProbe/candidateNativeProbe to those absolute reviewed paths.
+# They are prerequisites, not prepared or authorized executable inputs in this pass.
+foreach ($probe in @($candidateVersionProbe,$candidateNativeProbe)) {
+ if (-not $probe -or -not [IO.Path]::IsPathFullyQualified($probe) -or -not (Test-Path -LiteralPath $probe -PathType Leaf)) {
+  throw 'Missing reviewed 45.3.3 probe source; stop before any runtime launch.'
+ }
+}
+# Do not edit historical packet sources or bypass their old assertions.
+$execution='C:\MyApps\BugPocket-compliance-evidence\EXA-66\runtime-execution-45.3.3-'+[DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')
+# Create this unique external root explicitly; precreate profiles/evidenceparents.
+New-Item -ItemType Directory -Path $execution | Out-Null
+foreach($name in @('profiles','scratch','logs','downloads','npm-cache','electron-cache','builder-cache')){
+ New-Item -ItemType Directory -Path (Join-Path $execution $name) | Out-Null
+}
+$env:PATH=(Split-Path $node -Parent)+';'+$env:PATH
+$env:TEMP=Join-Path $execution 'scratch'
+$env:TMP=$env:TEMP
+$env:npm_config_cache=Join-Path $execution 'npm-cache'
+$env:ELECTRON_CACHE=Join-Path $execution 'electron-cache'
+$env:ELECTRON_BUILDER_CACHE=Join-Path $execution 'builder-cache'
+# Reject inherited ELECTRON_RUN_AS_NODE,override/mirror/customdir and old-writer variables.
+# Verify current successorHEAD/branch and review every existing unstaged difference.
+# Record Windows edition,DisplayVersion,build,UBR,x64,desktop,DPI and display layout.
+# Do not overwrite existing evidence files; choose fresh filenames on each attempt.
+function RunChecked([string]$program,[string[]]$commandArgs,[string]$logName){
+ & $program @commandArgs 2>&1 | Tee-Object -FilePath (Join-Path $execution ('logs\'+$logName))
+ if($LASTEXITCODE -ne 0){throw ('Stop after '+$logName+'; exit '+$LASTEXITCODE)}
+}
+
+1. Official acquisition and byte verification — NOT RUN
+Reuse the immutable decision packet's verification method, with the candidate identities below. Its 45.2.1 identities and probe assertions remain historical and must not be executed as 45.3.3 assertions.
+Required annotated tag: e9a1ea57de59022e94ffb8f786f54d1054383822
+Required commit: 6bfc23bf15e7b4ddc76fe6b2c3145418ce79aea4
+Official runtime ZIP:
+https://github.com/electron/electron/releases/download/v45.3.3/electron-v45.3.3-win32-x64.zip
+Asset ID: 748614127
+Size: 158325836 bytes
+SHA256: 49dd2d3875944f08de03d34595cd30093c588b9edcabb41a0ac481028a3a5a8a
+Official SHASUMS256.txt:
+https://github.com/electron/electron/releases/download/v45.3.3/SHASUMS256.txt
+SHA256: b30d65bd556586f36d799dc4d04ea9d69065f94730896f36d2a8a87f6512afb6
+Verify current publisher metadata, exact downloaded byte counts/SHA256 and the runtime checksum line. Stop on any changed tag, artifact or digest. Do not substitute another runtime version.
+
+2. Stage dependencies, verified distribution and measured versions — NOT RUN
+Set-Location -LiteralPath $work
+RunChecked $npm @('ci','--ignore-scripts','--no-audit','--no-fund') 'npm-ci-staged.log'
+# Do not require('electron')/runpostinstall/builder before the verified distribution exists:
+# the npm wrapper can automatically download if missing.
+$zip=Join-Path $execution 'downloads\electron-v45.3.3-win32-x64.zip'
+$checksums=Join-Path $execution 'downloads\SHASUMS256.txt'
+$dist=Join-Path $work 'node_modules\electron\dist'
+# Require $dist absent; if it exists, inspect rather than delete/overwrite.
+Expand-Archive -LiteralPath $zip -DestinationPath $dist
+[IO.File]::WriteAllText((Join-Path $work 'node_modules\electron\path.txt'),'electron.exe',[Text.UTF8Encoding]::new($false))
+$electron=Join-Path $dist 'electron.exe'
+$verification=Join-Path $execution 'runtime-verification.json'
+# After all official byte checks, write the exact implemented schema:
+$verified=[ordered]@{
+ schemaVersion=1
+ runtime=@{electron='45.3.3';platform='win32';arch='x64';commit='6bfc23bf15e7b4ddc76fe6b2c3145418ce79aea4'}
+ archive=@{path=$zip;sha256='49dd2d3875944f08de03d34595cd30093c588b9edcabb41a0ac481028a3a5a8a';size=158325836;assetId=748614127;url='https://github.com/electron/electron/releases/download/v45.3.3/electron-v45.3.3-win32-x64.zip'}
+ checksums=@{path=$checksums;sha256='b30d65bd556586f36d799dc4d04ea9d69065f94730896f36d2a8a87f6512afb6'}
+ executable=@{path=$electron;sha256=(Get-FileHash -LiteralPath $electron -Algorithm SHA256).Hash.ToLowerInvariant();size=(Get-Item -LiteralPath $electron).Length}
+}
+$verified|ConvertTo-Json -Depth 10|Set-Content -LiteralPath $verification
+# The runners rehash actual ZIP/checksum/exe and compare electron.exe bytes to its
+# official ZIP entry; arbitrary JSON hash claims are insufficient. Reader is ZIP32
+# only and rejects split/encrypted/ZIP64/unsupported/malformed inputs. Actual artifact
+# reading is NOT RUN now; unsupported format stops for review, never bypass verification.
+$env:ELECTRON_RUN_AS_NODE='1'
+try {RunChecked $electron @($candidateVersionProbe,('--output='+$execution+'\versions.json')) 'versions.log'}
+finally {Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue}
+# Require measured45.3.3/Chromium156.0.8078.100/Node24.22.3/V815.6.75.57-electron.0/ABI150/win32/x64 BEFORE rebuild.
+RunChecked $npm @('rebuild','esbuild','electron-winstaller','--foreground-scripts','--no-audit','--no-fund') 'dependency-lifecycles.log'
+RunChecked $npm @('run','postinstall') 'native-postinstall.log'
+
+The implemented verifier checks actual archive, checksum-text and executable bytes. It compares electron.exe with its entry in the verified official ZIP; a hash asserted only in JSON is insufficient. It supplies no additional signature assurance.
+The reader supports ZIP32 only. Split, encrypted, ZIP64, unsupported or malformed input stops verification for review. Do not bypass verification to handle an unsupported format. The real official archive has not been downloaded or parsed in this implementation pass.
+Before rebuilding native dependencies, require measured Electron 45.3.3, Chromium 156.0.8078.100, Node 24.22.3, V8 15.6.75.57-electron.0, ABI 150, win32 and x64.
+
+3. Native rebuild/loading — NOT RUN
+RunChecked (Join-Path $work 'node_modules\.bin\electron-rebuild.cmd') @('--version','45.3.3','--arch','x64','--force','--only','better-sqlite3','--build-from-source') 'sqlite-rebuild.log'
+$env:ELECTRON_RUN_AS_NODE='1'
+try {RunChecked $electron @($candidateNativeProbe,$work,('--output='+$execution+'\native.json')) 'native.log'}
+finally {Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue}
+Require real native loading, SQL, integrity_check and the measured SQLite library version. Never load the Electron ABI 150 binding in host Node. Do not force an ABI, copy old bindings, change SQLite/toolchain pins or silently use another Electron version.
+
+4. Fresh required tests/build/unpacked/normal startup — NOT RUN
+RunChecked $npm @('run','test') 'full-tests.log'
+RunChecked $npm @('run','build') 'build.log'
+RunChecked (Join-Path $work 'node_modules\.bin\electron-builder.cmd') @('--win','--x64','--dir',('-c.electronDist='+$dist)) 'unpacked-build.log'
+# Verify both asarUnpack patterns and actual resources/app.asar.unpacked/node_modules/better-sqlite3/build/Release/better_sqlite3.node.
+# Compare source/packaged native bytes; if builder rebuilt differently stop, inspect/re-measure, do not bypass.
+# Compare unchanged runtime DLL/resources to verifieddist. Icon-edited packagedEXE may differ; record its hash and measure versions.
+RunChecked $npm @('run','test:packaged-smoke') 'unpacked-smoke.log'
+RunChecked $npm @('run','test:toolchain-startup','--',('--output='+$execution+'\normal-startup.json')) 'normal-startup.log'
+These commands decompose test:packaged-smoke:build so packaging uses the verified electronDist. Do not report that the unmodified alias ran.
+Normal startup records real dev/start/unpacked preload isolation, accepted secure IPC, invalid-IPC rejection, CSP/navigation/window denial, SQLite, HMR restoration and measured versions. Startup registry writes are intercepted. Actual installed/logon behavior remains a separate gate. Component smoke does not establish normal application IPC acceptance.
+Smoke/startup now require confirmed closure. On uncertainty they retain profiles and report their paths. Record every failure and diagnostic, not only success markers.
+
+5. Implemented same45 component runner — NOT RUN
+RunChecked $node @('scripts/runtime-compatibility.cjs',('--profile-root='+$execution+'\profiles'),('--evidence='+$execution+'\components.json'),('--electron='+$electron),('--verification='+$verification)) 'components.log'
+Both persistence phases use exactly the same verified executable/hash and a fresh owned profile. There is no old-writer option. Record actual versions, ABI, native binding, SQLite, PIDs, output, closure and the unseeded reader result.
+The profile/evidence parents must already exist. Evidence must be a fresh file outside profileRoot. Destinations inside the repository, any Git checkout, OneDrive or system Temp are rejected, as are linked, reparse, escaping and hard-linked paths. The ownership marker, token and tree are rechecked before writes or deletion. Retain profiles on uncertain closure or cleanup failure.
+
+6. Implemented normal-startup storage-recovery runner — NOT RUN
+RunChecked $node @('scripts/test-runtime-storage-recovery.cjs',('--profile-root='+$execution+'\profiles'),('--evidence='+$execution+'\storage-recovery.json'),('--electron='+$electron),('--verification='+$verification),'--modes=start,packaged') 'storage-recovery.log'
+Only start and packaged modes are supported; both run by default. Each mode uses three separate processes, with confirmed closure between phases:
+- Seed: normal app startup with real available safeStorage. The actual current-source database/SafeStorageAdapter/BYOK fixture writes synthetic credentials only.
+- Unavailable: pre-import injection makes safeStorage unavailable. An exact showErrorBox interceptor captures the expected error and returns immediately, allowing the real production catch/app.quit path to run without opening a native modal. A constructor barrier rejects any attempted SQLite open. Encryption/decryption attempts are counted and rejected. The real 10-second production availability deadline is preserved. Automation is bounded by a 35-second phase wait, 60-second inspector timeout, 20-second CDP commands, 1-second quit response and 5-second termination confirmation.
+- Recovery: a new normal startup restores real storage. The reader does not write, seed or repair keys. Require the same primary session/BYOK ciphertext hashes and decrypted values.
+
+Compare raw SQLite/WAL/SHM snapshots before and after the unavailable phase. Electron logs/preferences may change; do not claim byte identity for the entire profile.
+Transient adapter unavailability must throw before decryption and retain ciphertext. During the seed phase only, decryption failure for a distinct disposable key must expire that key while preserving the primary session. Error envelopes preserve the child's primary error name, message, stack and diagnostics across CDP, including database-close failures.
+Each phase pins source/packaged executable, native and source-file hashes before launch and at the pre-import pause. Record the measured PID, platform, architecture, versions and executable, and require confirmed wrapper/Electron closure. Pin the packaged executable across all three launches; icon editing means its hash need not equal the official executable hash.
+App startup is normal. Adapter fixtures load exact current source through pinned tsx in that process; they do not inspect private packaged bundle modules. This does not establish bundled-adapter/private-scope introspection or a real Windows DPAPI outage. No production flags or storage services are changed.
+
+7. Interactive matrix and remaining separate gates — NOT RUN
+Use synthetic windows/profiles and a disposable account. Cover fresh offline local capture; snip/cancel/repeat; annotation arrow/freehand/text/mask/undo; PNG/JPEG/nativeImage conversion and reopen; clipboard; shortcuts/conflicts/unregister; tray, close-to-tray and explicit quit; startup write/read/logon; 100/125/150/200% DPI, negative coordinates and mixed-DPI/multi-monitor layouts; and in-flight graceful flush/drain, sync stop, database close, restart and failed-shutdown recovery.
+Current automated startup intercepts HKCU startup writes. Real startup/logon requires a disposable account with a registry snapshot and restore. It does not establish installed/Store behavior.
+Fresh required full tests, build, unpacked smoke, normal preload, storage/native checks and the interactive OS matrix remain pending. Report exact pass/fail/filtered/skipped counts, test names and reasons. Historical CI passes are not substitutes.
+Live provider/BYOC requests require separately authorized disposable inputs. Do not use customer or real owner credentials. There is no Bug Pocket-hosted datastore.
+This is the first public launch. No old-ABI writer or legacy NSIS-to-Store import is required. Existing owner test data may be discarded when needed, but none was deleted here. Fresh persistence and future Store-update data preservation still require validation.
+Runtime-matched FFmpeg/notices, artwork, Store feasibility, installed behavior, future Store updates, WACK and owner release approval remain separate gates.
+
+Stop conditions and recovery
+Stop on changed security/support/fix evidence; a moved tag/artifact/hash; unexpected lock, tool or source changes; a wrong measured runtime tuple; failed native loading, unpacking, preload, IPC, isolation, persistence or database integrity; a missing prerequisite; a timeout; unconfirmed closure; or an unexplained skip. Preserve the first error and diagnostics, command, PIDs, hashes, output and profile.
+Never delete profiles while closure is uncertain, kill by application name, reset/clean the baseline, overwrite originals, copy old bindings, weaken CSP/sandbox/IPC or substitute another runtime. Retain the failed successor and evidence. Terminate only owned processes through confirmed handles, then require bounded closure confirmation. Any later cleanup must verify absolute owned targets.
+EXA-66 remains In Progress and PR #7 remains draft. This harness implementation does not authorize any runtime stage or release.
+
+17 November 2026 — better-sqlite3 13.2.0 migration and isolated validation
+This addendum supersedes the historical v12 rebuild/pin/path instructions above for the recorded candidate. The user's scoped authority permits this dependency migration, fresh candidate preparation, native checks and subsequent application validation; it does not authorize commit, push, installer/Store packaging, signing, installation, startup-setting changes or release.
+Worktree HEAD remains c9eeda968b811f4a1e994aaa0a30f53ac4e4b185. better-sqlite3 is pinned exactly to 13.2.0; Electron remains 45.3.3, root app version 0.9.9, builder 26.18.1 and all unrelated pins are unchanged. @types/better-sqlite3 remains 7.6.13 pending the existing typecheck. The existing uncommitted packaging note and both clarification drafts are preserved.
+
+Reviewed correction route
+https://github.com/WiseLibs/better-sqlite3/releases/tag/v13.0.0
+https://github.com/WiseLibs/better-sqlite3/pull/1498
+https://github.com/WiseLibs/better-sqlite3/releases/tag/v13.2.0
+Exact 13.2.0 commit: e6f92bfec30f843d9b48f6e68dba9ab170361e7f (annotated tag 3ad4b82ec607eb8d0be79e1979280ddd15c34bf8). The Node-API migration replaces direct V8 APIs and requires Node-API10, matching measured Electron 45.3.3. Runtime dependency node-addon-api resolves to 8.9.2; bindings/prebuild-install and their unneeded subtree leave production closure. No existing package outside this route changes version.
+BugPocket's used Database/Statement options, prepared positional/named binding, getters, transactions/rollback/savepoints, pragma/checkpoint, close and backup/restore file-validation APIs remain supported. No product database/backup code change was identified. SQLite rises from 3.53.2 to 3.54.1; ALTER TABLE rejects special ROWID/_ROWID_/OID column names, which the inspected migrations do not add/drop/rename. SqliteError retains its name/code as an Error subclass. Runtime regressions remain required.
+https://github.com/WiseLibs/better-sqlite3/blob/e6f92bfec30f843d9b48f6e68dba9ab170361e7f/docs/compilation.md
+https://github.com/WiseLibs/better-sqlite3/blob/e6f92bfec30f843d9b48f6e68dba9ab170361e7f/lib/binding.js
+https://sqlite.org/releaselog/3_54_0.html
+
+Native preparation for a controlled local candidate
+Restore locked dependencies initially with npm ci --ignore-scripts --no-audit --no-fund, stage all 73 verified Electron distribution files under node_modules/electron/dist and exact path.txt electron.exe, then measure the candidate tuple. Review the two pinned esbuild preparation scripts; do not invoke blanket dependency lifecycles. v13 has gypfile:false and no install lifecycle.
+Default v13 loader selection is build/Debug/better_sqlite3.node, then build/Release/better_sqlite3.node, then prebuilds/win32-x64.node. Verify its exact loader bytes, selected file and hash before loading. The controlled trial requires Debug absent and locally compiled Release selected. Bundled binaries remain retained as upstream package inputs and are not silently substituted.
+Use the pinned node-gyp 12.4.0 and verified official Electron headers/x64 node.lib with the existing QA Python3.14.10, MSVC14.44.35207 and SDK10.0.26100.0. Direct supported command in node_modules/better-sqlite3:
+node ../node-gyp/bin/node-gyp.js rebuild --release --force_build=1 --target=45.3.3 --arch=x64 --nodedir=<verified header root>
+Header root must contain include/node and Release/node.lib. Use npm_package_config_node_gyp_nodedir and npm_package_config_node_gyp_python; HOME/USERPROFILE remain unchanged. Native QA .electron-gyp/.electron-rebuild-cache paths are identified separately; nodedir bypasses header installation.
+Set npm_package_config_node_gyp_force_build=1 for required root postinstall and explicit directory builder as well. Pinned node-gyp maps this supported environment option into the upstream force_build gyp variable. Without it, v13 detects its bundled prebuild and generates type:none targets: an Electron rebuild can remove the existing local binary and still report success. Never accept the resulting .forge-meta stamp without checking the selected file.
+Observed first postinstall did exactly that; its successful process exit and failed local-binding postcondition are preserved. Only the generated no-op stamp was moved to external evidence; rerunning postinstall with supported force_build produced a real local binding. Changed bytes were rehashed and successfully re-probed under Electron with a new synthetic database before tests. Keep npmRebuild:true; no package-source patch or permanent forced-ABI/config override was added.
+Record native build provenance and process.dlopen identity, distinguishing Node-API10 from the Electron runtime's modules150 value. Never use Node's built-in process.versions.sqlite as this dependency's qualification. Recheck bytes after builder and identify the actual unpacked default-loaded binary with existing inspection hooks.
+
+Execution evidence
+C:\Users\BugPocketQA\BugPocket-exa66-sqlite13-20261117-cd6d931a\
+RESULT.txt and evidence/batch-result.json hold final stage status; *.process.json and stdout/stderr logs retain exact commands, exit codes, counts and all failed attempts. source-review-*.json and source-*.diff.txt identify copied working-tree content relative to HEAD. The earlier failed v12 candidate is preserved unchanged.
+Only synthetic data and fresh profiles/caches are used. Local test servers are permitted; real Supabase/AI/feedback/Slack sends remain outside scope. Startup writes stay intercepted. All existing preload/IPC/isolation, persistence, safeStorage recovery and owned-process closure assertions remain required. Retain resources on uncertain closure.
+Production notices are reconciled with the existing collector and a versioned reviewed manifest, preserving the historical manifest. Source collection remains provisional; final packaged Store FFmpeg/notices/artifact acceptance is not established.
+Interactive Windows/DPI, real shortcuts/sign-in startup, Store installation/update, WACK and release approval remain pending. Direct sends disabled; Slack paused.
+
+Completed automated batch — 17 November 2026
+All requested automated stages passed on host build26300.9974/26H2 x64. Actual final local and unpacked binding SHA25608afdeece45236e9e9fa0f77e73f0c5a735ba5e6647ec676ce356a73dd9bff25, SQLite3.54.1, Node-API10. npmtest480 Node test executions plus36 direct PASS groups; build/typecheck and unpacked smoke passed; startup3modes, component2phases and recovery6phases passed. Native unpack/resource patterns and icon/preload hooks were retained.
+The existing schema-install name filter selected2 tests and excluded live workspace-boundary/RLS execution. Focused harness fixtures: originalcombined127/128 with one obsolete detach-order expectation; corrected startupfile30/30, pathfile27/27 and recoveryfile25/25 passed. Unchanged driver/lifecycle files passed12/12 and35/35 in the combined run. Noticefixtures70/70 and deterministic provisional productioncollection passed.
+Necessary validation-only corrections: silence observer/reparse PowerShell progress at its source; detach the Node inspector after dispatching real app.quit within the existing bound, before awaiting independent held-handle closure; recognize exact Electron CJS argv entry because require.main remains its launcher; bind recovery operations to captured pre-import CJS require in the owned main-process hook. Renderer isolation and all closure/native identity assertions remain intact.
+Every stopped/failed attempt is retained. Current source/test/native-path/notice changes remain unstaged and uncommitted. See RESULT.txt, actual-native-load-proof.json, source-review-final.json and final-preservation.json in the evidence root above. Historical startup-addon evidence reused; old failed v12 candidate unchanged. All interactive/Store/release gates above remain pending.
+
+
+Checkpoint corrections — 19 November 2026
+The 17 November validation remains the reference for the locally compiled SQLite 3.54.1 binding and Electron 45.3.3 candidate. The checkpoint corrected the notice collector's handling of reviewed generated source duplicates and restored packaged smoke path selection for Windows, macOS and Linux. Selection follows the pinned loader's Debug, Release and platform/architecture prebuild order, including glibc/musl detection on Linux. The Windows reparse, ownership and closure checks remain in place.
+Focused checkpoint validation passed 139 host tests across the collector, Store notices, paths and smoke lifecycle. Changed CJS files passed syntax checks. The clean and generated notice layouts both collected deterministically and missing canonical input was rejected. The macOS and Linux checks used synthetic host fixtures.
+One Windows smoke run passed using the current harness and a fresh copy of the 199-file previously qualified unpacked candidate. The executable and selected local binding matched their recorded hashes. The synthetic profile was cleaned after confirmed process closure with exit code 0. The 17 November full test, build, native, startup, compatibility and storage recovery records were reused.
+Checkpoint evidence: C:\Users\BugPocketQA\BugPocket-exa66-sqlite13-checkpoint-20261119-8f42d721\evidence. Bundled prebuild runtime qualification, interactive Windows/DPI, installed startup, Store artifact acceptance and release remain pending.
+
+22 November 2026 — QA-01 and QA-02 keyboard follow-up
+
+Source candidate for Bug Pocket 0.9.9, Electron 45.3.3 and better-sqlite3 13.2.0
+C:\MyApps\BugPocket-exa66-45-2-1 on codex/exa-66-electron-45-2-1 at d85d8b0cc9f5b4165f675f849bb4d98f57ee1a04 plus the unstaged changes below. The next two lines give the product input SHA-256 values.
+  e14421664554e469e6e1296a69581e65bd4f9dc9f29175cd9a954fce42878cf2  src/renderer/src/pages/DashboardPage.tsx
+  c8b5e4a332607b741c8b011d010a09bdeba1c64b19a320331063091dbd85fe66  src/renderer/src/styles.css
+
+QA-01. Each dashboard row has a native Open report button named for the issue key and title. Plain row clicks open the report. The row leaves clicks on buttons and focusable metadata to those controls.
+QA-02. The Bug Details workflow button uses white text on solid navy with an offset navy outline as soon as it receives keyboard focus.
+
+Offline validation under AMIGO\amigo
+- Passed both src/shared/navigation.test.ts cases on Node 24.22.1. The affected renderer TypeScript check, esbuild fixture bundles, CSS parse, runner syntax and git diff --check passed with existing local tools. The worktree has no installed dependency tree. Renderer checks used the sibling checkout's compiler, React packages and type declarations.
+- Added src/renderer/src/pages/dashboardKeyboard.renderer-test.tsx and registered its focused mode in scripts/test-renderer-lifecycle.cjs and package.json. Its normal test command is node scripts/test-renderer-lifecycle.cjs --dashboard-keyboard. For this account, a temporary offline Chrome 157.0.8103.79 adapter ran the checked-in input loop and renderer fixture with synthetic data. Tab reached the button. Enter and Space each selected report 42 once. All three metadata targets took focus, attachment activation opened the PNG preview independently, and pointer clicks on the row and its button each selected the report once. The same regression caught the missing button with the dashboard from the starting HEAD.
+- Inspected a rendered image of the actual BugDetailsView after Tab from Save Details. The Draft label was legible in white on navy, with a visible 2 px outer ring and 2 px gap. The isolated browser closed with exit 0. Packaged keyboard and visual verification, new executable/ASAR/native hashes and a QA process exit receipt are pending.
+- Windows denied this account access to session-record.json and QA-02-draft-keyboard-focus.png in C:\Users\BugPocketQA\BugPocket-interactive-QA-20261120-1c7b24a0. Comparison with those originals remains pending.
+
+Targeted BugPocketQA handoff
+1. Verify whoami is AMIGO\BugPocketQA and USERPROFILE is C:\Users\BugPocketQA. Read the two originals above. Use a fresh QA-owned source, evidence root and synthetic profile. Copy the current worktree edits into the isolated build and match the two source hashes. Preserve previous candidates, evidence and clarification drafts.
+2. Reuse the verified 45.3.3 distribution, prepared locked dependencies and the 17 November controlled build environment, including npm_package_config_node_gyp_force_build=1. From the isolated source run npm run build, then electron-builder --win --x64 --dir with -c.electronDist pointing at the verified distribution. Record the new unpacked executable path and SHA-256, app.asar SHA-256 and the packaged renderer JS/CSS match to this build.
+3. Use the completed session's isolated launcher with startup writes intercepted before the application imports. Confirm the owned PID, executable, runtime, userData and sessionData before resuming. Record the path and SHA-256 selected by process.dlopen for the unpacked better_sqlite3.node and compare it with the prepared local Release binding. The previously qualified binding hash was 08afdeece45236e9e9fa0f77e73f0c5a735ba5e6647ec676ce356a73dd9bff25.
+4. Use one synthetic draft with a PNG. Tab to Open report, use Enter, return to the dashboard and repeat with Space. Check each opens the right report once. Check severity, sync and creation-time tooltips, the separate attachment preview, and ordinary pointer opening. Tab to Draft and save a focused screenshot with a readability and focus-ring observation. Quit through the tray and record the normal exit code, held-handle closure and final QA-owned process check before profile cleanup. Retain resources if closure is uncertain.
+
+Reuse the 20 November capture, persistence, annotation, clipboard, shortcut, tray and DPI results within their recorded scope. JPEG export was unavailable. The earlier launch without an exit receipt remains unverified. Screen-reader testing, secondary-display snipping, untested OS cases, installed startup, Store packaging and notices, installation and update, WACK and release acceptance remain pending.
+
+22 November 2026 — QA-01 and QA-02 rebuilt-app interactive retest completed
+
+PASS for these two cases only, under AMIGO\BugPocketQA / C:\Users\BugPocketQA. Repository origin, branch and committed HEAD matched the handoff: https://github.com/examenqa/bug-pocket.git, codex/exa-66-electron-45-2-1, d85d8b0cc9f5b4165f675f849bb4d98f57ee1a04. Git's ownership warning was handled with a command-scoped safe.directory exception; no persistent Git configuration was changed. The seven-file uncommitted correction, both clarification drafts and all earlier evidence were preserved. The two product source hashes above matched before build and after retest. Original session-record.json SHA-256 cbcc41f17c3490d6c029b30f3d58533b8e3302594694be8e67d68e5bf2f07f4c and QA-02 screenshot SHA-256 802a9326a6b799d7b29ae9fe0dac807f0f22a495679b6bddadb76b99a35e3bdc were read, compared with the corrections and rechecked unchanged.
+
+Fresh isolated root: C:\Users\BugPocketQA\BugPocket-keyboard-retest-20261122-645b801c.
+Source: source\; unpacked executable: source\release-build\win-unpacked\Bug Pocket.exe.
+Reused copied prepared locked dependencies and the retained verified Electron 45.3.3 distribution; no install or dependency acquisition. Reverified the official archive/checksum and all 73 distribution entries. npm run build and explicit electron-builder --win --x64 --dir with verified electronDist both closed with exit 0. Supported force_build=1, existing preload/icon hooks, npmRebuild and both ASAR unpack patterns were retained. All 284 copied source inputs and all 16 packaged out files matched, including renderer JS/CSS. All 71 non-executable/non-default-app runtime files matched, including the builder's standard electron_wer.dll to Bug Pocket_wer.dll and LICENSE to LICENSE.electron.txt renames.
+  Executable SHA-256: 8acdea8f41bd090f722f5f0047d1614565ffcd762659071fa063cb810dba45ac
+  app.asar SHA-256: 0cced32d1b230d0b800a7e26a32db9b7e08b3520c3d38df8c3cf1a0c1de190cc
+  Actual process.dlopen path: source\release-build\win-unpacked\resources\app.asar.unpacked\node_modules\better-sqlite3\build\Release\better_sqlite3.node
+  Loaded binding SHA-256: 08afdeece45236e9e9fa0f77e73f0c5a735ba5e6647ec676ce356a73dd9bff25 (2022400 bytes), identical to the prepared local Release binding. Default loader/package 13.2.0 verified; queried SQLite 3.54.1 through that dependency.
+
+Owned main PID 25584 was checked before resuming imports: packaged Windows x64, expected executable, Electron 45.3.3 / Chromium 156.0.8078.100 / Node 24.22.3 / V8 15.6.75.57-electron.0 / modules 150 / Node-API 10. userData and sessionData both resolved to profiles\bug-pocket-keyboard-retest-4IP1aN under the fresh root. Windows startup writes were intercepted before application imports; no startup preference change, provider activity, sign-in or support send. One synthetic BUG-1 draft used the previously retained synthetic PNG through validated IPC solely as fixture setup.
+
+QA-01 rebuilt-app PASS: tester reached the labelled Open report BUG-1 button with Tab. Enter and Space each opened BUG-1 once; pointer activation of both the report button and plain row title each opened it once. Captured input and history.replaceState receipts agree with one navigation per activation. Severity, Sync and Created tooltips appeared; clicking each kept Dashboard open. The attachment opened only its preview and closing it returned to Dashboard without report navigation.
+QA-02 rebuilt-app PASS: tester tabbed from Save Details to Draft and confirmed legible text and a clearly visible focus indicator. Agent compared the original pale Draft screenshot with the rebuilt app: focused BUTTON Draft, :focus-visible true, white text on rgb(2,47,99), solid 2px navy outline with 2px offset. Retained evidence\QA-02-draft-keyboard-focus-retest.png SHA-256 32245122985faa8786e173a79c717e1d926eaa76e856a55131b4ded73b6ac9e4. This is current-display acceptance; the prior offline renderer checks remain separately scoped and were reused, not rerun.
+
+Normal tray Quit PASS: tester chose Quit; inspector had been detached to permit normal Node exit. Direct child close and independent held Windows handle both confirmed PID 25584 exit 0, with observer PID 36592 closed; no errors, diagnostics or forced termination. Elevated read-only final inventory found no candidate, tracked main/observer or other QA candidate processes remaining. Synthetic profile, candidate and evidence were deliberately retained; no cleanup or deletion was performed.
+Evidence: evidence\interactive-retest.json (tester replies, runtime/native identity, focus/input/navigation and closure), candidate-provenance.json, runtime-renames-and-executable-identity.json, process-closure-inventory.json, build/packaging logs and close receipts, preservation inventories, screenshots and final-closeout.json. The static provenance record's pending acceptance wording describes its pre-launch stage; this addendum and final closeout record the subsequent two-case acceptance.
+Retained execution corrections: the first ASAR post-build verifier used slash paths where the Windows library required native separators; verification alone was corrected, with no rebuild. One closure-record command stopped at PowerShell parsing on an apostrophe before any request ran; corrected quoting collected the original normal-exit receipts. Both failed attempts remain documented. No product defect remained in the requested cases and implementation scope was not expanded.
+
+The full test suite, packaged smoke, earlier interactive workflows and DPI matrix were not repeated. No installation, signing, sign-in startup change, provider/support/Slack activity, staging or commit. The source correction stays unstaged and uncommitted; only these maintained notes gained retest results. All other acceptance/release holds listed above remain, including the historical missing launch receipt and unavailable JPEG export.
+
+26 November 2026 — narrow bundled-source candidate and installed trial complete
+
+The task-only build/install exception was used for checkpoint
+97c6d4a5c97c1148aa8ac1c1581b613da1974930, expected origin/branch and real
+AMIGO\BugPocketQA profile. Pins remain Electron 45.3.3 and better-sqlite3 13.2.0.
+The isolated build reused approved tools/verified inputs, with the supported
+forced native rebuild, required postinstall, app build and normal Store hook.
+The completed build stages exited 0; --verify-staged also passed. No new native-loading/runtime
+probe or broad regression was introduced; prior tests and installed native,
+startup, shortcut and persistence evidence carry forward within their scope.
+
+Unsigned AppX: 219,695,867 bytes, SHA-256
+1ba64e9af2a8da2c963bcf055004dbd7b701c500605096b67d001fc4186c9cc0,
+under release-store/trial-20261126-source-export-x64/package/. Inspection verified
+the identity, disabled startup task, unpacked native resources, alternate FFmpeg,
+notices and all nine source files. The 24,567,330-byte ZIP has SHA-256
+841b62ad8ae22b9896488402f0bc4a6f6761298307f93a0139f681b53103f5d6.
+It and every sidecar matched the reviewed lock and existing live mirror receipt.
+
+The separate signing copy passed SignTool, Authenticode and the corrected exact
+CMS/metadata comparison (296 to 298 entries, 99 to 101 mappings). One QA-only
+install matched all 289 application files. Installed Help export passed cancel,
+fresh-folder nine-file hash comparison, readable instructions/licence text and
+repeat-to-existing-parent behavior with a new child and unchanged first export.
+All five held root/descendant processes exited normally with code 0. Rollback
+restored 74 original QA file hashes and 28 directories and removed only trial
+registration, data/exports, signing copy, certificate/key and exact temporary
+device-wide trust. Final verification passed at 23:39:35 IST on 26 November.
+
+Three retained invocation/checker corrections are described in the packaging
+addendum: absolute Git path after ENOENT, upstream D3DCompiler PE certificate
+predicate, and process-scoped RemoteSigned on the preflight invocation. The
+candidate was not repaired. Existing SDK evidence/drafts/prior packages remained
+unchanged. Evidence: release-store/trial-20261126-source-export-x64/RESULT.txt and
+release-store/installed-source-export-20261126/evidence/final-verification.json,
+verify.json, export-*.json, readable-text.json and quit-before-uninstall.json.
+
+No startup/shortcut change, sign-out, debugger work or full test-suite repeat was
+performed. Public distribution and Store submission remain held. The follow-up
+Store agreement review is in docs/store-recipient-distribution-review.md.
+Recipient payload access and modified-library/relinking proof remain separate.
+Existing OS, migration/update, accessibility, WACK and release gates remain open.

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "release": {
+    "packageName": "ExamenQA.BugPocket",
+    "packagePublisher": "CN=8D9BF560-2073-427E-9DB1-92BB6AB1F379",
+    "applicationId": "BugPocket",
+    "applicationVersion": "1.1.1",
+    "packageVersion": "1.1.1.0",
+    "platform": "win32",
+    "architecture": "x64",
+    "electronVersion": "45.6.1",
+    "ffmpegDllSha256": "7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630"
+  },
+  "files": {
+    "BUILDING.txt": {
+      "bytes": 3181,
+      "sha256": "31cb9d724ebc9d17a7e99ecdbe2a76cc40e7c07a5b3316079882c96e3105ee69"
+    },
+    "COPYING.LGPL-2.1.txt": {
+      "bytes": 26517,
+      "sha256": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30"
+    },
+    "INVENTORY.json": {
+      "bytes": 10579,
+      "sha256": "54bbba0f2848346f638449565bea9e1f049b62b0f1f06cd039d966fd0b793c74"
+    },
+    "OPUS-COPYING.txt": {
+      "bytes": 1945,
+      "sha256": "01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551"
+    },
+    "OPUS-LICENSE-PLEASE-READ.txt": {
+      "bytes": 703,
+      "sha256": "7efb4989e0cd1b256229bdf2f09300c5d14e35db0e7476bfb87fac243498273d"
+    },
+    "RECIPIENT.txt": {
+      "bytes": 4351,
+      "sha256": "dc935f55a2ed8d6371b84be1ad7cd914deb268824d086b9db2ad3588d2514bfa"
+    },
+    "SOURCE-MAP.json": {
+      "bytes": 24367,
+      "sha256": "00c7ed5a734581b659738e135e008f0c8a9a90cdc79f33c602df87031d52605b"
+    },
+    "bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip": {
+      "bytes": 24595583,
+      "sha256": "a54354b3c9a8cbbf5ded9813cbf88fb5ebb768359678c350031def9debf5b70a"
+    },
+    "bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip.sha256": {
+      "bytes": 127,
+      "sha256": "0e5dfcf476135c30cadec02d6d6670bb91273da6e959b534344456e13daf077e"
+    }
+  }
+}

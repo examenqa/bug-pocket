@@ -1,4 +1,6 @@
+import type { BugPocketApi } from '../../../preload';
 import type { BugDetails, ReportTemplate } from '../../../shared/types';
+import { defaultReportTemplates } from '../../../shared/reportTemplates';
 import { formatStepsAsNumberedList } from '../utils/formatSteps';
 
 export type IssuePlatformLink = 'Linear' | 'Jira';
@@ -7,12 +9,28 @@ interface IssueDeepLinkOptions {
   jiraWorkspaceUrl?: string | null;
 }
 
+interface TrackerHandoffOptions extends IssueDeepLinkOptions {
+  workspaceId: string | null;
+  showToast(message: string, variant?: 'success' | 'error'): void;
+}
+
+const linearPriorities = new Map([
+  ['critical', 'Urgent'],
+  ['high', 'High'],
+  ['medium', 'Medium'],
+  ['low', 'Low']
+]);
+
 export function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
 export function generateReport(bug: BugDetails, template?: ReportTemplate): string {
   const attachments = bug.attachments.length ? `${bug.attachments.length} attachment${bug.attachments.length === 1 ? '' : 's'} included in Bug Pocket.` : '[No attachments]';
+  const environmentBlock = [
+    ['Application', bug.application_name], ['Module', bug.module_name], ['Environment', bug.environment],
+    ['Device', bug.device], ['Browser', bug.browser], ['User role', bug.user_role]
+  ].filter(([, value]) => value?.trim()).map(([label, value]) => `- ${label}: ${value?.trim()}`).join('\n');
   const values: Record<string, string> = {
     title: bug.title || bug.note.split(/\r?\n/)[0] || 'Untitled bug',
     entry_type: bug.entry_type || 'Bug',
@@ -20,6 +38,7 @@ export function generateReport(bug: BugDetails, template?: ReportTemplate): stri
     application: bug.application_name || '',
     module: bug.module_name || '',
     environment: bug.environment || '',
+    environment_block: environmentBlock || '- Not specified',
     device: bug.device || '',
     browser: bug.browser || '',
     user_role: bug.user_role || '',
@@ -33,16 +52,24 @@ export function generateReport(bug: BugDetails, template?: ReportTemplate): stri
     attachments
   };
 
-  return (template?.template_text ?? '').replace(/\{\{(\w+)\}\}/g, (_match, key) => values[key] ?? '');
+  values.bugNote = values.note;
+  values.stepsToReproduce = values.steps;
+  values.expectedResult = values.expected;
+  values.actualResult = values.actual;
+  const text = template?.template_text ?? defaultReportTemplates['Full Bug Report'];
+  return text.replace(/\{\{(\w+)\}\}/g, (token, key) =>
+    Object.hasOwn(values, key) ? values[key]?.trim().replace(/\r\n/g, '\n') ?? '' : token);
 }
 
 export function buildIssueDeepLink(platform: IssuePlatformLink, bug: BugDetails, body: string, options: IssueDeepLinkOptions = {}): string | null {
   const title = bug.title || bug.note.split(/\r?\n/)[0] || 'Untitled bug';
   const environmentLine = bug.environment ? `Environment: ${bug.environment}` : 'Environment: Not specified';
-  const description = [body || bug.note, '', environmentLine].filter(Boolean).join('\n');
+  const description = body || [bug.note, environmentLine].filter(Boolean).join('\n\n');
 
   if (platform === 'Linear') {
     const params = new URLSearchParams({ title, description });
+    const priority = linearPriorities.get((bug.severity ?? '').trim().toLowerCase());
+    if (priority) params.set('priority', priority);
     return `https://linear.new?${params.toString()}`;
   }
 
@@ -71,13 +98,24 @@ function getJiraBaseUrl(value: string): string | null {
   }
 }
 
-
-
-
 // Tracker actions are deterministic. AI assistance is available only via explicit AI Triage.
-export async function openTrackerIssue(platform: IssuePlatformLink, bug: BugDetails, template: ReportTemplate | undefined, options: IssueDeepLinkOptions, bridge: { openExternalUrl(url: string): Promise<unknown> }): Promise<void> {
-  if (!buildIssueDeepLink(platform, bug, '', options)) throw new Error('Configure your Jira workspace URL in Settings before opening Jira.');
-  const body = generateReport(bug, template);
-  const url = buildIssueDeepLink(platform, bug, body, options)!;
+export async function openTrackerIssue(
+  platform: IssuePlatformLink,
+  bug: BugDetails,
+  template: ReportTemplate | undefined,
+  options: TrackerHandoffOptions,
+  bridge: Pick<BugPocketApi, 'openExternalUrl' | 'copyReportImage'>
+): Promise<void> {
+  const url = buildIssueDeepLink(platform, bug, generateReport(bug, template), options);
+  if (!url) throw new Error('Configure your Jira workspace URL in Settings before opening Jira.');
+
+  if (bug.attachments.length) {
+    try {
+      await bridge.copyReportImage(bug.id, options.workspaceId);
+      options.showToast('Screenshot copied. Press Ctrl+V in the issue description to add it.');
+    } catch {
+      options.showToast('Unable to copy the screenshot.', 'error');
+    }
+  }
   await bridge.openExternalUrl(url);
 }

@@ -1,32 +1,42 @@
 import { AiRequestRegistry } from './ai/aiRequestRegistry';
+import { createTriageDispatchGuard, type AiDispatchGuard } from './ai/triageDispatchGuard';
+import { assertAiProviderAvailable, assertConfiguredAiTriageAvailable } from './ai/providerAvailability';
+import { assertAiTriageApproval, getConfiguredAiTriageTarget } from './ai/triageApproval';
+import { AiPublicError, parseAiErrorCode } from '../shared/aiError';
 import type { CaptureContext } from '../shared/types';
 import { DetailsFlushGate } from './detailsFlush';
-import { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, clipboard, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
+import { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, ClipboardItem, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
 import log from 'electron-log/main';
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { readdir, stat, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { BugPocketDatabase } from './database';
+import { prepareAutoBackupDirectory } from './autoBackupDirectory';
 import { triageBugWithOllama } from './ai/ollamaTriage';
 import { getByokAiConfig, processIssueWithByokAi, saveByokAiConfig, triageBugWithByokAi } from './ai/byokIssueProcessor';
 import { registerGetByokAiConfigIpc } from './ipc/byokAiConfigIpc';
 import { registerBugDeletionIpc } from './ipc/bugDeletionIpc';
+import { registerSupportEmailIpc } from './ipc/supportEmailIpc';
+import { copyBundledFfmpegSource, findBundledFfmpegSource } from './ffmpegSource';
 import { createIpcArgumentValidators, createSecureIpcRegistrar } from './ipc/secureIpc';
 import { assertWorkspaceAdminAccess, assertWorkspaceWriteAccess } from './ipc/workspaceWriteAccess';
 import { resolveVerifiedTriageAttachmentPath } from './ai/triageAttachment';
-import { SyncEngine } from './sync/syncService';
+import type { SyncEngine } from './sync/syncService';
 import { decodeInviteCode, generateInviteCode } from './sync/inviteToken';
 import { normalizeSupabaseCredentials } from './sync/supabaseCredentials';
 import { startSupabaseKeepAlive } from './sync/keepAlive';
 import { createBackupArchive, restoreBackupArchive } from './sync/backupService';
 import { getAssetPath } from './assetPaths';
+import { getAppUserModelId, isStoreExecution, readStartupStatus, requestStartupPreference, restoreStartupPreference, STORE_STARTUP_TASK_ID } from './startupPreference';
+import { createStoreStartupController, isStartupSecondInstance, loadStoreStartupBridge, shouldShowLaunchWindow } from './storeStartup';
 import { runGracefulShutdown } from './lifecycle';
 import { operationBarrier } from './OperationBarrier';
 import { runDestructiveMaintenance } from './destructiveLifecycle';
 import { sendFeedbackToExamenQa } from './support/feedbackService';
-import type { AiConfigSaveInput, AiIssueProcessPayload, AiTriageBugPayload, AiTriageResult, AttachmentDownloadResult, BackupExportResult, BackupImportResult, CapturePresetInput, FeedbackPayload, ReferenceTable, SettingsData, ShortcutAction, ShortcutSetting, SyncAccountSetup, TaxonomyId } from '../shared/types';
+import type { AiConfigSaveInput, AiIssueProcessPayload, AiTriageApproval, AiTriageBugPayload, AiTriageResult, AttachmentDownloadResult, BackupExportResult, BackupImportResult, CapturePresetInput, FeedbackPayload, ReferenceTable, SettingsData, ShortcutAction, ShortcutSetting, SyncAccountSetup, TaxonomyId } from '../shared/types';
+import { CLOUD_SYNC_ENABLED } from '../shared/features';
 import { DASHBOARD_ROUTE } from '../shared/navigation';
 
 const packagedSmokeUserData = process.env.BUG_POCKET_SMOKE_USER_DATA?.trim();
@@ -39,12 +49,16 @@ if (packagedSmokeTest && packagedSmokeUserData) {
 }
 
 app.name = 'Bug Pocket';
-app.setAppUserModelId('com.bugpocket.app');
+const startupIdentity = { platform: process.platform, windowsStore: process.windowsStore };
+if (!isStoreExecution(startupIdentity)) app.setAppUserModelId(getAppUserModelId(startupIdentity));
+const storeStartup = isStoreExecution(startupIdentity)
+  ? createStoreStartupController(() => loadStoreStartupBridge(process.resourcesPath))
+  : null;
 
 let mainWindow: BrowserWindow | null = null;
 let quickWindow: BrowserWindow | null = null;
-let snipWindow: BrowserWindow | null = null;
-let quickWindowLoaded = false;
+type SnipOverlay = { window: BrowserWindow; display: Electron.Display; sourceId: string; png: Buffer };
+let snipOverlays: Map<Electron.WebContents, SnipOverlay> | null = null;
 let quickWindowReady: Promise<void> | null = null;
 let tray: Tray | null = null;
 let db: BugPocketDatabase;
@@ -54,7 +68,6 @@ let isQuitting = false;
 let shutdownInProgress = false;
 let gracefulShutdownComplete = false;
 let gracefulShutdownPromise: Promise<void> | null = null;
-let currentScreenshotSource: Buffer | null = null;
 let pendingQuickScreenshotDataUrl = '';
 let screenshotStarting = false;
 const aiRequests = new AiRequestRegistry();
@@ -73,19 +86,29 @@ const backgroundStartArg = '--background-start';
 const windowBackgroundColor = '#F8FAFC';
 
 function startSupabaseKeepAliveIfConfigured(): void {
+  if (!CLOUD_SYNC_ENABLED) return;
   stopSupabaseKeepAlive?.();
   stopSupabaseKeepAlive = null;
   if (!db?.isOpen() || !db.getSupabaseProjectUrl() || !db.getSupabaseAnonKey()) return;
   stopSupabaseKeepAlive = startSupabaseKeepAlive(db);
 }
 
-function createSyncEngine(): SyncEngine {
-  return new SyncEngine(
+async function initializeCloudSync(): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+  const { SyncEngine } = await import('./sync/syncService');
+  syncEngine = new SyncEngine(
     db,
     () => mainWindow?.webContents.send('bugs:changed'),
     undefined,
     (status) => mainWindow?.webContents.send('sync-status', status)
   );
+  syncEngine.initialize();
+}
+
+async function restoreCloudSync(): Promise<void> {
+  if (!CLOUD_SYNC_ENABLED) return;
+  await syncEngine.restorePersistedSession();
+  startSupabaseKeepAliveIfConfigured();
 }
 
 function pauseRendererForShutdown(): void {
@@ -95,7 +118,7 @@ function pauseRendererForShutdown(): void {
     window.setIgnoreMouseEvents(true);
     window.setFocusable(false);
   });
-  globalShortcut.unregisterAll();
+  if (app.isReady()) globalShortcut.unregisterAll();
 }
 
 async function gracefulShutdown(): Promise<void> {
@@ -108,7 +131,10 @@ async function gracefulShutdown(): Promise<void> {
   gracefulShutdownPromise = runGracefulShutdown({
     pauseRenderer: pauseRendererForShutdown,
     collectDrafts: flushMainDetails,
-    drainOperations: () => operationBarrier.drain(),
+    drainOperations: async () => {
+      await storeStartup?.close();
+      await operationBarrier.drain();
+    },
     stopAndDrain: async () => {
       stopSupabaseKeepAlive?.();
       stopSupabaseKeepAlive = null;
@@ -131,6 +157,7 @@ async function gracefulShutdown(): Promise<void> {
     console.error('[shutdown] Graceful shutdown failed. Attempting to restore background services.', error);
     gracefulShutdownPromise = null;
     shutdownInProgress = false;
+    storeStartup?.resume();
     mainWindow?.webContents.send('details:resume');
     isQuitting = false;
     BrowserWindow.getAllWindows().forEach((window) => {
@@ -215,14 +242,6 @@ function preloadPath(): string {
   if (isDev) return join(__dirname, '../preload/index.js');
   const mjsPreload = join(__dirname, '../preload/index.mjs');
   return existsSync(mjsPreload) ? mjsPreload : join(__dirname, '../preload/index.js');
-}
-
-function enforceStartupPreference(enabled: boolean): void {
-  app.setLoginItemSettings({
-    openAtLogin: enabled,
-    openAsHidden: true,
-    args: enabled ? [backgroundStartArg] : []
-  });
 }
 
 function createMainWindow(route = DASHBOARD_ROUTE, showOnReady = true): void {
@@ -334,17 +353,15 @@ function createQuickWindow(): void {
     }
   });
   hardenRendererWindow(quickWindow);
-  quickWindowLoaded = false;
-  quickWindowReady = new Promise((resolve) => {
-    quickWindow?.webContents.once('did-finish-load', () => {
-      quickWindowLoaded = true;
-      resolve();
-    });
-  });
-  quickWindow.loadURL(rendererUrl('/capture')).catch((error) => {
-    quickWindowLoaded = true;
-    quickWindowReady = null;
+  quickWindowReady = quickWindow.loadURL(rendererUrl('/capture'));
+  void quickWindowReady.catch((error) => {
     console.error('Unable to load Quick Capture window.', error);
+  });
+  quickWindow.on('closed', () => {
+    quickWindow = null;
+    quickWindowReady = null;
+    if (quickTopmostPulseTimer) clearTimeout(quickTopmostPulseTimer);
+    quickTopmostPulseTimer = null;
   });
   quickWindow.on('close', (event) => {
     if (!isQuitting) {
@@ -355,29 +372,29 @@ function createQuickWindow(): void {
   });
 }
 
-async function ensureQuickWindowReady(): Promise<void> {
-  if (!quickWindow) createQuickWindow();
-  if (!quickWindowLoaded && quickWindowReady) await quickWindowReady;
-}
-
 async function openQuickCapture(): Promise<void> {
   assertAppAcceptingMutations();
   db.beginCapture();
   if (!quickWindow) createQuickWindow();
+  const target = quickWindow;
+  if (!target) return;
+  const canFocus = () => !shutdownInProgress && !isQuitting && target === quickWindow && !target.isDestroyed();
   if (!pendingQuickScreenshotDataUrl) restoreQuickCaptureCompactSize();
   quickWindow?.show();
   quickWindow?.moveTop();
   quickWindow?.setAlwaysOnTop(true);
   if (quickTopmostPulseTimer) clearTimeout(quickTopmostPulseTimer);
   quickTopmostPulseTimer = setTimeout(() => {
-    quickWindow?.setAlwaysOnTop(false);
+    if (canFocus()) target.setAlwaysOnTop(false);
     quickTopmostPulseTimer = null;
   }, 500);
   quickWindow?.focus();
-  await ensureQuickWindowReady();
+  await quickWindowReady;
+  if (!canFocus()) return;
   setTimeout(() => {
-    quickWindow?.focus();
-    quickWindow?.webContents.focus();
+    if (!canFocus()) return;
+    target.focus();
+    target.webContents.focus();
   }, 40);
   quickWindow?.webContents.send('app:quickCaptureOpened');
 }
@@ -433,7 +450,7 @@ function settingsRouteForSection(section?: string): string {
   if (safeSection === 'ai-options') return '/settings/ai?card=ai-options';
   if (safeSection === 'templates') return '/settings/output?card=templates';
   if (['backup', 'data-management', 'storage'].includes(safeSection)) return `/settings/storage?card=${safeSection}`;
-  if (['cloud-sync', 'sync'].includes(safeSection)) return `/settings/sync?card=${safeSection}`;
+  if (['cloud-sync', 'sync'].includes(safeSection)) return CLOUD_SYNC_ENABLED ? `/settings/sync?card=${safeSection}` : '/settings/workspace';
   if (['issue-platforms', 'jira-workspace'].includes(safeSection)) return `/settings/output?card=${safeSection}`;
   return `/settings/workspace?card=${safeSection}`;
 }
@@ -456,7 +473,6 @@ function restoreMainAfterSnip(): void {
 
 function resetSnipWindowState(): void {
   mainWasVisibleBeforeSnip = false;
-  currentScreenshotSource = null;
 }
 
 function notifySaved(message = 'Capture saved locally.'): void {
@@ -482,6 +498,9 @@ function settingsWithShortcutStatus(): SettingsData {
   const settings = db.getSettings();
   return {
     ...settings,
+    defaultAutoBackupDirectoryPath: defaultAutoBackupDirectoryPath(),
+    startupStatus: storeStartup?.snapshot() ?? readStartupStatus(startupIdentity, app, backgroundStartArg),
+    startupChoiceRequired: Boolean(storeStartup && !db.hasStoreStartupChoice()),
     shortcuts: settings.shortcuts.map((shortcut) => ({
       ...shortcut,
       registration_error: shortcutRegistrationErrors[shortcut.action]
@@ -504,9 +523,9 @@ async function runDestructiveDatabaseOperation<T>(operation: () => Promise<T>): 
   assertCaptureTransition();
   return withFlushedDetails(() => runDestructiveMaintenance({
     barrier: operationBarrier,
-    stopAndDrain: () => syncEngine.stopAndDrain(),
+    stopAndDrain: async () => { await syncEngine?.stopAndDrain(); },
     operation,
-    resumeAfterFailure: () => syncEngine.resumeAfterFailedShutdown()
+    resumeAfterFailure: async () => { await syncEngine?.resumeAfterFailedShutdown(); }
   }));
 }
 
@@ -557,7 +576,13 @@ async function exportBackup(): Promise<BackupExportResult> {
   }
 }
 
-async function chooseBackupDirectory(): Promise<string | null> {
+const chosenBackupDirectories = new WeakMap<Electron.WebContents, string>();
+
+function defaultAutoBackupDirectoryPath(): string {
+  return join(app.getPath('documents'), 'Bug Pocket Backups');
+}
+
+async function chooseBackupDirectory(sender: Electron.WebContents): Promise<string | null> {
   const result = mainWindow
     ? await dialog.showOpenDialog(mainWindow, {
         title: 'Choose Automated Backup Location',
@@ -568,6 +593,7 @@ async function chooseBackupDirectory(): Promise<string | null> {
         properties: ['openDirectory']
       });
   if (result.canceled || !result.filePaths[0]) return null;
+  chosenBackupDirectories.set(sender, result.filePaths[0]);
   return result.filePaths[0];
 }
 
@@ -621,10 +647,8 @@ async function importBackup(): Promise<BackupImportResult> {
         }
       }
     });
-    syncEngine = createSyncEngine();
-    syncEngine.initialize();
-    await syncEngine.restorePersistedSession();
-    startSupabaseKeepAliveIfConfigured();
+    await initializeCloudSync();
+    await restoreCloudSync();
     registerAppShortcuts();
 
     setTimeout(() => {
@@ -640,10 +664,8 @@ async function importBackup(): Promise<BackupImportResult> {
       try {
         if (db.isOpen()) db.close();
         db = new BugPocketDatabase();
-        syncEngine = createSyncEngine();
-        syncEngine.initialize();
-        await syncEngine.restorePersistedSession();
-        startSupabaseKeepAliveIfConfigured();
+        await initializeCloudSync();
+        await restoreCloudSync();
         registerAppShortcuts();
       } catch {
         // If reopening fails, surface the original restore error.
@@ -718,9 +740,17 @@ function suspendAppShortcuts(): void {
   globalShortcut.unregisterAll();
 }
 
+function closeSnipOverlays(): void {
+  const closing = snipOverlays;
+  snipOverlays = null;
+  if (!closing) return;
+  for (const { window } of closing.values()) {
+    if (!window.isDestroyed()) window.destroy();
+  }
+}
+
 async function cancelScreenshotCapture(): Promise<void> {
-  snipWindow?.close();
-  snipWindow = null;
+  closeSnipOverlays();
   if (screenshotBugId) {
     openMainWindow(`/bugs/${screenshotBugId}`);
     screenshotBugId = null;
@@ -754,12 +784,49 @@ function createTray(): void {
   tray.on('double-click', () => { void openQuickCapture(); });
 }
 
+function logCapture(event: string, details: () => object): void {
+  if (process.env.BUG_POCKET_DEBUG_CAPTURE !== '1') return;
+  try {
+    const entry = { time: new Date().toISOString(), event, ...details() };
+    appendFileSync(join(app.getPath('userData'), 'capture-debug.jsonl'), JSON.stringify(entry) + '\n');
+  } catch {
+    // A failed diagnostic write must never interrupt a snip.
+  }
+}
+
+async function captureDisplayImages(displays: Electron.Display[]) {
+  const captures = [];
+  const requests = new Map<string, Electron.DesktopCapturerSource[]>();
+  for (const display of displays) {
+    const thumbnailSize = {
+      width: Math.round(display.size.width * display.scaleFactor),
+      height: Math.round(display.size.height * display.scaleFactor)
+    };
+    const key = `${thumbnailSize.width}x${thumbnailSize.height}`;
+    let sources = requests.get(key);
+    if (!sources) {
+      const entries = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
+      logCapture('sources', () => ({
+        thumbnailSize,
+        sources: entries.map(({ id, display_id, name, thumbnail }) => ({ id, display_id, name, size: thumbnail.getSize() }))
+      }));
+      requests.set(key, entries);
+      sources = entries;
+    }
+    const source = sources.find(candidate => candidate.display_id === String(display.id));
+    if (source && !source.thumbnail.isEmpty()) captures.push({ display, source });
+  }
+  return captures;
+}
+
 async function startScreenshotCapture(bugId?: number): Promise<void> {
   assertAppAcceptingMutations();
   if (!bugId) db.beginCapture();
   if (screenshotStarting) return;
-  if (snipWindow) {
-    snipWindow.focus();
+  if (snipOverlays) {
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const target = [...snipOverlays.values()].find(overlay => overlay.display.id === display.id);
+    target?.window.focus();
     return;
   }
   if (!bugId && pendingQuickScreenshotDataUrl) {
@@ -768,50 +835,98 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
     return;
   }
   screenshotStarting = true;
+  const quickWasVisible = Boolean(quickWindow?.isVisible());
+  const overlays = new Map<Electron.WebContents, SnipOverlay>();
+  snipOverlays = overlays;
   try {
     screenshotBugId = typeof bugId === 'number' ? bugId : null;
     mainWasVisibleBeforeSnip = !!mainWindow?.isVisible();
+    const cursor = screen.getCursorScreenPoint();
+    const initialDisplay = screen.getDisplayNearestPoint(cursor);
+    const displays = screen.getAllDisplays();
+    logCapture('display', () => {
+      const describe = ({ id, bounds, workArea, scaleFactor }: Electron.Display) => ({ id, bounds, workArea, scaleFactor });
+      return { displays: displays.map(describe), cursor, chosen: describe(initialDisplay) };
+    });
     quickWindow?.hide();
     mainWindow?.hide();
-    const primaryDisplay = screen.getPrimaryDisplay();
-    const { width, height } = primaryDisplay.size;
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width, height }
-    });
-    const source = sources.find((candidate) => candidate.display_id === String(primaryDisplay.id)) ?? sources[0];
-    if (!source) throw new Error('No screen source available.');
-    currentScreenshotSource = source.thumbnail.toPNG();
-    snipWindow = new BrowserWindow({
-      x: primaryDisplay.bounds.x,
-      y: primaryDisplay.bounds.y,
-      width: primaryDisplay.bounds.width,
-      height: primaryDisplay.bounds.height,
-      frame: false,
-      transparent: true,
-      alwaysOnTop: true,
-      fullscreen: true,
-      skipTaskbar: true,
-      webPreferences: {
-        preload: preloadPath(),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        webSecurity: true
-      }
-    });
-    hardenRendererWindow(snipWindow);
-    snipWindow.webContents.once('did-finish-load', () => {
-      snipWindow?.webContents.send('screenshot:source', currentScreenshotSource);
-      snipWindow?.focus();
-    });
-    snipWindow.webContents.on('before-input-event', (event, input) => {
-      if (input.key === 'Escape' && input.type === 'keyDown') {
-        event.preventDefault();
-        void cancelScreenshotCapture();
-      }
-    });
-    await snipWindow.loadURL(rendererUrl('/snip'));
+    // Capture every source before showing any overlay, so a snip can start on either monitor.
+    const captures = await captureDisplayImages(displays);
+    if (shutdownInProgress || isQuitting) {
+      closeSnipOverlays();
+      return;
+    }
+    if (!captures.some(({ display }) => display.id === initialDisplay.id)) {
+      throw new Error('The display under the pointer is unavailable. Try capturing again.');
+    }
+    await Promise.all(captures.map(async ({ display, source }) => {
+      const png = source.thumbnail.toPNG();
+      const snipWindow = new BrowserWindow({
+        ...display.bounds,
+        show: false,
+        frame: false,
+        backgroundColor: '#000000',
+        hasShadow: false,
+        thickFrame: false,
+        movable: false,
+        resizable: false,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        webPreferences: {
+          preload: preloadPath(),
+          backgroundThrottling: false,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          webSecurity: true
+        }
+      });
+      overlays.set(snipWindow.webContents, { window: snipWindow, display, sourceId: source.id, png });
+      snipWindow.on('closed', () => {
+        if (snipOverlays !== overlays) return;
+        if (shutdownInProgress || isQuitting) closeSnipOverlays();
+        else void cancelScreenshotCapture();
+      });
+      hardenRendererWindow(snipWindow);
+      snipWindow.setBounds(display.bounds);
+      snipWindow.webContents.on('before-input-event', (event, input) => {
+        if (input.key === 'Escape' && input.type === 'keyDown') {
+          event.preventDefault();
+          void cancelScreenshotCapture();
+        }
+      });
+      await snipWindow.loadURL(rendererUrl('/snip'));
+    }));
+    if (snipOverlays !== overlays) return;
+    if (shutdownInProgress || isQuitting) {
+      closeSnipOverlays();
+      return;
+    }
+    // Show the pointer display last so it receives the first keyboard command.
+    const ordered = [...overlays.values()].sort((a, b) =>
+      Number(a.display.id === initialDisplay.id) - Number(b.display.id === initialDisplay.id));
+    for (const target of ordered) {
+      target.window.webContents.send('screenshot:source', target.png);
+      target.window.show();
+      // Windows can otherwise demote the opposite monitor's overlay behind the captured app on the first press.
+      if (process.platform === 'win32') target.window.setAlwaysOnTop(true, 'screen-saver');
+      logCapture('overlay', () => ({
+        displayId: target.display.id, source: target.sourceId, requested: target.display.bounds, actual: target.window.getBounds()
+      }));
+    }
+  } catch (error) {
+    if (snipOverlays !== overlays) return;
+    closeSnipOverlays();
+    screenshotBugId = null;
+    if (!shutdownInProgress && !isQuitting) {
+      restoreMainAfterSnip();
+      if (quickWasVisible) quickWindow?.show();
+      const message = error instanceof Error ? error.message : 'Unable to capture this display.';
+      const owner = quickWasVisible ? quickWindow : mainWindow;
+      if (quickWasVisible || mainWasVisibleBeforeSnip) owner?.webContents.send('app:toast', message, 'error');
+      else dialog.showErrorBox('Unable to capture display', message);
+    }
+    resetSnipWindowState();
   } finally {
     screenshotStarting = false;
   }
@@ -829,8 +944,7 @@ function persistScreenshotDataUrl(dataUrl: string): { id: number; fileName: stri
 }
 
 async function saveScreenshot(dataUrl: string): Promise<{ id: number; fileName: string; contentHash: string } | null> {
-  snipWindow?.close();
-  snipWindow = null;
+  closeSnipOverlays();
   if (screenshotBugId) {
     const result = persistScreenshotDataUrl(dataUrl);
     db.attachScreenshotToBug(screenshotBugId, result.id);
@@ -917,19 +1031,22 @@ async function discardPendingQuickScreenshot(): Promise<void> {
 }
 
 
-async function triageBugWithConfiguredAi(bugData: unknown, signal: AbortSignal): Promise<string> {
+async function triageBugWithConfiguredAi(bugData: unknown, signal: AbortSignal, dispatchGuard: AiDispatchGuard): Promise<string> {
   const verifiedPayload = bugData as AiTriageBugPayload;
   const byokConfig = getByokAiConfig(db);
-  if (byokConfig.hasApiKey) return triageBugWithByokAi(db, verifiedPayload, signal);
+  assertAiProviderAvailable(byokConfig.provider);
+  if (byokConfig.hasApiKey) return triageBugWithByokAi(db, verifiedPayload, signal, dispatchGuard);
 
   if (db.getAiTriageEnabled()) {
+    assertAiProviderAvailable('Ollama');
     const verifiedImagePath = resolveVerifiedTriageAttachmentPath(db, verifiedPayload);
-    const localResult = await triageBugWithOllama(verifiedPayload, db.getOllamaModelName(), verifiedImagePath, signal);
-    if (!localResult.success) throw new Error(localResult.error || 'Local AI triage failed.');
+    const localResult = await triageBugWithOllama(verifiedPayload, db.getOllamaModelName(), verifiedImagePath, signal, dispatchGuard);
+    // This result comes from our native adapter, which emits only owned error codes.
+    if (!localResult.success) throw new AiPublicError(parseAiErrorCode(localResult.error) ?? 'AI_NATIVE_FAILED');
     return JSON.stringify(normalizeOllamaTriageResult(localResult.result));
   }
 
-  throw new Error('AI triage is not configured. Add a BYOK API key or enable local Ollama triage in Settings.');
+  throw new AiPublicError('AI_NOT_CONFIGURED');
 }
 
 function normalizeOllamaTriageResult(result: AiTriageResult): Record<string, string> {
@@ -949,7 +1066,7 @@ function requireCapture(context: CaptureContext | null): void {
 
 function assertCaptureTransition(): void {
   db.assertCaptureTransition();
-  if (screenshotStarting || snipWindow || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before changing workspace.');
+  if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before changing workspace.');
 }
 
 function registerIpc(): void {
@@ -976,7 +1093,11 @@ function registerIpc(): void {
   secureIpc.handle('window:restoreQuickCaptureCompact', () => restoreQuickCaptureCompactSize());
   secureIpc.handle('window:openMain', (_event, route = DASHBOARD_ROUTE) => openMainWindow(route));
   secureIpc.handle('window:openSettings', (_event, section?: string) => openSettings(section));
-  secureIpc.handle('settings:get', () => settingsWithShortcutStatus());
+  secureIpc.handle('settings:get', async () => {
+    if (shutdownInProgress) throw new Error('Bug Pocket is shutting down.');
+    if (storeStartup) await operationBarrier.acquire(() => storeStartup.read());
+    return settingsWithShortcutStatus();
+  });
   secureIpc.handle('settings:addApplication', (_event, name: string, contextDescription?: string | null, issuePrefix = '') => mutateWorkspaceSettings(() => db.addApplication(name, contextDescription ?? '', issuePrefix)));
   secureIpc.handle('settings:updateApplication', (_event, id: TaxonomyId, name: string, contextDescription = '', issuePrefix = '') => mutateWorkspaceSettings(() => db.updateApplication(id, name, contextDescription, issuePrefix)));
   secureIpc.handle('settings:updateApplicationContext', (_event, id: TaxonomyId, contextDescription: string) => mutateWorkspaceSettings(() => db.updateApplicationContext(id, contextDescription)));
@@ -1003,9 +1124,22 @@ function registerIpc(): void {
   secureIpc.handle('settings:deleteConfigOption', (_event, id: number) => mutateWorkspaceSettings(() => db.deleteConfigOption(id)));
   secureIpc.handle('settings:saveTemplate', (_event, id: number | null, name: string, templateText: string) => mutateWorkspaceSettings(() => db.saveTemplate(id, name, templateText)));
   secureIpc.handle('settings:updateJiraWorkspaceUrl', (_event, value: string) => mutateSettings(() => db.updateJiraWorkspaceUrl(value)));
-  secureIpc.handle('settings:updateAutoBackupDirectoryPath', (_event, value: string) => mutateSettings(() => db.updateAutoBackupDirectoryPath(value)));
+  secureIpc.handle('settings:updateAutoBackupDirectoryPath', (event, value: string) => operationBarrier.acquire(async () => {
+    assertAppAcceptingMutations();
+    const directory = value ? await prepareAutoBackupDirectory(
+      value, defaultAutoBackupDirectoryPath(), chosenBackupDirectories.get(event.sender),
+      [app.getPath('userData'), app.isPackaged ? dirname(process.execPath) : app.getAppPath()]
+    ) : '';
+    const saved = mutateSettings(() => db.updateAutoBackupDirectoryPath(directory));
+    chosenBackupDirectories.delete(event.sender);
+    return saved;
+  }));
+  secureIpc.handle('settings:skipBackupFolderPrompt', () => mutateSettings(() => db.skipBackupFolderPrompt()));
   secureIpc.handle('settings:updateQuickCaptureAnnotationReview', (_event, enabled: boolean) => mutateSettings(() => db.updateQuickCaptureAnnotationReview(enabled)));
-  secureIpc.handle('settings:updateAiTriageOptions', (_event, enabled: boolean, modelName: string) => mutateSettings(() => db.updateAiTriageOptions(enabled, modelName)));
+  secureIpc.handle('settings:updateAiTriageOptions', (_event, enabled: boolean, modelName: string) => {
+    assertAiProviderAvailable('Ollama');
+    return mutateSettings(() => db.updateAiTriageOptions(enabled, modelName));
+  });
   registerGetByokAiConfigIpc(secureIpc, () => getByokAiConfig(db));
   secureIpc.handle('save-ai-config', (_event, input: AiConfigSaveInput) =>
     mutateSettings(() => saveByokAiConfig(db, input))
@@ -1030,13 +1164,24 @@ function registerIpc(): void {
       return result;
     }))
   );
-  secureIpc.handle('settings:toggleStartup', (_event, enabled: boolean) =>
-    mutateSettings(() => {
-      const value = db.updateRunOnSystemStartup(enabled);
-      enforceStartupPreference(value);
-      return value;
-    })
-  );
+  secureIpc.handle('settings:toggleStartup', (_event, enabled: boolean) => {
+    assertAppAcceptingMutations();
+    if (storeStartup) {
+      return operationBarrier.acquire(async () => {
+        // This is saved user intent, independent of Windows' resulting state.
+        // Only this explicit trusted action records the first-run choice.
+        db.recordStoreStartupChoice(enabled);
+        const status = await storeStartup.set(enabled);
+        notifySettingsChanged();
+        return status;
+      });
+    }
+    return mutateSettings(() => {
+      const status = requestStartupPreference(startupIdentity, app, backgroundStartArg, enabled);
+      if (status.enabled === enabled) db.updateRunOnSystemStartup(enabled);
+      return status;
+    });
+  });
   secureIpc.handle('settings:mergeReference', (_event, tableName: ReferenceTable, sourceId: TaxonomyId, targetId: TaxonomyId) => mutateWorkspaceSettings(() => db.mergeReferenceOption(tableName, sourceId, targetId)));
   secureIpc.handle('settings:createPreset', (_event, input: CapturePresetInput) => mutateSettings(() => db.createPreset(input)));
   secureIpc.handle('settings:updatePreset', (_event, id: number, input: CapturePresetInput) => mutateSettings(() => db.updatePreset(id, input)));
@@ -1054,7 +1199,7 @@ function registerIpc(): void {
   secureIpc.handle('bugs:statusCounts', () => db.getBugStatusCounts());
   secureIpc.handle('bugs:get', (_event, id: number) => db.getBug(id));
   secureIpc.handle('bugs:createQuick', (_event, input) => {
-    if (screenshotStarting || snipWindow || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before saving.');
+    if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before saving.');
     if (!input.capture_context) throw new Error('Capture context is required. Reopen Quick Capture.');
     db.assertCaptureContext(input.capture_context);
     const bug = mutateWorkspace(() => db.createQuickBug(input));
@@ -1106,12 +1251,35 @@ function registerIpc(): void {
   });
   secureIpc.handle('attachments:lineage', (_event, id: number) => db.getAttachmentLineage(id));
   secureIpc.handle('clipboard:copy', (_event, text: string) => clipboard.writeText(text));
+  secureIpc.handle('clipboard:copyReportImage', (_event, bugId: number, workspaceId: string | null) => {
+    if (db.getCurrentWorkspaceId() !== workspaceId) throw new Error('The workspace has changed. Reopen the report.');
+    const image = nativeImage.createFromPath(db.getReportImagePath(bugId));
+    if (image.isEmpty()) throw new Error('The report screenshot could not be opened.');
+    const png = new Blob([Uint8Array.from(image.toPNG())], { type: 'image/png' });
+    return clipboard.write([new ClipboardItem({ 'image/png': png })]);
+  });
+  secureIpc.handle('help:hasFfmpegSource', () =>
+    process.windowsStore === true && findBundledFfmpegSource(process.resourcesPath) !== null);
+  secureIpc.handle('help:copyFfmpegSource', async () => {
+    if (process.windowsStore !== true) throw new Error('Bundled FFmpeg source is unavailable.');
+    if (!findBundledFfmpegSource(process.resourcesPath)) throw new Error('Bundled FFmpeg source is unavailable.');
+    const options: OpenDialogOptions = {
+      title: 'Choose a folder for FFmpeg source and licence',
+      properties: ['openDirectory']
+    };
+    const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
+    if (result.canceled || !result.filePaths[0]) return null;
+    const source = findBundledFfmpegSource(process.resourcesPath);
+    if (!source) throw new Error('Bundled FFmpeg source is unavailable.');
+    return copyBundledFfmpegSource(source, result.filePaths[0]);
+  });
   secureIpc.handle('shell:openExternal', (_event, url: string) => {
     const parsed = new URL(url);
     if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Only web URLs can be opened.');
     return shell.openExternal(parsed.toString());
   });
   secureIpc.handle('support:sendFeedback', (_event, payload: FeedbackPayload) => operationBarrier.acquire(() => sendFeedbackToExamenQa(payload)));
+  registerSupportEmailIpc(secureIpc, (uri) => shell.openExternal(uri));
 
   secureIpc.handle('details:setDirty', (event, dirty: boolean) => {
     if (event.sender === mainWindow?.webContents) rendererHasDirtyDetails = dirty;
@@ -1123,15 +1291,18 @@ function registerIpc(): void {
     if (event.sender === quickWindow?.webContents) requireCapture(context);
     return mutateWorkspace(() => startScreenshotCapture(bugId));
   });
-  secureIpc.handle('screenshot:getSource', () => currentScreenshotSource);
-  secureIpc.handle('screenshot:complete', (_event, dataUrl: string) => mutateWorkspace(() => saveScreenshot(dataUrl)));
-  secureIpc.handle('screenshot:cancel', () => cancelScreenshotCapture());
+  secureIpc.handle('screenshot:getSource', (event) => snipOverlays?.get(event.sender)?.png ?? null);
+  secureIpc.handle('screenshot:complete', (event, dataUrl: string) =>
+    snipOverlays?.has(event.sender) ? mutateWorkspace(() => saveScreenshot(dataUrl)) : null);
+  secureIpc.handle('screenshot:cancel', (event) => {
+    if (snipOverlays?.has(event.sender)) return cancelScreenshotCapture();
+  });
   secureIpc.handle('quickScreenshot:getPending', (_event, context: CaptureContext | null) => { if (pendingQuickScreenshotDataUrl) requireCapture(context); return pendingQuickScreenshotDataUrl; });
   secureIpc.handle('quickScreenshot:attachPending', (_event, dataUrl: string, context: CaptureContext | null) => { requireCapture(context); return mutateWorkspace(() => attachPendingQuickScreenshot(dataUrl)); });
   secureIpc.handle('quickScreenshot:discardPending', (_event, context: CaptureContext | null) => { requireCapture(context); return discardPendingQuickScreenshot(); });
   secureIpc.handle('backup:export', () => exportBackup());
   secureIpc.handle('backup:import', () => withFlushedDetails(() => importBackup()));
-  secureIpc.handle('backup:chooseDirectory', () => chooseBackupDirectory());
+  secureIpc.handle('backup:chooseDirectory', event => chooseBackupDirectory(event.sender));
   secureIpc.handle('app:clearCurrentWorkspace', async () => {
     const result = await runDestructiveDatabaseOperation(() => db.clearCurrentWorkspace());
     mainWindow?.webContents.send('bugs:changed');
@@ -1192,9 +1363,29 @@ function registerIpc(): void {
     if (result.success) mainWindow?.webContents.send('bugs:changed');
     return result;
   }));
-  secureIpc.handle('ai:triageBug', (event, bugData: unknown, requestId: string) => {
+  secureIpc.handle('ai:getTriageTarget', () => {
+    assertConfiguredAiTriageAvailable(db);
+    return getConfiguredAiTriageTarget(db);
+  });
+  secureIpc.handle('ai:triageBug', (event, bugData: AiTriageBugPayload, requestId: string, approval: AiTriageApproval) => {
     assertAppAcceptingMutations();
-    return operationBarrier.acquire(() => aiRequests.run(event.sender.id, requestId, signal => triageBugWithConfiguredAi(bugData, signal)));
+    assertCurrentWorkspaceWriteAccess();
+    const assertDispatchAllowed = createTriageDispatchGuard({
+      getCurrentWorkspaceId: () => db.getCurrentWorkspaceId(),
+      canWrite: workspaceId => db.getWorkspacePermissions(workspaceId).canWrite,
+      isShuttingDown: () => shutdownInProgress,
+      isInMaintenance: () => operationBarrier.isInMaintenance
+    });
+    const dispatchGuard: AiDispatchGuard = signal => {
+      signal.throwIfAborted();
+      assertConfiguredAiTriageAvailable(db);
+      assertAiTriageApproval(db, bugData, approval);
+      return assertDispatchAllowed(signal);
+    };
+    return operationBarrier.acquire(() => aiRequests.run(event.sender.id, requestId, signal => {
+      dispatchGuard(signal);
+      return triageBugWithConfiguredAi(bugData, signal, dispatchGuard);
+    }));
   });
   secureIpc.handle('ai:processIssueWithByok', (event, payload: AiIssueProcessPayload, requestId: string) => {
     assertAppAcceptingMutations();
@@ -1203,17 +1394,34 @@ function registerIpc(): void {
   secureIpc.handle('ai:cancel', (event, requestId: string) => aiRequests.cancel(event.sender.id, requestId));
 }
 
-const gotTheLock = app.requestSingleInstanceLock();
+async function startApplication(): Promise<void> {
+  // Retrieve packaged activation once, early, before acquiring Electron's lock.
+  const launch = storeStartup
+    ? await storeStartup.activation()
+    : { identityVerified: false, activationKnown: true, startupActivation: false };
+  if (shutdownInProgress || isQuitting) return;
+  if (storeStartup && launch.identityVerified) app.setAppUserModelId(getAppUserModelId(startupIdentity));
+  if (storeStartup && !launch.activationKnown) log.warn('[startup] Packaged activation is unknown; normal window behavior will be used.');
+  const gotTheLock = app.requestSingleInstanceLock({
+    bugPocketStartup: 1, taskId: STORE_STARTUP_TASK_ID, identityVerified: launch.identityVerified, startupActivation: launch.startupActivation
+  });
 
-if (!gotTheLock) {
-  app.quit();
-} else {
-  app.on('second-instance', () => {
-    openMainWindow(DASHBOARD_ROUTE);
+  if (!gotTheLock) {
+    app.quit();
+    return;
+  }
+  let pendingManualLaunch = false;
+  app.on('second-instance', (_event, _argv, _directory, additionalData: unknown) => {
+    if (shutdownInProgress || isQuitting) return;
+    if (storeStartup && isStartupSecondInstance(additionalData)) return;
+    if (!mainWindow) { pendingManualLaunch = true; return; }
+    openMainWindow(storeStartup && !db.hasStoreStartupChoice() ? '/settings/workspace' : DASHBOARD_ROUTE);
   });
 
   app.whenReady().then(async () => {
+    if (shutdownInProgress || isQuitting) return;
     await waitForSafeStorageEncryption();
+    if (shutdownInProgress || isQuitting) return;
     db = new BugPocketDatabase();
     if (packagedSmokeTest) {
       const bugCount = db.getTotalBugCount();
@@ -1252,11 +1460,8 @@ if (!gotTheLock) {
       app.exit(0);
       return;
     }
-    syncEngine = createSyncEngine();
-    syncEngine.initialize();
-    await syncEngine.restorePersistedSession();
-    startSupabaseKeepAliveIfConfigured();
-    enforceStartupPreference(db.getRunOnSystemStartup());
+    await initializeCloudSync();
+    restoreStartupPreference(startupIdentity, app, backgroundStartArg, db.getRunOnSystemStartup());
     registerIpc();
     const captureCleanup = setInterval(() => {
       if (db?.isOpen() && !shutdownInProgress && !operationBarrier.isInMaintenance) {
@@ -1264,13 +1469,21 @@ if (!gotTheLock) {
       }
     }, 60 * 60 * 1000);
     captureCleanup.unref();
-    createMainWindow('/dashboard', !process.argv.includes(backgroundStartArg));
+    const showMain = pendingManualLaunch || shouldShowLaunchWindow(Boolean(storeStartup), launch, process.argv.includes(backgroundStartArg));
+    const initialRoute = storeStartup && !db.hasStoreStartupChoice() ? '/settings/workspace' : DASHBOARD_ROUTE;
+    createMainWindow(initialRoute, showMain);
     createQuickWindow();
     createTray();
     registerAppShortcuts();
     setTimeout(() => {
       void runAutomatedStartupBackup();
     }, 1500);
+    // Local capture/shortcuts are ready before optional cloud restoration.
+    try {
+      await restoreCloudSync();
+    } catch (error) {
+      log.warn('[startup] Cloud session restoration failed; local capture remains available.', error);
+    }
   }).catch((caught) => {
     const message = caught instanceof Error ? caught.message : String(caught);
     log.error('[startup] Bug Pocket initialization failed:', caught);
@@ -1283,6 +1496,11 @@ if (!gotTheLock) {
     app.quit();
   });
 }
+
+void startApplication().catch((error) => {
+  log.error('[startup] Launch coordination failed:', error);
+  app.quit();
+});
 
 app.on('window-all-closed', () => {});
 
@@ -1301,7 +1519,7 @@ app.on('before-quit', (event) => {
 });
 
 app.on('will-quit', () => {
-  globalShortcut.unregisterAll();
+  if (app.isReady()) globalShortcut.unregisterAll();
 });
 
 

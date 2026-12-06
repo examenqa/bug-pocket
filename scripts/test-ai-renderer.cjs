@@ -2,16 +2,33 @@ const { buildSync } = require('esbuild');
 const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { spawnSync } = require('node:child_process');
 const directory = mkdtempSync(join(tmpdir(), 'bug-pocket-renderer-ai-'));
 try {
   buildSync({ entryPoints: ['src/renderer/src/hooks/aiLifecycle.renderer-test.tsx'], bundle: true, outfile: join(directory, 'test.js'), platform: 'browser', define: { 'process.env.NODE_ENV': '"development"' } });
-  writeFileSync(join(directory, 'test.html'), '<!doctype html><html><body><script src="test.js"></script></body></html>');
+  const stylesheet = pathToFileURL(resolve('src/renderer/src/styles.css')).href;
+  writeFileSync(join(directory, 'test.html'), `<!doctype html><html><head><link rel="stylesheet" href="${stylesheet}"></head><body><script src="test.js"></script></body></html>`);
+  writeFileSync(join(directory, 'keys.cjs'), `
+    const { contextBridge, ipcRenderer } = require('electron');
+    contextBridge.exposeInMainWorld('pressModalTestKey', (key, shift) => ipcRenderer.invoke('modal-test-key', key, shift));
+  `);
   writeFileSync(join(directory, 'main.cjs'), `
-    const { app, BrowserWindow } = require('electron');
+    const { app, BrowserWindow, ipcMain } = require('electron');
     app.setPath('userData', require('node:path').join(__dirname, 'userData'));
     app.whenReady().then(async () => {
-      const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+      const window = new BrowserWindow({ width: 1180, height: 760, show: false, webPreferences: {
+        sandbox: true, contextIsolation: true, nodeIntegration: false, preload: require('node:path').join(__dirname, 'keys.cjs')
+      } });
+      // Deliver browser keyboard input without taking focus from the interactive Windows desktop.
+      const driver = window.webContents.debugger;
+      driver.attach();
+      ipcMain.handle('modal-test-key', async (event, key, shift) => {
+        if (event.sender !== window.webContents || !['Tab', 'Escape'].includes(key)) throw new Error('Unknown test input');
+        const params = { key, code: key, windowsVirtualKeyCode: key === 'Tab' ? 9 : 27, modifiers: shift ? 8 : 0 };
+        await driver.sendCommand('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...params });
+        await driver.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
+      });
       await window.loadFile(require('node:path').join(__dirname, 'test.html'));
       const deadline = Date.now() + 45000;
       while (Date.now() < deadline) {

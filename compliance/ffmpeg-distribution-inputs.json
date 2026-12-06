@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "reviewDate": "2026-12-05",
+  "releaseComplianceApproved": false,
+  "status": "Version-matched source delivery prepared for Bug Pocket Store 1.1.1.0. Candidate Store packaging and publication remain pending.",
+  "scope": "Windows x64 alternate FFmpeg binary and corresponding source for this candidate.",
+  "binary": {
+    "electron": "45.6.1",
+    "platform": "win32",
+    "arch": "x64",
+    "assetId": 826432683,
+    "archive": "ffmpeg-v45.6.1-win32-x64.zip",
+    "archiveBytes": 779671,
+    "archiveSha256": "efc62d5b97290331b2edde98c6d818b4d53b645a4274f7e24c640908bf16dfc8",
+    "entry": "ffmpeg.dll",
+    "entryBytes": 1675776,
+    "entrySha256": "7e700613cfdf5df4a610aa46b45f955efb5212c0813278dfd6d2b2cb79241630",
+    "basis": "Official release archive verified against SHASUMS256.txt. DLL measured from its ffmpeg.dll entry."
+  },
+  "pins": {
+    "electron": "5be310e6f2e0fe786f6496fb7cfbf113f99c8139",
+    "chromium": "1a2e4e6fe632976b81792a677a258fff32de7c05",
+    "ffmpeg": "9db86ce5b5b454dfc96c435f9f0723012980c37f",
+    "opus": "55513e81d8f606bd75d0ff773d2144e5f2a732f5"
+  },
+  "electronTextReadReceipts": [
+    {
+      "path": "patches/ffmpeg/.patches",
+      "url": "https://github.com/electron/electron/blob/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/patches/ffmpeg/.patches",
+      "utf8Bytes": 152,
+      "sha256": "ce83f6f81be482f90bf5b9a4d82ccffa8ed55744707169c4ab4265d782b8ec4c",
+      "status": "Retained exact bytes verified against the pinned Electron Git blob."
+    },
+    {
+      "path": "patches/ffmpeg/link_with_loader_path.patch",
+      "url": "https://github.com/electron/electron/blob/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/patches/ffmpeg/link_with_loader_path.patch",
+      "utf8Bytes": 1219,
+      "sha256": "e2f63a2036ffa803db9a50dfec74c4f5628abc476cb44a5ede9d7e775bc7b238",
+      "status": "Retained exact bytes verified against the pinned Electron Git blob."
+    },
+    {
+      "path": "patches/ffmpeg/cherry-pick-f4bee18dadeb.patch",
+      "url": "https://github.com/electron/electron/blob/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/patches/ffmpeg/cherry-pick-f4bee18dadeb.patch",
+      "utf8Bytes": 3506,
+      "sha256": "058d8da4c2c7ca0ca6a78a6b70b8f9d7f599f2b8244aadd8a14283e0988c36e6",
+      "status": "Retained exact bytes verified against the pinned Electron Git blob."
+    },
+    {
+      "path": "patches/ffmpeg/cherry-pick-5eed87f44b0a.patch",
+      "url": "https://github.com/electron/electron/blob/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/patches/ffmpeg/cherry-pick-5eed87f44b0a.patch",
+      "utf8Bytes": 2245,
+      "sha256": "f036e4f0c6d131ec832c3727bb0dc5da51810cedcc146c0c8128c3a89e2e4ade",
+      "status": "Retained exact bytes verified against the pinned Electron Git blob."
+    },
+    {
+      "path": "patches/ffmpeg/cherry-pick-fb424c4f78d1.patch",
+      "url": "https://github.com/electron/electron/blob/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/patches/ffmpeg/cherry-pick-fb424c4f78d1.patch",
+      "utf8Bytes": 1183,
+      "sha256": "37bf2d50981a61f42cb3907aa9e3e612eecb5322c6a0ca53a6c68b3415df868f",
+      "status": "Retained exact bytes verified against the pinned Electron Git blob."
+    },
+    {
+      "path": "patches/ffmpeg/cherry-pick-42a2a7a2b2ce.patch",
+      "url": "https://github.com/electron/electron/blob/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/patches/ffmpeg/cherry-pick-42a2a7a2b2ce.patch",
+      "utf8Bytes": 2884,
+      "sha256": "bfb1114ccb772126576e172c03abbc883fde5aa1d49b878a06e61101f56c06bd",
+      "status": "Retained exact bytes verified against the pinned Electron Git blob."
+    },
+    {
+      "path": "build/args/ffmpeg.gn",
+      "url": "https://github.com/electron/electron/blob/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/build/args/ffmpeg.gn",
+      "utf8Bytes": 195,
+      "sha256": "17335efaaf176bdbc1e329206ff610591b7fab0082b6ff267d567416d7611327",
+      "status": "Retained exact bytes verified against the pinned Electron Git blob."
+    },
+    {
+      "path": "build/args/all.gn",
+      "url": "https://github.com/electron/electron/blob/5be310e6f2e0fe786f6496fb7cfbf113f99c8139/build/args/all.gn",
+      "utf8Bytes": 5312,
+      "sha256": "89633a4ccffbdf434013490990e92d74d9f00ed35fd48db5b81bf84dcd51013f",
+      "status": "Retained exact bytes verified against the pinned Electron Git blob."
+    }
+  ],
+  "sourceMaterialInventory": [
+    {
+      "id": "ffmpeg-preferred-source",
+      "repo": "https://chromium.googlesource.com/chromium/third_party/ffmpeg",
+      "revision": "9db86ce5b5b454dfc96c435f9f0723012980c37f",
+      "selection": "complete tracked tree, including libavcodec/libavformat/libavutil, headers, configure, BUILD.gn, ffmpeg_generated.gni, ffmpeg_options.gni, chromium/config/Chromium/win/x64, chromium/ffmpeg.sigs, chromium/patches, all licence/credit files",
+      "status": "Complete pinned base archive retained and Git tree verified."
+    },
+    {
+      "id": "electron-patches",
+      "repo": "https://github.com/electron/electron",
+      "revision": "5be310e6f2e0fe786f6496fb7cfbf113f99c8139",
+      "selection": "patches/ffmpeg/.patches, the five listed patches in order, upstream author and change records, patch tooling and patches/config.json",
+      "status": "Applied all five verified patches to the pinned base. SOURCE-MAP.json records the base and post-patch hashes of all three affected files."
+    },
+    {
+      "id": "chromium-build-and-headers",
+      "repo": "https://chromium.googlesource.com/chromium/src",
+      "revision": "1a2e4e6fe632976b81792a677a258fff32de7c05",
+      "selection": "DEPS and resolved gclient manifest; .gn, BUILDCONFIG.gn, build/, buildtools/, tools/generate_stubs/, media/ffmpeg/ and every transitively referenced script/header/config needed by //third_party/ffmpeg; retain Electron Chromium patches affecting these",
+      "status": "Selected Chromium build inputs retained at the candidate revision. The original FFmpeg and Opus archives and the Windows x64 library-only source selection match the earlier base inputs."
+    },
+    {
+      "id": "opus-source",
+      "repo": "https://chromium.googlesource.com/chromium/src/+/1a2e4e6fe632976b81792a677a258fff32de7c05/third_party/opus",
+      "revision": "55513e81d8f606bd75d0ff773d2144e5f2a732f5",
+      "selection": "complete src tree plus Chromium third_party/opus GN wrapper/config and licence/patent files",
+      "status": "Complete pinned Chromium-vendored Opus archive retained and subtree verified. Its source record names the listed Opus revision."
+    },
+    {
+      "id": "electron-build-controller",
+      "repo": "https://github.com/electron/electron",
+      "revision": "5be310e6f2e0fe786f6496fb7cfbf113f99c8139",
+      "selection": "DEPS, .github/actions/build-electron/action.yml, actual Windows publish workflow and setup actions, BUILD.gn electron_ffmpeg_zip, build/args/ffmpeg.gn and imported all.gn, build/zip.py, script/release/uploaders/upload.py, patch tooling and relevant patches/config.json entries",
+      "status": "Pinned profiles, patch series, relevant build action and ZIP target retained. A provisioned matching checkout can run the library-only target."
+    },
+    {
+      "id": "official-build-execution",
+      "selection": "Actual Windows x64 compiler, assembler and SDK configuration; selected C/ASM and Opus units; generated interfaces; compile and link scripts, flags and effective dependencies.",
+      "status": "Pinned toolchain references and generated interfaces accompany the materials. The earlier build and ABI receipts are documented in docs/store-ffmpeg-distribution.md. The portable recipe includes the recorded adaptations."
+    },
+    {
+      "id": "delivery",
+      "selection": "archive of exact source + patches + build instructions + licences and generated material; SHA256SUMS, binary-to-source mapping; stable source location in package/listing/download location",
+      "status": "The deterministic delivery archive and sidecars are pinned in compliance/ffmpeg-source-delivery.json. Matching website files are staged locally for this candidate."
+    }
+  ],
+  "unresolved": [
+    "Verify final packaged Help export and anonymous access to the identical publisher mirror.",
+    "Establish ordinary Store-recipient access to the separate matching application payload.",
+    "Observe a direct packaged call to a verified compatible modified DLL or scope LGPL 2.1 section 6(a) materials.",
+    "Approve component terms and confirm actual downstream D3DCompiler agreement coverage for each distribution channel."
+  ],
+  "localAcquisition": {
+    "receiptSha256": "e27b0664f3fa7552751eba4f1201f2be9efc5750fa56c56d937bc5f9901128d5",
+    "receiptPath": "release-store/ffmpeg-source-20261205-45.6.1/acquisition.json",
+    "orderedPatchesApplied": [
+      "link_with_loader_path.patch",
+      "cherry-pick-f4bee18dadeb.patch",
+      "cherry-pick-5eed87f44b0a.patch",
+      "cherry-pick-fb424c4f78d1.patch",
+      "cherry-pick-42a2a7a2b2ce.patch"
+    ],
+    "overlay": {
+      "BUILD.gn": {
+        "baseSha256": "23753f7fc167adf7387e796b5345c5f3cd812ed0f446b09fe251927a22771989",
+        "patchedSha256": "52271b59775f510d3fcb03dfd1b694789d92508ce2a63dba63fe18497635e2c9"
+      },
+      "libavcodec/h264_slice.c": {
+        "baseSha256": "70a8b3ebf8404128166757d8c192c64ca924eba8871550bd2c91d3b97632f992",
+        "patchedSha256": "79ff554a6c7022ea04dfdaf08ab5280cec12a087a294b1abb23c8f390181bb2e"
+      },
+      "libavformat/mov.c": {
+        "baseSha256": "e5859db922468712ed38ee5c951fdf4bd1c13a04c07fb1ea6fe5ffc736c71663",
+        "patchedSha256": "39657a503ba5e883c9ae6f95849c4502efcef5b6f6bd93b6372056147e12d39b"
+      }
+    },
+    "archives": {
+      "ffmpeg": {
+        "path": "ffmpeg.tar.gz",
+        "url": "https://chromium.googlesource.com/chromium/third_party/ffmpeg/+archive/9db86ce5b5b454dfc96c435f9f0723012980c37f.tar.gz",
+        "bytes": 18926260,
+        "sha256": "68afff2c0d16962a6b6f021038cad6f39bb0b944446a383fc64d48acc2375aca",
+        "metadata": {
+          "path": "ffmpeg-gitiles.json",
+          "url": "https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f?format=JSON",
+          "bytes": 2053,
+          "sha256": "845531a47e0d9c74abd021f42ef896915232391fbb7cf8be042463ee2c77d343"
+        },
+        "expectedGitTree": "92494155280ad804b8f3da29425fb0b32b6c27e4",
+        "measuredGitTree": "92494155280ad804b8f3da29425fb0b32b6c27e4",
+        "gitFiles": 11114,
+        "gitTreeMatches": true
+      },
+      "chromium-opus": {
+        "path": "chromium-opus.tar.gz",
+        "url": "https://chromium.googlesource.com/chromium/src/+archive/46876a0c2df3492ed67a8846950ba6d37170b58c/third_party/opus.tar.gz",
+        "bytes": 4258449,
+        "sha256": "cd108b45c61a234ab4b5cc6846a8acff09e9059c05ed19189779114926d3065f",
+        "metadata": {
+          "path": "chromium-opus-gitiles.json",
+          "url": "https://chromium.googlesource.com/chromium/src/+/46876a0c2df3492ed67a8846950ba6d37170b58c/third_party/opus/?format=JSON",
+          "bytes": 1189,
+          "sha256": "da02e133e72d9518543df70172180341a918e5ec6705749d68449d78f8f9d05d"
+        },
+        "expectedGitTree": "4b02723565af08f67e76c7b55fc7d1ece1b3b1ba",
+        "measuredGitTree": "4b02723565af08f67e76c7b55fc7d1ece1b3b1ba",
+        "gitFiles": 715,
+        "gitTreeMatches": true,
+        "candidateTreeUrl": "https://chromium.googlesource.com/chromium/src/+/1a2e4e6fe632976b81792a677a258fff32de7c05/third_party/opus/?format=JSON",
+        "candidateTree": "4b02723565af08f67e76c7b55fc7d1ece1b3b1ba"
+      }
+    }
+  },
+  "localMaterials": {
+    "path": "release-store/ffmpeg-materials-45.6.1-win32-x64-20261205",
+    "files": 55,
+    "bytes": 24566380,
+    "sourceMapSha256": "53ed5c4e84d93eae1146c683e86dd3aa7603faf44b6e22a8c70be6321e62e13a",
+    "checksumsSha256": "535b3519d451adb4f85edc43223e56a666533b512df67f649a19e62ecb79a50d",
+    "sourceSelection": {
+      "FFmpegC": 224,
+      "NASM": 12,
+      "OpusC": 144,
+      "OpusSSE41": 5,
+      "OpusAVX2": 3,
+      "generatedConfigFiles": 12
+    },
+    "interface": {
+      "peExportsMatched": 53,
+      "electronNamedDelayImportsCovered": 45,
+      "abiRecord": "interfaces/win-x64-abi.json"
+    },
+    "verifiedCommandKinds": [
+      "Apply the ordered release patch series",
+      "Inspect alternate DLL exports and Electron delay imports",
+      "Extract sources and generate the recipient command plan"
+    ],
+    "libraryBuilt": false,
+    "recipientRouteTested": false,
+    "scope": "5 December 2026 Windows x64 candidate inputs. Earlier build and Store-recipient evidence is recorded separately."
+  }
+}

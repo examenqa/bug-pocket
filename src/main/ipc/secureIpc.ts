@@ -1,4 +1,6 @@
+import { CLOUD_SYNC_ENABLED } from '../../shared/features';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
+import { normalizeSupportFeedbackPayload } from '../../shared/supportFeedback';
 
 type ValueValidator = (value: unknown, path: string) => void;
 export type IpcArgumentValidator = (args: readonly unknown[]) => void;
@@ -229,6 +231,7 @@ const bugUpdateInput = plainObject({
   issue_url: stringValue(2_048),
   tags: stringValue(10_000)
 }, {
+  ai_triaged: booleanValue,
   environment_id: optionalNullableShortId
 });
 
@@ -283,8 +286,7 @@ const aiIssuePayload = plainObject({
   })
 });
 
-const aiTriagePayload = plainObject({ note: stringValue(maxTextLength) }, {
-  id: optional(positiveInteger),
+const aiTriagePayload = plainObject({ id: positiveInteger, note: stringValue(maxTextLength) }, {
   title: optional(stringValue(1_000)),
   application: optional(stringValue(500)),
   application_context: optional(stringValue(maxTextLength)),
@@ -306,23 +308,35 @@ const aiTriagePayload = plainObject({ note: stringValue(maxTextLength) }, {
   refinement_note: optional(stringValue(maxTextLength))
 });
 
-const feedbackPayload = plainObject({
-  type: enumeration(['Bug', 'Feature']),
-  message: nonEmptyString(maxTextLength)
+const aiTriageApproval = plainObject({
+  target: plainObject({
+    provider: enumeration(['OpenAI', 'Grok', 'OpenRouter', 'Gemini', 'Custom/Local', 'Ollama']),
+    endpoint: nonEmptyString(maxTextLength),
+    model: nonEmptyString(500),
+    fallbackModels: arrayOf(nonEmptyString(500), 10),
+    workspaceId: nullable(nonEmptyString(128))
+  })
 }, {
-  user_email: optional(stringValue(500)),
-  image_base64: optional(stringValue(maxDataUrlLength)),
-  image_mime_type: optional(enumeration(['image/png', 'image/jpeg']))
+  attachment: optional(plainObject({
+    id: positiveInteger,
+    contentHash: nonEmptyString(64),
+    fileExtension: nonEmptyString(16)
+  }))
 });
+
+const feedbackPayload: ValueValidator = (value, path) => {
+  const prepared = normalizeSupportFeedbackPayload(value);
+  if (!prepared.success) fail(path, 'a valid bounded text-only support payload');
+};
 
 export function createIpcArgumentValidators(): Record<string, IpcArgumentValidator> {
   const validators: Record<string, IpcArgumentValidator> = {};
   const noArgs = [
     'window:openQuickCapture', 'window:expandQuickCaptureForReview',
-    'window:restoreQuickCaptureCompact', 'settings:get', 'get-ai-config', 'shortcuts:suspend',
+    'window:restoreQuickCaptureCompact', 'settings:get', 'get-ai-config', 'ai:getTriageTarget', 'shortcuts:suspend',
     'shortcuts:resume', 'bugs:count', 'bugs:statusCounts', 'capture:context', 'screenshot:getSource',
     'screenshot:cancel',
-    'backup:export', 'backup:import', 'backup:chooseDirectory', 'app:clearCurrentWorkspace', 'app:factoryReset',
+    'backup:export', 'backup:import', 'backup:chooseDirectory', 'settings:skipBackupFolderPrompt', 'app:clearCurrentWorkspace', 'app:factoryReset',
     'sync:testConnection', 'sync:authSignOut', 'sync:getSessionStatus', 'sync:listWorkspaces',
     'sync:getDiagnostics', 'sync:getRuntimeStatus', 'sync:retryNow', 'sync:forceRetry'
   ];
@@ -351,7 +365,7 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   validators['settings:updateJiraWorkspaceUrl'] = args(stringValue(2_048));
   validators['settings:updateAutoBackupDirectoryPath'] = args(stringValue(4_096));
   validators['settings:updateQuickCaptureAnnotationReview'] = args(booleanValue);
-  validators['settings:updateAiTriageOptions'] = args(booleanValue, nonEmptyString(500));
+  validators['settings:updateAiTriageOptions'] = args(booleanValue, stringValue(500));
   validators['save-ai-config'] = args(aiConfigInput);
   validators['settings:updateSupabaseSettings'] = twoOrThreeArgs(stringValue(2_048), stringValue(20_000), emailAddress);
   validators['settings:toggleStartup'] = args(booleanValue);
@@ -370,8 +384,12 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   }
   validators['attachments:saveAnnotated'] = args(positiveInteger, pngDataUrl);
   validators['clipboard:copy'] = args(stringValue(maxTextLength));
+  validators['clipboard:copyReportImage'] = args(positiveInteger, nullable(nonEmptyString(128)));
   validators['shell:openExternal'] = args(webUrl);
+  validators['help:hasFfmpegSource'] = args();
+  validators['help:copyFfmpegSource'] = args();
   validators['support:sendFeedback'] = args(feedbackPayload);
+  validators['support:openEmail'] = args();
   validators['details:flushComplete'] = args(nonEmptyString(128), booleanValue);
   for (const channel of ['capture:listPending','capture:discardPending','window:hideQuickCapture','quickScreenshot:getPending','quickScreenshot:discardPending']) {
     validators[channel] = args(nullable(captureContext));
@@ -388,7 +406,7 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   validators['sync:getWorkspaceRole'] = args(nullable(nonEmptyString(128)));
   validators['sync:claimIssueUserCode'] = args(nonEmptyString(3));
   validators['sync:switchWorkspace'] = args(nonEmptyString(128));
-  validators['ai:triageBug'] = args(aiTriagePayload, nonEmptyString(128));
+  validators['ai:triageBug'] = args(aiTriagePayload, nonEmptyString(128), aiTriageApproval);
   validators['ai:processIssueWithByok'] = args(aiIssuePayload, nonEmptyString(128));
   validators['ai:cancel'] = args(nonEmptyString(128));
   return validators;
@@ -401,6 +419,9 @@ export function createSecureIpcRegistrar(
 ): SecureIpcRegistrar {
   return {
     handle(channel, listener) {
+      const cloudSyncChannel = channel.startsWith('sync:') ||
+        channel === 'settings:updateSupabaseSettings' || channel === 'settings:updateApplicationSync';
+      if (cloudSyncChannel && !CLOUD_SYNC_ENABLED) return;
       const validate = validators[channel];
       if (!validate) throw new Error(`No IPC argument schema is registered for channel '${channel}'.`);
       ipc.handle(channel, (event, ...incomingArgs) => {

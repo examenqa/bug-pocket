@@ -139,7 +139,7 @@ export function OptionManager<TId extends TaxonomyId>({
       </button>
       {!open && (
         <div className="settings-option-preview">
-          {previewItems.map((item) => <span className="chip settings-preview-chip" key={item.id}>{item.label}</span>)}
+          {previewItems.map((item) => <span className="chip settings-preview-chip" key={item.id} title={item.label}>{item.label}</span>)}
           {hiddenCount > 0 && <span className="chip settings-preview-chip muted-chip">+{hiddenCount} more</span>}
           {!items.length && <span className="muted">No options configured.</span>}
         </div>
@@ -268,7 +268,7 @@ export function OptionManager<TId extends TaxonomyId>({
                   </>
                 ) : (
                   <>
-                    <span className="option-name">{item.label}</span>
+                    <span className="option-name" title={item.label}>{item.label}</span>
                     {item.issuePrefix && <span className="chip option-prefix-chip">{item.issuePrefix}</span>}
                     {onToggleSync && !readOnly && (
                       <label className="option-sync-toggle" title="Allow this application's records to enter the future sync queue">

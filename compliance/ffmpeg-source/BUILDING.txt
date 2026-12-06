@@ -1,0 +1,63 @@
+Build ffmpeg.dll for Bug Pocket 1.1.1.0 (Windows x64)
+
+Use this guide with the Electron 45.6.1 FFmpeg source ZIP and its companion
+.sha256 file. The ZIP contains the original release notes BUILDING.md and
+RECIPIENT.md, source archives, Electron patch series, build recipe and ABI
+description. The two .txt guides beside the ZIP describe the unpacked route.
+
+1. Prepare the build tools
+
+Use a 64-bit Windows machine with Python 3.12 or newer, the Visual Studio C++
+x64 toolset, a Windows SDK, LLVM and NASM. Open "x64 Native Tools Command Prompt
+for VS", then enter powershell -NoProfile. The child shell inherits the x64
+compiler and SDK settings. Run the remaining commands in that PowerShell.
+
+    $env:VSCMD_ARG_TGT_ARCH
+    $env:INCLUDE
+    $env:LIB
+    python --version
+    Get-Command clang-cl.exe, llvm-lib.exe, lld-link.exe, nasm.exe
+
+The target should be x64 or amd64, with INCLUDE and LIB set. If Get-Command
+cannot find a tool, add its installation directory to this shell's PATH, then
+repeat the check. For example, a standalone LLVM installer may put its tools
+in C:\Program Files\LLVM\bin. Use the folder containing nasm.exe for NASM.
+The release recipe documents LLVM 23.1.6 and NASM 3.02. Keep a few GiB free.
+
+2. Verify and extract the source
+
+Start in the directory containing the downloaded ZIP and checksum.
+
+    $zip = Get-Item 'bug-pocket-1.1.1.0-win-x64-electron-45.6.1-ffmpeg-source.zip'
+    $expected = ((Get-Content -LiteralPath ($zip.FullName + '.sha256')) -split '\s+')[0]
+    if ((Get-FileHash -Algorithm SHA256 $zip.FullName).Hash -ne $expected) { throw 'ZIP checksum mismatch' }
+    $scratch = Join-Path $env:TEMP ('bug-pocket-relink-' + [guid]::NewGuid())
+    $bundle = Join-Path $scratch 'source'
+    $ffmpegWork = Join-Path $scratch 'library'
+    New-Item -ItemType Directory -Path $scratch | Out-Null
+    Expand-Archive -LiteralPath $zip.FullName -DestinationPath $bundle
+    Set-Location -LiteralPath $bundle
+    foreach ($entry in Get-Content -LiteralPath SHA256SUMS) {
+        $hash, $name = $entry -split '  ', 2
+        if ((Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash -ne $hash) { throw "Checksum mismatch for $name" }
+    }
+
+3. Prepare, modify and build the library
+
+    python .\build-win-x64.py $ffmpegWork --prepare > (Join-Path $scratch 'build-plan.json')
+    if ($LASTEXITCODE -ne 0) { throw 'Source preparation failed' }
+
+The prepared tree under $ffmpegWork\third_party contains ffmpeg and opus.
+The recipe checks the archived inputs and applies the recorded Electron
+changes. Make your compatible source edits in this prepared tree now. Execute
+the plan against that same workspace.
+
+    python .\build-win-x64.py $ffmpegWork --execute
+    if ($LASTEXITCODE -ne 0) { throw 'FFmpeg build failed' }
+    $builtDll = Join-Path $ffmpegWork 'build\ffmpeg.dll'
+    Get-FileHash -Algorithm SHA256 -LiteralPath $builtDll
+    llvm-readobj.exe --file-headers --coff-exports --coff-imports $builtDll
+
+Compare the AMD64 machine type, 53 export names and ordinals, and KERNEL32.dll
+import with interfaces\win-x64-abi.json. Use a fresh workspace for a second
+build. Continue with RECIPIENT.txt to use this DLL in a copy of Bug Pocket.

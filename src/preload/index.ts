@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
+import type { AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, AiTriageApproval, AiTriageTarget, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SupportEmailResult, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
 
 let captureContext: import('../shared/types').CaptureContext | null = null;
 const api = {
@@ -44,6 +44,7 @@ const api = {
   updateShortcut: (action: ShortcutAction, accelerator: string, enabled: boolean) => ipcRenderer.invoke('settings:updateShortcut', action, accelerator, enabled),
   updateJiraWorkspaceUrl: (value: string) => ipcRenderer.invoke('settings:updateJiraWorkspaceUrl', value),
   updateAutoBackupDirectoryPath: (value: string) => ipcRenderer.invoke('settings:updateAutoBackupDirectoryPath', value),
+  skipBackupFolderPrompt: (): Promise<void> => ipcRenderer.invoke('settings:skipBackupFolderPrompt'),
   updateQuickCaptureAnnotationReview: (enabled: boolean) => ipcRenderer.invoke('settings:updateQuickCaptureAnnotationReview', enabled),
   updateAiTriageOptions: (enabled: boolean, modelName: string) => ipcRenderer.invoke('settings:updateAiTriageOptions', enabled, modelName),
   getAiConfig: (): Promise<AiByokConfig> => ipcRenderer.invoke('get-ai-config'),
@@ -68,7 +69,7 @@ const api = {
   syncNow: (): Promise<SyncRuntimeStatus | null> => ipcRenderer.invoke('sync:retryNow'),
   forceRetrySyncQueue: () => ipcRenderer.invoke('sync:forceRetry'),
   switchWorkspace: (workspaceId: string) => ipcRenderer.invoke('sync:switchWorkspace', workspaceId),
-  toggleStartup: (enabled: boolean) => ipcRenderer.invoke('settings:toggleStartup', enabled),
+  toggleStartup: (enabled: boolean): Promise<import('../shared/types').StartupStatus> => ipcRenderer.invoke('settings:toggleStartup', enabled),
   mergeReference: (tableName: ReferenceTable, sourceId: TaxonomyId, targetId: TaxonomyId) => ipcRenderer.invoke('settings:mergeReference', tableName, sourceId, targetId),
   createPreset: (input: CapturePresetInput) => ipcRenderer.invoke('settings:createPreset', input),
   updatePreset: (id: number, input: CapturePresetInput) => ipcRenderer.invoke('settings:updatePreset', id, input),
@@ -88,8 +89,12 @@ const api = {
   getAttachmentPreview: (id: number) => ipcRenderer.invoke('attachments:previewDataUrl', id),
   getAttachmentLineage: (id: number) => ipcRenderer.invoke('attachments:lineage', id),
   copyText: (text: string) => ipcRenderer.invoke('clipboard:copy', text),
+  copyReportImage: (bugId: number, workspaceId: string | null): Promise<void> => ipcRenderer.invoke('clipboard:copyReportImage', bugId, workspaceId),
   openExternalUrl: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
+  hasFfmpegSource: (): Promise<boolean> => ipcRenderer.invoke('help:hasFfmpegSource'),
+  copyFfmpegSource: (): Promise<string | null> => ipcRenderer.invoke('help:copyFfmpegSource'),
   sendFeedback: (payload: FeedbackPayload) => ipcRenderer.invoke('support:sendFeedback', payload),
+  openSupportEmail: (): Promise<SupportEmailResult> => ipcRenderer.invoke('support:openEmail'),
   setDetailsDirty: (dirty: boolean) => ipcRenderer.invoke('details:setDirty', dirty),
   detailsFlushComplete: (requestId: string, success: boolean) => ipcRenderer.invoke('details:flushComplete', requestId, success),
   startScreenshotCapture: (bugId?: number) => ipcRenderer.invoke('screenshot:start', bugId, captureContext),
@@ -111,7 +116,9 @@ const api = {
       ipcRenderer.removeListener('sync-status', listener);
     };
   },
-  triageBug: (bugData: unknown, requestId: string): Promise<import('../shared/aiRequest').AiRequestResult<string>> => ipcRenderer.invoke('ai:triageBug', bugData, requestId),
+  getAiTriageTarget: (): Promise<AiTriageTarget | null> => ipcRenderer.invoke('ai:getTriageTarget'),
+  triageBug: (bugData: unknown, requestId: string, approval: AiTriageApproval): Promise<import('../shared/aiRequest').AiRequestResult<string>> =>
+    ipcRenderer.invoke('ai:triageBug', bugData, requestId, approval),
   processIssueWithByokAi: (payload: AiIssueProcessPayload, requestId: string): Promise<import('../shared/aiRequest').AiRequestResult<import('../shared/types').AiIssueProcessResult>> => ipcRenderer.invoke('ai:processIssueWithByok', payload, requestId),
   cancelAiRequest: (requestId: string): Promise<void> => ipcRenderer.invoke('ai:cancel', requestId),
   onAppShutdownStarted: (callback: () => void) => {

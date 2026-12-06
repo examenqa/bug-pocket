@@ -119,6 +119,7 @@ export interface Bug {
 
 export interface BugDetails extends Bug {
   attachments: Attachment[];
+  ai_triaged?: number;
 }
 
 export interface ReportTemplate {
@@ -179,6 +180,7 @@ export interface QuickBugInput {
 }
 
 export interface BugUpdateInput {
+  ai_triaged?: boolean;
   entry_type: string;
   application_id: TaxonomyId | null;
   module_id: TaxonomyId | null;
@@ -201,6 +203,17 @@ export interface BugUpdateInput {
   tags: string;
 }
 
+export interface StartupStatus {
+  mode: 'store' | 'ordinary';
+  state: 'enabled' | 'disabled' | 'blocked' | 'disabledByUser' | 'disabledByPolicy' | 'enabledByPolicy' | 'unsupported' | 'unavailable';
+  // null means the OS state is unknown; it must not be presented as disabled.
+  enabled: boolean | null;
+  taskId?: string;
+  canEnable?: boolean;
+  canDisable?: boolean;
+  message: string;
+}
+
 export interface SettingsData {
   applications: Application[];
   modules: Module[];
@@ -217,8 +230,13 @@ export interface SettingsData {
   shortcuts: ShortcutSetting[];
   jiraWorkspaceUrl: string | null;
   autoBackupDirectoryPath: string | null;
+  defaultAutoBackupDirectoryPath: string;
+  backupFolderPromptPending: boolean;
   quickCaptureAnnotateScreenshots: boolean;
   runOnSystemStartup: boolean;
+  // Added by the main-process OS adapter; the persisted preference is separate.
+  startupStatus?: StartupStatus;
+  startupChoiceRequired?: boolean;
   aiTriageEnabled: boolean;
   ollamaModelName: string;
   supabaseProjectUrl: string | null;
@@ -401,6 +419,19 @@ export interface AiByokConfig {
   providerQueue?: AiProviderTarget[];
 }
 
+export interface AiTriageTarget {
+  provider: AiProvider | 'Ollama';
+  endpoint: string;
+  model: string;
+  fallbackModels: string[];
+  workspaceId: string | null;
+}
+
+export interface AiTriageApproval {
+  target: AiTriageTarget;
+  attachment?: { id: number; contentHash: string; fileExtension: string };
+}
+
 export interface AiIssueProcessPayload {
   rawInput: string;
   taxonomy: {
@@ -422,12 +453,20 @@ export interface AiIssueProcessResult {
   provider?: AiProvider;
   error?: string;
 }
+/** A composer request is never evidence that an email was sent or delivered. */
+export type SupportEmailResult =
+  | { requested: true }
+  | { requested: false; error: string };
+
 export interface FeedbackPayload {
   type: 'Bug' | 'Feature';
   message: string;
   user_email?: string;
+  report_kind?: 'feedback' | 'ai_output';
+  // Retained only so legacy callers receive an explicit text-only refusal.
   image_base64?: string;
   image_mime_type?: 'image/png' | 'image/jpeg';
+  image_url?: string;
 }
 export interface AiTriageBugPayload {
   id?: number;

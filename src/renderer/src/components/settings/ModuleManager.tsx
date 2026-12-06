@@ -122,7 +122,7 @@ export function ModuleManager({
         </div>
       ) : (
         <>
-          <span className="option-name">{module.name}</span>
+          <span className="option-name" title={module.name}>{module.name}</span>
           {!readOnly && <button className="icon-button" disabled={!mutationReady} title="Edit module" onClick={() => startEdit(module)}><Pencil size={15} /></button>}
           {!readOnly && <button className="icon-button danger" disabled={!mutationReady} title="Remove module" onClick={() => run(async () => { await window.bugPocket.deleteModule(module.id); await refresh(); })}><Trash2 size={15} /></button>}
         </>
@@ -141,7 +141,7 @@ export function ModuleManager({
       </button>
       {!open && (
         <div className="settings-option-preview">
-          {previewItems.map((module) => <span className="chip settings-preview-chip" key={module.id}>{module.name}</span>)}
+          {previewItems.map((module) => <span className="chip settings-preview-chip" key={module.id} title={module.name}>{module.name}</span>)}
           {hiddenCount > 0 && <span className="chip settings-preview-chip muted-chip">+{hiddenCount} more</span>}
           {!modules.length && <span className="muted">No modules configured.</span>}
         </div>

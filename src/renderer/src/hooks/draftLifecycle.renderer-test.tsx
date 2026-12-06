@@ -3,11 +3,54 @@ import { createRoot } from 'react-dom/client';
 import { useAutoSave } from './useAutoSave';
 import { useHashRoute } from './useHashRoute';
 import { useDraftLifecycleBridge } from './useDraftLifecycleBridge';
-import type { BugDetails } from '../../../shared/types';
+import { testBackupFolderPrompt } from '../components/shared/backupFolderPrompt.renderer-test';
+import { verifySettingsCheckboxes } from '../components/settings/settingsCheckbox.renderer-test';
+import { verifyModuleDefaults } from '../components/moduleDefaults.renderer-test';
+import { CapturePreferencesPanel } from '../components/settings/CapturePreferencesPanel';
+import type { BugDetails, StartupStatus } from '../../../shared/types';
 
-declare global { interface Window { phase1Result?: { passed: string[]; error?: string }; } }
+declare global { interface Window { startLifecycleTests(): void; phase1Result?: { passed: string[]; error?: string }; } }
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const passed: string[] = [];
+async function testStartupPreferences() {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const previousBridge = window.bugPocket;
+  const startupCalls: boolean[] = [], reviewCalls: boolean[] = [];
+  const base: StartupStatus = { mode: 'store', state: 'disabled', enabled: false, canEnable: true, message: 'Off' };
+  window.bugPocket = {
+    ...previousBridge,
+    toggleStartup: async enabled => { startupCalls.push(enabled); return { ...base, state: 'enabled', enabled }; },
+    updateQuickCaptureAnnotationReview: async enabled => { reviewCalls.push(enabled); return enabled; }
+  };
+  async function render(status: StartupStatus) {
+    await act(async () => root.render(<CapturePreferencesPanel screenshotReviewEnabled={false}
+      runOnSystemStartup={false} startupStatus={status} refresh={async () => {}} />));
+  }
+  try {
+    await render(base);
+    equal(startupCalls, [], 'rendering startup settings preserves opt-in');
+    const startup = container.querySelector<HTMLLabelElement>('label[for="run-on-startup"]')!;
+    equal(startup.control?.closest('section')?.querySelector('h2')?.textContent, 'Startup', 'separate startup group');
+    equal(container.textContent?.includes('No thanks'), false, 'no duplicate prompt');
+    await act(async () => startup.click());
+    equal(startupCalls, [true], 'explicit startup label activation calls the existing bridge');
+    await act(async () => container.querySelector<HTMLLabelElement>('label[for="quick-capture-review"]')!.click());
+    equal(reviewCalls, [true], 'capture label toggles its independent setting');
+    for (const state of ['blocked', 'disabledByUser', 'disabledByPolicy'] as const) {
+      await render({ ...base, state, canEnable: false });
+      equal(container.querySelector('#run-on-startup'), null, 'Windows owns ' + state);
+      equal(container.textContent?.includes('Apps → Startup'), true, 'Windows Settings guidance');
+    }
+    equal(startupCalls, [true], 'Windows state changes do not request startup');
+    passed.push('Startup and capture labels, explicit opt-in and Windows-managed state guidance');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.bugPocket = previousBridge;
+  }
+}
 function equal(actual: unknown, expected: unknown, message: string): void {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(message + ': ' + JSON.stringify({ actual, expected }));
 }
@@ -144,6 +187,14 @@ async function run(): Promise<void> {
   equal(router.route, '/dashboard', 'global navigation completes');
   passed.push('main-triggered navigation');
   await act(async () => root.unmount());
+  await testBackupFolderPrompt();
+  await testStartupPreferences();
+  passed.push('First-run backup folder accept, change, skip and reminders');
+  await verifyModuleDefaults(passed);
+  await verifySettingsCheckboxes();
+  passed.push('Settings checkbox borders, bounds and keyboard focus');
   window.phase1Result = { passed };
 }
-void run().catch(error => { window.phase1Result = { passed, error: error.stack ?? String(error) }; });
+window.startLifecycleTests = () => {
+  void run().catch(error => { window.phase1Result = { passed, error: error.stack ?? String(error) }; });
+};

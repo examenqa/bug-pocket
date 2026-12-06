@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Bot, ChevronDown, Cloud, CloudOff, Database, ExternalLink, FileText, HelpCircle, Home, Keyboard, RefreshCw, Settings as SettingsIcon, SlidersHorizontal } from 'lucide-react';
+import { CLOUD_SYNC_ENABLED } from '../../shared/features';
 import type { ScreenshotResult, SettingsData, SyncRuntimeStatus } from '../../shared/types';
 import { QuickCaptureDraft, QuickCaptureForm } from './components/QuickCaptureForm';
 import { useSettings } from './hooks/useSettings';
@@ -12,6 +13,7 @@ import { SnipOverlay } from './pages/SnipOverlay';
 import { SupportModal, type SupportModalMode } from './components/shared/SupportModal';
 import { ToastProvider, useToast } from './components/shared/ToastContext';
 import { BrandMark } from './components/shared/BrandMark';
+import { BackupFolderPrompt, backupReminder } from './components/shared/BackupFolderPrompt';
 import { useDraftLifecycleBridge } from './hooks/useDraftLifecycleBridge';
 import { bugDetailsRoute, resolveMainShellRoute } from '../../shared/navigation';
 
@@ -111,12 +113,32 @@ const settingsNavItems = [
   { route: '/settings/ai', label: 'AI Processing', icon: Bot },
   { route: '/settings/output', label: 'Output & Templates', icon: FileText },
   { route: '/settings/storage', label: 'Storage & Backups', icon: Database },
-  { route: '/settings/sync', label: 'Cloud Sync', icon: Cloud }
+  ...(CLOUD_SYNC_ENABLED ? [{ route: '/settings/sync', label: 'Cloud Sync', icon: Cloud }] : [])
 ];
 
 const howToGuideUrl = 'https://bugpocket.app/help';
 
 function SupportPopover({ anchorRect, open, onClose, onSelectMode }: { anchorRect: DOMRect | null; open: boolean; onClose: () => void; onSelectMode: (mode: SupportModalMode) => void }) {
+  const [hasFfmpegSource, setHasFfmpegSource] = useState(false);
+  const showToast = useToast();
+  useEffect(() => {
+    let active = true;
+    void window.bugPocket.hasFfmpegSource()
+      .then(available => { if (active) setHasFfmpegSource(available); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  async function saveFfmpegSource(): Promise<void> {
+    onClose();
+    try {
+      const folder = await window.bugPocket.copyFfmpegSource();
+      if (folder) showToast('FFmpeg source and licence saved to ' + folder, 'success');
+    } catch {
+      showToast('Could not save FFmpeg source and licence. Check the chosen folder for an incomplete export.', 'error');
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -128,16 +150,18 @@ function SupportPopover({ anchorRect, open, onClose, onSelectMode }: { anchorRec
 
   if (!open || !anchorRect) return null;
 
-  const top = Math.max(12, anchorRect.top - 154);
+  const bottom = window.innerHeight - anchorRect.top + 4;
   const left = Math.max(12, anchorRect.left);
   const width = Math.max(220, anchorRect.width);
 
   return createPortal(
     <div className="support-popover-layer" role="presentation" onMouseDown={onClose}>
-      <div className="support-popover" role="menu" aria-label="Help and support options" style={{ left, top, width }} onMouseDown={(event) => event.stopPropagation()}>
+      <div className="support-popover" role="menu" aria-label="Help and support options" aria-describedby="help-backup-note" style={{ left, bottom, width }} onMouseDown={(event) => event.stopPropagation()}>
         <button type="button" role="menuitem" onClick={() => onSelectMode('bug')}>Report a Bug</button>
         <button type="button" role="menuitem" onClick={() => onSelectMode('feature')}>Request a Feature</button>
+        {hasFfmpegSource && <button type="button" role="menuitem" onClick={() => void saveFfmpegSource()}>FFmpeg source and licence</button>}
         <a href={howToGuideUrl} target="_blank" rel="noreferrer" role="menuitem" onClick={(event) => { event.preventDefault(); onClose(); void window.bugPocket.openExternalUrl(howToGuideUrl); }}>How-To Guide</a>
+        <p id="help-backup-note" className="settings-helper">{backupReminder}</p>
       </div>
     </div>,
     document.body
@@ -156,7 +180,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
   const [retryingSync, setRetryingSync] = useState(false);
   const activeView = shellRoute.view === 'settings' ? 'settings' : 'dashboard';
   const activeWorkspaceId = settings.currentWorkspaceId?.trim() ?? '';
-  const cloudWorkspaceActive = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activeWorkspaceId);
+  const cloudWorkspaceActive = CLOUD_SYNC_ENABLED && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activeWorkspaceId);
   const cloudProjectPaused = syncRuntimeStatus?.code === 'PROJECT_PAUSED';
 
 
@@ -165,6 +189,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
   }, [route]);
 
   useEffect(() => {
+    if (!CLOUD_SYNC_ENABLED) return;
     let mounted = true;
     const unsubscribe = window.bugPocket.onSyncStatus((status) => {
       if (mounted) setSyncRuntimeStatus(status);
@@ -271,7 +296,10 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
           setIsSupportModalOpen(true);
         }}
       />
-      <SupportModal mode={supportModalMode} open={isSupportModalOpen} onClose={() => setIsSupportModalOpen(false)} />
+      <SupportModal mode={supportModalMode} opener={supportButtonRef.current} open={isSupportModalOpen} onClose={() => setIsSupportModalOpen(false)} />
+      {settings.backupFolderPromptPending && (
+        <BackupFolderPrompt defaultPath={settings.defaultAutoBackupDirectoryPath} refresh={refresh} />
+      )}
       <main className="content">
         {syncRuntimeStatus?.code === 'SYNC_CONFLICT' && (
           <div className="sync-paused-banner" role="alert">
@@ -306,7 +334,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
             <Dashboard settings={settings} onSelect={(id) => navigate(bugDetailsRoute(id))} />
           </div>
         ) : shellRoute.view === 'bug' ? (
-          <BugDetailsView key={shellRoute.bugId} bugId={shellRoute.bugId} settings={settings} onBack={closeBugDetails} />
+          <BugDetailsView key={`${settings.currentWorkspaceId ?? 'local'}:${shellRoute.bugId}`} bugId={shellRoute.bugId} settings={settings} onBack={closeBugDetails} />
         ) : null}
       </main>
     </div>

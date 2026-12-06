@@ -41,12 +41,16 @@ boundaryTest('renderer index.html installs a restrictive production CSP', () => 
   );
 });
 
+const syntheticTriageApproval = {
+  target: { provider: 'Ollama', endpoint: 'http://localhost:11434/api/chat', model: 'synthetic', fallbackModels: [], workspaceId: null }
+};
+
 boundaryTest('bug and triage validators accept an unselected environment', () => {
   const validators = createIpcArgumentValidators();
   const environmentValues = [null, undefined, ''];
 
   for (const environment of environmentValues) {
-    validators['ai:triageBug']([{ note: 'Fresh installation', environment }, 'request']);
+    validators['ai:triageBug']([{ id: 42, note: 'Fresh installation', environment }, 'request', syntheticTriageApproval]);
     validators['bugs:createQuick']([{
       capture_context: { workspaceId: null, draftId: 'active-draft' },
       entry_type: 'Bug',
@@ -85,13 +89,14 @@ boundaryTest('bug and triage validators accept an unselected environment', () =>
 
   const longDiagnostic = 'x'.repeat(1_001);
   validators['ai:triageBug']([{
+    id: 42,
     note: 'Verbose diagnostics',
     environment: longDiagnostic,
     device: longDiagnostic,
     browser: longDiagnostic,
     os: longDiagnostic,
     steps_to_reproduce: longDiagnostic
-  }, 'request']);
+  }, 'request', syntheticTriageApproval]);
   validators['ai:processIssueWithByok']([{
     rawInput: 'Verbose diagnostics',
     taxonomy: {
@@ -103,9 +108,26 @@ boundaryTest('bug and triage validators accept an unselected environment', () =>
   }, 'request']);
 
   boundaryAssert.throws(
-    () => validators['ai:triageBug']([{ note: 'Too long', device: 'x'.repeat(5_001) }, 'request']),
+    () => validators['ai:triageBug']([{ id: 42, note: 'Too long', device: 'x'.repeat(5_001) }, 'request', syntheticTriageApproval]),
     /Invalid IPC payload/i
   );
+});
+
+boundaryTest('AI IPC requires a bounded confirmation separate from the report payload', () => {
+  const validators = createIpcArgumentValidators();
+  const validate = validators['ai:triageBug'];
+  const payload = { id: 42, note: 'Synthetic report' };
+  const attachment = { id: 5, contentHash: 'a'.repeat(64), fileExtension: 'png' };
+  validate([payload, 'request', syntheticTriageApproval]);
+  validate([{ ...payload, attachment_id: '5' }, 'request', { ...syntheticTriageApproval, attachment }]);
+  boundaryAssert.throws(() => validate([payload, 'request']), /3 argument/);
+  boundaryAssert.throws(() => validate([{ note: 'Missing ID' }, 'request', syntheticTriageApproval]), /\.id/);
+  boundaryAssert.throws(() => validate([{ ...payload, target: syntheticTriageApproval.target }, 'request', syntheticTriageApproval]), /\.target/);
+  boundaryAssert.throws(() => validate([payload, 'request', { ...syntheticTriageApproval, attachment: { ...attachment, filePath: 'private' } }]), /\.filePath/);
+  boundaryAssert.throws(() => validate([payload, 'request', {
+    target: { ...syntheticTriageApproval.target, fallbackModels: [42] }
+  }]), /\.fallbackModels\[0\]/);
+  boundaryAssert.throws(() => validators['ai:getTriageTarget'](['unrecognized']), /0 argument/);
 });
 
 boundaryTest('destructive IPC rejects untrusted senders and malformed payloads', async () => {

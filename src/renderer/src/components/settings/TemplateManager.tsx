@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
 import type { ReportTemplate } from '../../../../shared/types';
+import { defaultReportTemplates } from '../../../../shared/reportTemplates';
 
 const availableTemplateTokens = [
   '{{title}}',
@@ -15,6 +16,7 @@ const availableTemplateTokens = [
   '{{application}}',
   '{{module}}',
   '{{environment}}',
+  '{{environment_block}}',
   '{{browser}}',
   '{{device}}',
   '{{user_role}}',
@@ -23,99 +25,6 @@ const availableTemplateTokens = [
   '{{issue_id}}'
 ];
 
-const defaultTemplateTextByName: Record<string, string> = {
-  'Quick Report': `🚨 *[{{severity}}] {{title}}*
-*Context:* {{application}} > {{module}} | {{environment}} | {{user_role}}
-
-*Note:* {{note}}`,
-  'Full Bug Report': `Issue Title:
-{{title}}
-
-Summary:
-{{note}}
-
-Entry Type:
-{{entry_type}}
-
-Application:
-{{application}}
-
-Module:
-{{module}}
-
-Environment:
-{{environment}}
-
-Device:
-{{device}}
-
-Browser:
-{{browser}}
-
-User Role:
-{{user_role}}
-
-Steps to Reproduce:
-{{steps}}
-
-Expected Result:
-{{expected}}
-
-Actual Result:
-{{actual}}
-
-Status:
-{{status}}
-
-Severity:
-{{severity}}
-
-Reported:
-{{reported}}
-
-Issue ID:
-{{issue_id}}
-
-Attachments:
-{{attachments}}`,
-  'Linear Format': `{{title}}
-
-{{note}}
-
-Application: {{application}}
-Module: {{module}}
-Environment: {{environment}}
-User Role: {{user_role}}
-Device: {{device}}
-Browser: {{browser}}
-Severity: {{severity}}
-Attachments:
-{{attachments}}`,
-  'Jira Format': `{{title}}
-
-Summary:
-{{note}}
-
-Application: {{application}}
-Module: {{module}}
-Environment: {{environment}}
-User Role: {{user_role}}
-Device: {{device}}
-Browser: {{browser}}
-
-Steps to Reproduce:
-{{steps}}
-
-Expected Result:
-{{expected}}
-
-Actual Result:
-{{actual}}
-
-Severity: {{severity}}
-Attachments:
-{{attachments}}`
-};
 
 export function TemplateManager({
   templates,
@@ -144,7 +53,7 @@ export function TemplateManager({
   };
 
   const resetToDefault = (): void => {
-    const defaultText = defaultTemplateTextByName[selectedTemplateName];
+    const defaultText = defaultReportTemplates[selectedTemplateName];
     if (!defaultText) return;
     setTemplateText(defaultText);
     window.setTimeout(() => {
@@ -169,7 +78,7 @@ export function TemplateManager({
       <textarea ref={textareaRef} value={templateText} onChange={(event) => setTemplateText(event.target.value)} />
       <div className="template-action-row">
         <button className="primary" onClick={async () => { await window.bugPocket.saveTemplate(selected?.id ?? null, name, templateText); await refresh(); }}><Save size={16} /> Save Template</button>
-        <button type="button" onClick={resetToDefault} disabled={!defaultTemplateTextByName[selectedTemplateName]}>Reset to Default</button>
+        <button type="button" onClick={resetToDefault} disabled={!defaultReportTemplates[selectedTemplateName]}>Reset to Default</button>
       </div>
     </div>
   );

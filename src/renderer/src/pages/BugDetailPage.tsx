@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { ModalDialog } from '../components/shared/ModalDialog';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Clipboard, Download, Gauge, Save, Trash2, X } from 'lucide-react';
 import type { AttachmentDownloadResult, BugDetails, CaptureStatus, SettingsData, TaxonomyId } from '../../../shared/types';
 import { Badge, SyncBadge } from '../components/shared/Badge';
@@ -15,13 +16,16 @@ import {
   statusOptionsForEntryType,
   getWorkflowStatusOptions
 } from '../utils/display';
-import { getModulesForApplication } from '../utils/filters';
+import { defaultModuleId, getModulesForApplication } from '../utils/filters';
 import { resolveTaxonomyId } from '../utils/taxonomyIds';
 import { formatStepsAsNumberedList } from '../utils/formatSteps';
 import { buildBugUpdateInput } from '../utils/bugUpdate';
 import { useAutoSave } from '../hooks/useAutoSave';
 import { useAiTriage } from '../hooks/useAiTriage';
 import { useAttachmentSpotlight } from '../hooks/useAttachmentSpotlight';
+import { SupportModal } from '../components/shared/SupportModal';
+import { AiSendConfirmationModal } from '../components/shared/AiSendConfirmationModal';
+import { AiRequestProgress } from '../components/shared/AiRequestProgress';
 
 
 export function BugDetailsView({
@@ -37,6 +41,8 @@ export function BugDetailsView({
   const [copied, setCopied] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [isAiReportOpen, setIsAiReportOpen] = useState(false);
+  const confirmationOpener = useRef<HTMLButtonElement | null>(null);
   const [lastEditedField, setLastEditedField] = useState<keyof BugDetails | null>(null);
   const showDetailsToast = useToast();
   const saveBugCallback = useCallback((bugToSave: BugDetails) => window.bugPocket.updateBug(bugToSave.id, buildBugUpdateInput(bugToSave)) as Promise<BugDetails>, []);
@@ -63,14 +69,19 @@ export function BugDetailsView({
   } = useAttachmentSpotlight({ bugId, bug, setBug });
   const {
     cancelAi,
+    cancelAiConfirmation,
+    confirmAiSend,
     noteUserEdit,
     aiStatus,
+    aiAnnouncement,
+    aiConfirmation,
+    checkingAiConfirmation,
     aiRefinementNote,
     aiTriageDisabled,
     setAiRefinementNote,
     setShowAiRefinement,
     showAiRefinement,
-    triageWithLocalAi,
+    requestAiConfirmation,
     triaging
   } = useAiTriage({
     bug,
@@ -84,7 +95,7 @@ export function BugDetailsView({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !document.querySelector('.spotlight-backdrop')) onBack();
+      if (event.key === 'Escape' && !document.querySelector('dialog:modal')) onBack();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -136,6 +147,12 @@ export function BugDetailsView({
 
   if (!bug) return <section className="details-route-view page">Loading...</section>;
 
+  const openAiConfirmation = (button: HTMLButtonElement, correction?: string): void => {
+    if (aiTriageDisabled) return;
+    confirmationOpener.current = button;
+    void requestAiConfirmation(correction);
+  };
+
   const entryDisplay = getEntryDisplay(bug);
   const detailTitleValue = entryDisplay.isDerived ? entryDisplay.title : bug.title;
   const reportBug = { ...bug, title: entryDisplay.title };
@@ -160,10 +177,22 @@ export function BugDetailsView({
     setCopied(name);
     setTimeout(() => setCopied(''), 1200);
   };
+  const copyImage = async (): Promise<void> => {
+    try {
+      await window.bugPocket.copyReportImage(bug.id, settings.currentWorkspaceId);
+      showDetailsToast('Image copied.');
+    } catch (error) {
+      showDetailsToast(error instanceof Error ? error.message : 'Unable to copy the screenshot.', 'error');
+    }
+  };
   const openIssuePlatform = async (platform: IssuePlatformLink): Promise<void> => {
     try {
-      await openTrackerIssue(platform, reportBug, settings.reportTemplates.find(template => template.name === `${platform} Format`),
-        { jiraWorkspaceUrl: settings.jiraWorkspaceUrl }, window.bugPocket);
+      const template = settings.reportTemplates.find(item => item.name === `${platform} Format`);
+      await openTrackerIssue(platform, reportBug, template, {
+        jiraWorkspaceUrl: settings.jiraWorkspaceUrl,
+        workspaceId: settings.currentWorkspaceId,
+        showToast: showDetailsToast
+      }, window.bugPocket);
     } catch (error) { showDetailsToast(error instanceof Error ? error.message : String(error), 'error'); }
   };
   const openTicketUrl = async (): Promise<void> => {
@@ -215,10 +244,8 @@ export function BugDetailsView({
   };
   const detailModuleOptions = getModulesForApplication(settings, bug.application_id, bug.module_id);
   const changeApplication = (applicationId: TaxonomyId | null): void => {
-    const modules = getModulesForApplication(settings, applicationId, bug.module_id);
-    const currentModuleStillVisible = modules.some((module) => module.id === bug.module_id);
     updateField('application_id', applicationId);
-    if (!currentModuleStillVisible) updateField('module_id', modules[0]?.id ?? null, { trackStatus: false });
+    updateField('module_id', defaultModuleId(settings.modules, applicationId), { trackStatus: false });
   };
 
   return (
@@ -351,12 +378,14 @@ export function BugDetailsView({
           <div className="detail-sidebar-section report-actions-section">
             <h2>Generated report preview</h2>
             <textarea className="report-preview" readOnly value={generateReport(reportBug, settings.reportTemplates.find((template) => template.name === 'Full Bug Report'))} />
+            <button type="button" onClick={() => setIsAiReportOpen(true)}>Report inappropriate AI output</button>
             <div className="copy-grid">
               {!developerReadOnly && (
                 <div className="ai-triage-panel">
-                  {triaging && <button type="button" onClick={cancelAi}>Cancel AI</button>}
-                  {aiStatus !== 'completed' ? (
-                    <button className="ai-triage-button" disabled={aiTriageDisabled} onClick={() => void triageWithLocalAi()}>
+                  <span className="ai-request-announcement" role="status" aria-live="polite" aria-atomic="true">{aiAnnouncement}</span>
+                  {triaging && <AiRequestProgress onCancel={cancelAi} />}
+                  {aiStatus !== 'completed' && !(triaging && showAiRefinement) ? (
+                    <button className="ai-triage-button" disabled={aiTriageDisabled && !triaging} aria-disabled={aiTriageDisabled} onClick={event => openAiConfirmation(event.currentTarget)}>
                       <Gauge size={16} /> {triaging ? 'Triaging...' : 'AI Triage'}
                     </button>
                   ) : (
@@ -366,15 +395,17 @@ export function BugDetailsView({
                       </button>
                       {showAiRefinement && (
                         <div className="ai-refinement-box">
-                          <textarea value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
-                          <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={() => void triageWithLocalAi(aiRefinementNote)}>Submit Correction</button>
+                          <textarea aria-label="Correction for AI refinement" value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
+                          <button disabled={(aiTriageDisabled && !triaging) || !aiRefinementNote.trim()} aria-disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={event => openAiConfirmation(event.currentTarget, aiRefinementNote)}>Submit Correction</button>
                         </div>
                       )}
                     </>
                   )}
                 </div>
               )}
-              {['Quick Report', 'Full Bug Report', 'Linear Format', 'Jira Format'].map((name) => (
+              <button type="button" onClick={() => void copy('Full Bug Report')}>{copied === 'Full Bug Report' ? <Check size={16} /> : <Clipboard size={16} />} Copy report</button>
+              <button type="button" onClick={() => void copyImage()} disabled={!bug.attachments.length}>Copy image</button>
+              {['Quick Report', 'Linear Format', 'Jira Format'].map((name) => (
                 <button key={name} onClick={() => copy(name)}>{copied === name ? <Check size={16} /> : <Clipboard size={16} />} Copy {name}</button>
               ))}
               <button onClick={() => openIssuePlatform('Linear')}><ChevronRight size={16} /> Open Linear</button>
@@ -383,9 +414,34 @@ export function BugDetailsView({
           </div>
         </aside>
       </div>
+      {aiConfirmation && (
+        <AiSendConfirmationModal
+          key={aiConfirmation.version}
+          opener={confirmationOpener.current}
+          target={aiConfirmation.target}
+          firstScreenshot={aiConfirmation.attachment ? { preview: attachmentPreviews[aiConfirmation.attachment.id] } : null}
+          refining={Boolean(aiConfirmation.refinementNote.trim())}
+          refreshed={aiConfirmation.refreshed}
+          checking={checkingAiConfirmation}
+          onCancel={cancelAiConfirmation}
+          onSend={(includeFirstScreenshot) => void confirmAiSend(includeFirstScreenshot, aiConfirmation.version)}
+        />
+      )}
+      <SupportModal
+        mode="ai_output"
+        open={isAiReportOpen}
+        onClose={() => setIsAiReportOpen(false)}
+        textSelections={isAiReportOpen ? [
+          { id: 'report', label: 'Current generated report preview', text: generateReport(reportBug, settings.reportTemplates.find((template) => template.name === 'Full Bug Report')) },
+          { id: 'title', label: 'Current title', text: detailTitleValue },
+          { id: 'note', label: 'Current bug note', text: bug.note },
+          { id: 'steps', label: 'Current steps to reproduce', text: bug.steps_to_reproduce },
+          { id: 'expected', label: 'Current expected result', text: bug.expected_result },
+          { id: 'actual', label: 'Current actual result', text: bug.actual_result }
+        ] : undefined}
+      />
       {spotlight && (
-        <div className="spotlight-backdrop" role="dialog" aria-modal="true" aria-label="Screenshot preview" onClick={() => closeSpotlight()}>
-          <div className="spotlight-panel" onClick={(event) => event.stopPropagation()}>
+        <ModalDialog className="spotlight-panel" aria-label="Screenshot preview" onDismiss={() => closeSpotlight()} dismissOnBackdrop>
             <header className="spotlight-header">
               <div>
                 <h2>{spotlight.bugTitle}</h2>
@@ -416,8 +472,7 @@ export function BugDetailsView({
                 <button disabled={spotlight.index === spotlight.attachments.length - 1} onClick={() => showSpotlightIndex(spotlight.index + 1)}>Next <ChevronRight size={16} /></button>
               </div>
             )}
-          </div>
-        </div>
+        </ModalDialog>
       )}
     </section>
   );

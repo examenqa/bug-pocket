@@ -1,3 +1,4 @@
+import { ModalDialog } from '../shared/ModalDialog';
 import { ChevronDown, ChevronUp, Cloud, ExternalLink, RefreshCw, X } from 'lucide-react';
 import type { SyncDiagnosticsRow, TeamInvitePayload } from '../../../../shared/types';
 
@@ -171,10 +172,7 @@ export function SupabaseSetupGuideModal({ open, onClose }: { open: boolean; onCl
   if (!open) return null;
 
   return (
-    <div className="sync-help-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <section className="sync-help-modal" role="dialog" aria-modal="true" aria-labelledby="sync-help-title">
+    <ModalDialog className="sync-help-modal" aria-labelledby="sync-help-title" onDismiss={onClose} dismissOnBackdrop>
         <header>
           <div>
             <h2 id="sync-help-title">Supabase Quick Start</h2>
@@ -212,8 +210,7 @@ export function SupabaseSetupGuideModal({ open, onClose }: { open: boolean; onCl
             </button>
           </li>
         </ol>
-      </section>
-    </div>
+    </ModalDialog>
   );
 }
 
@@ -228,10 +225,8 @@ export function InviteConfirmationModal({ invite, busy, onCancel, onConfirm }: I
   if (!invite) return null;
 
   return (
-    <div className="sync-help-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !busy) onCancel();
-    }}>
-      <section className="sync-help-modal sync-invite-confirmation" role="dialog" aria-modal="true" aria-labelledby="sync-invite-confirmation-title">
+    <ModalDialog className="sync-help-modal sync-invite-confirmation" aria-labelledby="sync-invite-confirmation-title"
+      onDismiss={busy ? undefined : onCancel} dismissOnBackdrop>
         <header>
           <div>
             <h2 id="sync-invite-confirmation-title">Confirm Team Connection</h2>
@@ -255,7 +250,6 @@ export function InviteConfirmationModal({ invite, busy, onCancel, onConfirm }: I
             {busy ? 'Connecting...' : 'Confirm & Connect'}
           </button>
         </div>
-      </section>
-    </div>
+    </ModalDialog>
   );
 }

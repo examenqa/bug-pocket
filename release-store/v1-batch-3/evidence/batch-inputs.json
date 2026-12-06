@@ -1,0 +1,70 @@
+{
+  "commit": "f678b926d92e5e24d5ab50960e9ca7b81f181296",
+  "sourceArchiveSha256": "e302e28ff3629790b85cd927517fe1574c8ff0cbc9a4695f0e48faa70ff37aa9",
+  "outputFiles": [
+    {
+      "path": "out/main/index.js",
+      "sha256": "ded40b644d5db478b5a502ddcca4ca3ee25ca2730d2a3c856ab9904303ad185e"
+    },
+    {
+      "path": "out/preload/index.js",
+      "sha256": "7f885d7066699db6133cac9e8a8b979c63fc25d74ff633ea8c117727b7af40f3"
+    },
+    {
+      "path": "out/preload/index.mjs",
+      "sha256": "7f885d7066699db6133cac9e8a8b979c63fc25d74ff633ea8c117727b7af40f3"
+    },
+    {
+      "path": "out/renderer/assets/AiSettings-0DNMhKm5.js",
+      "sha256": "12f5c098c8d4cd76ad8b0be4ce30d9efe43fa6c67987d53874cddcd339eb424d"
+    },
+    {
+      "path": "out/renderer/assets/GeneralSettings-DRlKFeFD.js",
+      "sha256": "c87d0005426f08a0f5552a8bed1c635c642cffced92495fc54d6bd90da097d49"
+    },
+    {
+      "path": "out/renderer/assets/OptionManager-Dx7wjico.js",
+      "sha256": "283564b3fed82b10d1d67a2ab7aead5858f149abd099e1ddef9c388dcc6e4a1e"
+    },
+    {
+      "path": "out/renderer/assets/PresetSettings-D25F7jR0.js",
+      "sha256": "e575fb2495ade2eda07542744d98626bd4a993a4400990d0425ba301092ebd66"
+    },
+    {
+      "path": "out/renderer/assets/StorageSettings-Cot6gg0L.js",
+      "sha256": "f48df7eb26026cfea20f2bd795a7169b5ca017834121e883397f7b0fb19ed4c8"
+    },
+    {
+      "path": "out/renderer/assets/SyncSettings-TJYpETHS.js",
+      "sha256": "e4fb3d9fa4196833daadde0b32975fcaf25dc37dcbc3869fe2acc00158da6308"
+    },
+    {
+      "path": "out/renderer/assets/TemplateSettings-DK02f__P.js",
+      "sha256": "cbaa0b3822e5013c1df74c22959708bea9fbefefb6871cec670b56807c8ae0d7"
+    },
+    {
+      "path": "out/renderer/assets/index-C3dPXLgL.js",
+      "sha256": "9f1cd6113ba2b308e5e0e28af3963d2d88643632f6d1c4c25392c49860c159ec"
+    },
+    {
+      "path": "out/renderer/assets/index-CWYBWIk2.css",
+      "sha256": "6fcaa4bce8ee71f739ed7623247b7b415567bd286e8881a22f636b3c87c7ae1b"
+    },
+    {
+      "path": "out/renderer/assets/pencil-BmLtwsTf.js",
+      "sha256": "906cf537ea954439a01e10a9ee2c31ee5a4d499b0d2975d31b72c724bbfa428d"
+    },
+    {
+      "path": "out/renderer/favicon.ico",
+      "sha256": "6a6b9f2bfe2a8289e9ea475b7182652d2f19f5e798a8fa2f909a2798c8b84ce5"
+    },
+    {
+      "path": "out/renderer/favicon.png",
+      "sha256": "89d8416e6ffadd613bbc4a785f5834be6e93517e29860010e1afe230255227e2"
+    },
+    {
+      "path": "out/renderer/index.html",
+      "sha256": "eb91b4720c1f74e7cdbef76dc97c5c5fcb306edf1fd2c0dd04a63c71eed6d1b1"
+    }
+  ]
+}

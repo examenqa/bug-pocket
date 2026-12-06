@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import type Database from 'better-sqlite3';
 import { BugPocketDatabase } from './database';
+import { prepareAutoBackupDirectory } from './autoBackupDirectory';
+import { defaultReportTemplates } from '../shared/reportTemplates';
 import { SyncEngine } from './sync/syncService';
 import { SafeStorageAdapter } from './sync/SafeStorageAdapter';
 
@@ -12,6 +14,162 @@ type ExposedDatabase = {
   localDb: Database.Database;
   workspaceDb: Database.Database | null;
 };
+
+test('legacy app presets acquire their own General while explicit and app-less presets survive', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-legacy-presets-'));
+  let db = new BugPocketDatabase(profile);
+  try {
+    const app = db.addApplication('Desktop');
+    const general = db.getSettings().modules.find(module => module.application_id === app.id)!;
+    db.updateModule(general.id, 'Accessibility', app.id);
+    const local = (db as unknown as ExposedDatabase).localDb;
+    const insert = local.prepare('INSERT INTO presets(name, application_id, module_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
+    for (const [name, application, module] of [
+      ['Old default', app.id, null], ['Specific', app.id, general.id], ['No app', null, null]
+    ]) insert.run(name, application, module, '2026-01-01', '2026-01-01');
+    db.close();
+    db = new BugPocketDatabase(profile);
+    const settings = db.getSettings();
+    const defaultModule = settings.modules.find(module => module.application_id === app.id && module.name === 'General');
+    assert.ok(defaultModule);
+    assert.deepEqual(settings.presets.map(preset => [preset.name, String(preset.module_id)]), [
+      ['Old default', String(defaultModule.id)], ['Specific', String(general.id)], ['No app', 'null']
+    ]);
+    const stored = (db as unknown as ExposedDatabase).localDb.prepare("SELECT module_id FROM presets WHERE name = 'Old default'").get() as { module_id: string };
+    assert.equal(stored.module_id, String(defaultModule.id));
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('legacy workspace presets wait for their own taxonomy and respect read-only access', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-workspace-presets-'));
+  const db = new BugPocketDatabase(profile);
+  try {
+    db.connectToWorkspace('original');
+    const app = db.addApplication('Mobile');
+    const general = db.getSettings().modules.find(module => module.application_id === app.id)!;
+    db.updateModule(general.id, 'Payments', app.id);
+    const local = (db as unknown as ExposedDatabase).localDb;
+    local.prepare('INSERT INTO presets(name, application_id, created_at, updated_at) VALUES (?, ?, ?, ?)').run('Mobile tests', app.id, '2026-01-01', '2026-01-01');
+    db.connectToWorkspace('different');
+    assert.equal(db.getPresets()[0].module_id, null);
+    db.connectToWorkspace('original');
+    db.updateWorkspacePermissions('original', true, false);
+    assert.equal(db.getPresets()[0].module_id, null);
+    assert.deepEqual(db.getSettings().modules.filter(module => module.application_id === app.id).map(module => module.name), ['Payments']);
+    db.updateWorkspacePermissions('original', true, true);
+    const settings = db.getSettings();
+    const recovered = settings.modules.find(module => module.application_id === app.id && module.name === 'General');
+    assert.ok(recovered);
+    assert.equal(settings.presets[0].module_id, recovered.id);
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('presets require a module from the chosen application and the last active module is protected', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-preset-guard-'));
+  const db = new BugPocketDatabase(profile);
+  try {
+    for (const workspace of ['', 'preset-workspace']) {
+      db.connectToWorkspace(workspace);
+      const app = db.addApplication('Checkout');
+      const other = db.addApplication('Portal');
+      const modules = db.getSettings().modules;
+      const general = modules.find(module => module.application_id === app.id)!;
+      const wrong = modules.find(module => module.application_id === other.id)!;
+      const input = { name: 'Checkout preset', application_id: app.id, module_id: null, environment_id: null, user_role_id: null, entry_type_id: null };
+      assert.throws(() => db.createPreset(input), /Choose a module/);
+      assert.throws(() => db.createPreset({ ...input, module_id: wrong.id }), /Choose a module/);
+      const preset = db.createPreset({ ...input, module_id: general.id });
+      assert.throws(() => db.updatePreset(preset.id, input), /Choose a module/);
+      assert.throws(() => db.deleteModule(general.id), /active preset/);
+      db.deletePreset(preset.id);
+      const second = db.addModule('Payments', app.id);
+      db.deleteModule(general.id);
+      assert.throws(() => db.deleteModule(second.id), /at least one module/);
+      assert.ok(db.getSettings().modules.some(module => module.id === second.id));
+    }
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('older profiles infer triage once without classifying future manual drafts as AI-generated', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-legacy-triage-'));
+  let db = new BugPocketDatabase(profile);
+  try {
+    const capture = () => db.createQuickBug({ entry_type: 'Bug', application_id: null, module_id: null,
+      environment_id: null, user_role_id: null, note: 'Broken button', attachment_ids: [] });
+    const writeNarrative = (id: number) => db.updateBug(id, { ...db.getBug(id)!, reported: false,
+      steps_to_reproduce: '1. Open settings', expected_result: 'Dialog opens', actual_result: 'Dialog closes',
+      ai_triaged: undefined });
+    const completed = capture(), incomplete = capture();
+    writeNarrative(completed.id);
+    (db as unknown as ExposedDatabase).localDb.exec('ALTER TABLE bugs DROP COLUMN ai_triaged');
+    db.close();
+    db = new BugPocketDatabase(profile);
+    assert.equal(db.getBug(completed.id)?.ai_triaged, 1);
+    assert.equal(db.getBug(incomplete.id)?.ai_triaged, 0);
+    const manual = capture();
+    writeNarrative(manual.id);
+    db.close();
+    db = new BugPocketDatabase(profile);
+    assert.equal(db.getBug(manual.id)?.ai_triaged, 0);
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('copy image resolves an original until an annotation exists, then prefers the latest annotation', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-copy-image-'));
+  const db = new BugPocketDatabase(profile);
+  try {
+    const originalHash = 'aa'.repeat(32);
+    const original = db.createAttachment(originalHash, '.png', 'image/png', 'snip', true);
+    const bug = db.createQuickBug({
+      entry_type: 'Bug', application_id: db.getSettings().applications[0].id, module_id: null, environment_id: null,
+      device_id: null, browser_id: null, user_role_id: null, note: 'Screenshot', attachment_ids: [original]
+    });
+    assert.equal(db.getReportImagePath(bug.id), db.resolveAttachmentPath(originalHash, '.png'));
+    const annotation = db.createAnnotatedAttachment(original, 'bb'.repeat(32), '.png');
+    const editedHash = 'cc'.repeat(32);
+    db.createAnnotatedAttachment(annotation.id, editedHash, '.png');
+    const nextOriginal = db.createAttachment('dd'.repeat(32), '.png', 'image/png', 'snip', true);
+    db.attachScreenshotToBug(bug.id, nextOriginal);
+    assert.equal(db.getReportImagePath(bug.id), db.resolveAttachmentPath(editedHash, '.png'));
+    assert.throws(() => db.getReportImagePath(bug.id + 1), /unavailable/);
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('report template migration updates untouched defaults and preserves edited templates', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-markdown-templates-'));
+  let db = new BugPocketDatabase(profile);
+  try {
+    const originals = db.getSettings().reportTemplates;
+    assert.deepEqual(Object.fromEntries(originals.map(t => [t.name, t.template_text])), defaultReportTemplates);
+    const quick = originals.find(t => t.name === 'Quick Report')!;
+    const full = originals.find(t => t.name === 'Full Bug Report')!;
+    db.saveTemplate(quick.id, quick.name, '{{title}}\n\n{{note}}\n\n{{application}} / {{module}}\nSeverity: {{severity}}');
+    db.saveTemplate(full.id, full.name, 'Custom report\n\n{{title}}');
+    db.close();
+    db = new BugPocketDatabase(profile);
+    const restored = db.getSettings().reportTemplates;
+    assert.equal(restored.find(t => t.id === quick.id)?.template_text, defaultReportTemplates['Quick Report']);
+    assert.equal(restored.find(t => t.id === full.id)?.template_text, 'Custom report\n\n{{title}}');
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
 
 type ExposedSyncEngine = {
   client: {
@@ -21,6 +179,58 @@ type ExposedSyncEngine = {
     };
   };
 };
+
+test('fresh profiles offer external backups and accepting creates and remembers the startup backup folder', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug-pocket-first-backup-'));
+  const profile = join(root, 'profile');
+  const suggested = join(root, 'Documents', 'Bug Pocket Backups');
+  let db = new BugPocketDatabase(profile);
+  try {
+    assert.equal(db.getSettings().backupFolderPromptPending, true);
+    const selected = await prepareAutoBackupDirectory(suggested, suggested, undefined, [profile]);
+    db.updateAutoBackupDirectoryPath(selected);
+    assert.equal(existsSync(suggested), true);
+    db.close();
+    db = new BugPocketDatabase(profile);
+    assert.equal(db.getAutoBackupDirectoryPath(), selected);
+    assert.equal(db.getSettings().backupFolderPromptPending, false);
+    db.updateAutoBackupDirectoryPath('');
+    assert.equal(db.getAutoBackupDirectoryPath(), null);
+    assert.equal(db.getSettings().backupFolderPromptPending, false);
+  } finally {
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('skipping the first-run backup prompt survives restart and leaves automatic backups disabled', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'bug-pocket-skip-backup-'));
+  let db = new BugPocketDatabase(profile);
+  try {
+    db.skipBackupFolderPrompt();
+    db.close();
+    db = new BugPocketDatabase(profile);
+    assert.equal(db.getSettings().backupFolderPromptPending, false);
+    assert.equal(db.getAutoBackupDirectoryPath(), null);
+  } finally {
+    db.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test('backup folder changes require a native picker selection outside app-managed directories', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug-pocket-backup-selection-'));
+  const profile = mkdtempSync(join(root, 'profile-'));
+  const selected = mkdtempSync(join(root, 'external-'));
+  const suggested = join(root, 'Documents', 'Bug Pocket Backups');
+  try {
+    assert.ok(await prepareAutoBackupDirectory(selected, suggested, selected, [profile]));
+    await assert.rejects(prepareAutoBackupDirectory(selected, suggested, undefined, [profile]), /folder picker/);
+    await assert.rejects(prepareAutoBackupDirectory(profile, suggested, profile, [profile]), /outside/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('logout closes and unmounts the active workspace database', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bug-pocket-logout-'));

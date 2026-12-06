@@ -1,0 +1,65 @@
+{
+  "context": "Installed Store package before the shared checkbox fix",
+  "packageFullName": "ExamenQA.BugPocket_1.1.1.0_x64__tgn4dm49y0b56",
+  "aumid": "ExamenQA.BugPocket_tgn4dm49y0b56!BugPocket",
+  "asarSha256": "38895A72FD55962B8584B4D194C960F08C513C9301D2D91C9FB8897DE6B6C750",
+  "windowDpi": 96,
+  "scalePercent": 100,
+  "method": "Captured the installed HWND with PrintWindow and cropped to the visible UI Automation control region. All three sections belong to Settings > Workspace & Hotkeys.",
+  "captures": [
+    {
+      "file": "global-shortcuts-100.png",
+      "control": "Enabled (Quick Capture Panel)",
+      "checked": true
+    },
+    {
+      "file": "capture-preferences-100.png",
+      "control": "Review screenshots before attaching in Quick Capture",
+      "checked": true
+    },
+    {
+      "file": "startup-100.png",
+      "control": "Run on System Startup",
+      "checked": false
+    }
+  ],
+  "startupBorderSamples": {
+    "coordinateOrigin": "top-left of startup-100.png, in physical pixels",
+    "top": {
+      "x": 25,
+      "y": 54,
+      "rgb": [
+        235,
+        235,
+        235
+      ]
+    },
+    "left": {
+      "x": 18,
+      "y": 61,
+      "rgb": [
+        118,
+        118,
+        118
+      ]
+    },
+    "right": {
+      "x": 33,
+      "y": 61,
+      "rgb": [
+        118,
+        118,
+        118
+      ]
+    },
+    "bottom": {
+      "x": 25,
+      "y": 69,
+      "rgb": [
+        118,
+        118,
+        118
+      ]
+    }
+  }
+}

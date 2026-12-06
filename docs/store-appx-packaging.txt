@@ -1,0 +1,540 @@
+Bug Pocket — 5 December 2026 Store candidate
+
+Electron 45.6.1 keeps module ABI 150. The Windows x64 candidate build script
+is release-store/v1-electron-45-6/Run-StoreQA.ps1 and runs as AMIGO\BugPocketQA.
+The ordinary unpacked checks run as AMIGO\amigo. Store packaging and installed
+QA are pending for this candidate.
+
+Historical packaging record
+
+Bug Pocket — Store/AppX trial preparation and completed artwork
+8 November 2026 • Asia/Calcutta
+
+Latest result: the 26 November 2026 bundled FFmpeg source-export candidate and
+BugPocketQA-only installed trial passed; see the final addendum. Older holds and
+trial statements below describe their dated scope. This task-only build/install
+exception is complete; public application distribution and Store submission stay held.
+
+Result and changed files
+- Existing electron-builder.store.cjs remains unchanged: explicit provisional minVersion and maxVersionTested, both 10.0.19045.0. Missing/malformed-value and custom-artwork checks remain.
+- Existing scripts/prepare-store-artwork.ps1 was reviewed before execution and remains byte-for-byte unchanged. Prepare and Check both completed successfully.
+- Generated only build/appx/StoreLogo.png, Square150x150Logo.png, Square44x44Logo.png and Wide310x150Logo.png; updated this existing report.
+Actual process identity was verified as Amigo\BugPocketQA (case-insensitive match to AMIGO\BugPocketQA), with actual profile and USERPROFILE C:\Users\BugPocketQA, in the existing C:\MyApps\BugPocket-exa66-45-2-1 worktree. The helper independently enforced these conditions in both successful runs.
+The bounded converter, pinned built-in System.Drawing assembly and startup-fragment XML parser ran. No Node/config syntax check, config import, builder, package, hook, application, Electron or native application binding ran.
+
+Provisional Windows declarations
+  MinVersion="10.0.19045.0"
+  MaxVersionTested="10.0.19045.0"
+Electron 45.2.1 documents Windows 10 and newer/x64, not build 19045 as its minimum. The desktop StartupTask/FullTrustProcess schema is available from Windows 10 1607/build 14393; schema availability does not prove application/native compatibility.
+19045 deliberately matches the selected Windows 10 22H2 first trial. It exceeds the extension requirement and retains Windows 10 eligibility. Choosing 14393/19041 would widen this unverified trial surface without being required for the declared startup task.
+MinVersion is the trial's deployment floor. MaxVersionTested declares compatibility BEHAVIOUR, not an installation ceiling; equal values are permitted and later Windows 11 remains eligible. This is a proposed compatibility target, not evidence that 19045 was tested or is the lowest supported build.
+The accepted Windows 10/older-current Windows 11 installed/runtime matrix remains pending. Completed installed testing is NOT required merely to prepare this trial configuration. The previous report's stronger prerequisite for an actually validated maxVersionTested is superseded. No builder defaults or CLI/environment bypass are used.
+
+Artwork — existing brand, no redesign
+Source: src/renderer/public/favicon.png, 256x256.
+SHA-256: 89D8416E6FFADD613BBC4A785F5834BE6E93517E29860010E1AFE230255227E2
+Read-only ICO byte hashing proved that this PNG is the identical 256px frame embedded in build/icon.ico. It keeps the Store set consistent with the existing Windows executable mark. The illustrated 958px resource was previewed but is not mixed into this set.
+
+Target                       Canvas     Unstretched mark    Transparent offset
+StoreLogo.png                 50x50      42x42               x4,y4
+Square150x150Logo.png         150x150    126x126              x12,y12
+Square44x44Logo.png            44x44      36x36               x4,y4
+Wide310x150Logo.png           310x150    126x126              x92,y12
+The helper preserves the square source's proportions, centers it on 32-bit ARGB transparent canvases, uses high-quality bicubic drawing and writes PNG at 96 DPI. No crop/stretch, vendor sample, font or new design is introduced. Encoder bytes are not promised identical across Windows/.NET versions.
+
+Automated artwork results — completed 8 November 2026
+Prepare exit 0 and a subsequent separate Check invocation exit 0; both returned empty stderr and identical per-asset results/hashes. Each decoded as PNG with the required pixel dimensions, Format32bppArgb and all four corner alpha values 0. Decoded DPI was 95.9865952 on both axes for all four files (the PNG encoding of the requested nominal 96 DPI); no exact-96 assertion is claimed.
+
+File                       Pixels     Bytes   SHA-256
+StoreLogo.png              50x50       1616    832F2379E462674F6E7232587078AB19213940C1BAB6A037B67E2453DBE82D7F
+Square150x150Logo.png      150x150     6041    293BA69133A7EA3C6611E7E66A28D1B312FD3081F41F6EE0E4D644DD20C9E0AB
+Square44x44Logo.png         44x44      1355    6AB4DF02EAA3170FAF4817085240C0694D4A3B34BBA013D3C6BD63ED2C2F9A43
+Wide310x150Logo.png        310x150     6458    BA62F39EDB337633507A35E2AF3B9AEAD162DBD6733A2C2C136B55056D8BA1E2
+
+The pinned source SHA-256 above remained unchanged. The startup XML matched E8A275594EEB82EE9F63CB11B21A3AB036C1C3ED8117CB7E30C1C17EAE7B1CF8 and passed the DTD-prohibited, resolver-disabled fragment parser and exact startup declaration checks in both runs. This validates the existing fragment, not a generated AppxManifest or Store acceptance.
+The checker reports PLANNED draw sizes/offsets; it does not measure actual ink bounds, all edge/interior alpha, halos or legibility. Those are not automated pass claims.
+
+Visual inspection — separate from automated checks
+The existing 256px brand source and all four generated PNGs were opened using original-resolution image viewing, individually at native pixel sizes; no enlarged preview was used to claim small-size legibility.
+- StoreLogo.png, 50x50: recognisable navy pocket outline/green centre on the existing white rounded badge; balanced padding, square proportions and complete edges; no visible clipping or added halo.
+- Square150x150Logo.png, 150x150: source branding preserved, smooth complete outline, balanced transparent margin and no visible stretching/clipping.
+- Square44x44Logo.png, 44x44: small mark remains recognisable; navy outline and green centre stay distinct; rounded badge is complete and visibly separated from canvas edges.
+- Wide310x150Logo.png, 310x150: square mark remains centred without horizontal stretching; broad equal side padding and balanced vertical spacing; no visible clipping.
+Transparent canvas and antialiased badge edges were visible against the image viewer's dark surrounding background; automated corner-alpha checks support the transparent-padding observation. A separate light-background composite and actual Windows/Store light/dark tile rendering were not exercised. Native-size artwork visual inspection is complete; theme/installed rendering and platform accessibility are not claimed as validated.
+
+Actual QA execution and reproducible commands
+Used the existing 64-bit Windows PowerShell and built-in .NET Framework System.Drawing; no tools were acquired or installed. Both tool SHA-256 values matched the helper pins before use: PowerShell D8F182560210D43BAAF767D482AD1DC1207372522E91413B9D5E515A875E552D; System.Drawing 182431D774D5B55F4C4EEDA285FD61DB39F49349E3673235BD9B3D5FBE865434.
+The helper verifies real QA identity/profile and USERPROFILE, fixed worktree path and engine/tool pins BEFORE parsing/loading/conversion. It pins the brand source and startup XML, rejects reparse inputs/outputs, renders all four in memory, uses CreateNew/no overwrite and disposes drawing objects. Partial failures preserve created results; no automatic cleanup/deletion.
+Prepare creates/checks; Check only reopens/checks. Results include decoded PNG format, dimensions, corner alpha, DPI and hashes; draw offsets are explicitly PLANNED geometry. No config, builder or app is imported.
+
+Each child used a fresh allowlisted environment: Windows/user location variables only, PATH limited to C:\Windows\System32;C:\Windows, and QA-owned TEMP/TMP C:\Users\BugPocketQA\AppData\Local\Temp\BugPocket-store-artwork-5404c9c340864fb384a2a0a92d216eca. USERPROFILE and any existing HOME were preserved. No inherited module/preload/proxy/CLR-profiler variables were passed.
+The first documented Prepare invocation, without a process policy argument, exited 1 before the script loaded because Windows PowerShell defaulted to Restricted. All five policy scopes were Undefined; the reviewed local helper had no Zone.Identifier. No output directory or assets were created by that failed attempt.
+The successful commands below added only process-scoped RemoteSigned. No Set-ExecutionPolicy, Bypass, persistent machine/user policy change, helper edit or substitute tool was used:
+   & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File '.\scripts\prepare-store-artwork.ps1' -Mode Prepare
+   & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File '.\scripts\prepare-store-artwork.ps1' -Mode Check
+Working directory was C:\MyApps\BugPocket-exa66-45-2-1. Prepare must not be rerun over these existing assets: it intentionally refuses overwrite. Check is the read-only revalidation mode.
+
+Remaining gaps
+Config syntax checking (the previously documented Node --check step) was not run in this bounded artwork task. No generated manifest/schema acceptance, builder readiness execution, package build, signing, install, Windows compatibility/native/preload validation or Store certification occurred. The existing runbook and release/security holds still govern those later steps. Artwork completion does not validate either provisional Windows version declaration.
+
+Preserved packaging/runtime boundary
+Store identity remains ExamenQA.BugPocket; publisher CN=8D9BF560-2073-427E-9DB1-92BB6AB1F379; Examen QA; product 9MXD3L6S51ZH; expected family ExamenQA.BugPocket_tgn4dm49y0b56.
+Application.Id BugPocket -> expected AUMID ExamenQA.BugPocket_tgn4dm49y0b56!BugPocket; executable app\Bug Pocket.exe / Windows.FullTrustApplication. Store metadata 1.1.0 + setBuildNumber:false still plans 1.1.0.0, not an emitted/assigned version.
+Root 0.9.9, Electron 45.2.1, builder 26.18.1, NSIS/release-build, release-store isolation, SQLite rebuild/unpacking, ASAR/resources/preload repair and afterPack hook are unchanged.
+At the 8 November artwork checkpoint, build/appx-startup.xml was unchanged: BugPocketStartup/Enabled=false, without the builder's SlackStartup helper. Runtime then still set com.bugpocket.app and lacked Store task coordination. The 9 November source-only addendum below supersedes that runtime status; the manifest preparation default remains unchanged.
+No actual Windows/native/preload/PE-resource/installed compatibility is claimed. Reuse docs/runtime-validation-runbook.txt and accepted packaging findings for later trial authorisation; no security/version-history investigation repeated.
+
+Preservation
+Verified starting origin https://github.com/examenqa/bug-pocket.git, branch codex/exa-66-electron-45-2-1, HEAD 4591ea3bad306bc520c6ea07fa892f69ddfb9bd2; 13 tracked modifications/20 untracked/0 staged. A read-only baseline captured lengths/SHA-256 for all 263 existing tracked/untracked non-ignored files before generation, plus the Git index hash before any artwork write.
+Final read-only comparison: all 262 existing files other than this report retain exact lengths/SHA-256. Only the four expected PNGs were added, with no missing baseline file. The Store config (including both provisional 19045 values), helper, startup XML, existing branding, package/lock and every unrelated source change are unchanged. Origin/branch/HEAD/refs and Git index SHA-256 remain unchanged; final state is 13 tracked modifications/24 untracked/0 staged. All five persistent/parent PowerShell policy scopes remain Undefined after the child processes exited. The QA scratch directory is empty; no evidence archive was created.
+Prior evidence/other changes are preserved. No reset/recreate/stage/commit/push, Linear/PR write, provider change, external submission or large archive. Both support sends, Slack/receipt/bootstrap/email-reporting pauses, unapplied limiter and all runtime/release holds remain unchanged.
+
+Primary requirements reviewed 8 November
+https://github.com/electron/electron/blob/v45.2.1/README.md#platform-support
+https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-desktop-startuptask
+https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-desktop-fulltrustprocess
+https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-f-targetdevicefamily
+
+9 November 2026 — initial AUMID/startup preparation (historical; superseded by the native integration addendum below)
+
+Result and precise limitation
+Prepared supported AppX/MSIX AUMID selection and safe startup/status handling. Actual Store task opt-in/out is NOT implemented: Electron 45.2.1 exposes no Windows StartupTask API or taskName login-item option, and package.json/package-lock.json contain no Windows Runtime bridge. No dependency was added. This is a partial source preparation with an explicit API limitation, not Store startup acceptance.
+
+Changed files in this amendment
+- src/main/startupPreference.ts: isolated identity selection, Store exclusion from registry login APIs, ordinary OS read-back/status and Windows-disabled guards.
+- src/main/startupPreference.test.ts: nine focused offline fixtures, prepared only; no broad harness or package-script change.
+- src/main/index.ts: selects the AUMID early, supplies OS startup status with settings, saves a changed preference only after matching OS confirmation, and uses guarded launch restoration.
+- src/shared/types.ts and src/preload/index.ts: structured StartupStatus IPC result, separate from the existing persisted preference.
+- src/renderer/src/components/settings/CapturePreferencesPanel.tsx and GeneralSettings.tsx: checkbox retains the persisted preference and the accompanying message reports OS status, explicitly identifying disagreement/unknown state. This permits opt-out when Windows already blocks a saved enabled preference. Failed requests are handled and unsupported control is disabled. No redesign. Stale action feedback is cleared when OS status changes.
+- This existing report. The prior support-related edits in shared/types.ts remain intact.
+
+Identity and startup behavior prepared
+process.platform === 'win32' && process.windowsStore === true selects ExamenQA.BugPocket_tgn4dm49y0b56!BugPocket. Ordinary execution retains com.bugpocket.app. The supported Electron flag means AppX/MSIX package identity (including sideloading); it does not verify Store provenance or the actual expected package family. Actual installed identity remains a later acceptance check. Runtime code does not import the builder configuration or introduce an environment switch.
+
+BugPocketStartup is the single intended task ID in source and the existing fragment. Enabled=false and addAutoLaunchExtension:false remain unchanged; no SlackStartup default is used. Store status returns unsupported with enabled:null and that task ID. No Store login-item read/write, automatic preference replay, enable request, disable request or assumed Windows state occurs. The saved preference is preserved; packaging/first launch cannot opt in through this code. The UI explicitly distinguishes the saved preference from unknown Windows status.
+
+Ordinary Windows execution retains Electron's existing login-item mechanism and --background-start hidden-launch argument. The removed openAsHidden field is unsupported in pinned 45.2.1 and had no Windows effect. Read-back uses the matching current-user com.bugpocket.app launchItems entry and its arguments/approval; executableWillLaunchAtLogin is an aggregate for other entries and is deliberately insufficient. Blocked entries are not re-enabled on launch or explicit retries; Windows Settings remains authoritative. Opt-out may remove the ordinary registration. Unknown status and unconfirmed setter results do not save a new preference or claim success.
+
+Pinned API findings and unfinished Store mechanism
+Electron 45.2.1 browser_win.cc SetLoginItemSettings/GetLoginItemSettings use Run/StartupApproved registry paths. The converter and native LoginItemSettings struct have no taskName or Store task-state fields; name changes a registry value, not a manifest task. Passing an invented taskName would silently leave the wrong mechanism in use. No fallback was added.
+The supported Windows task binding is Windows.ApplicationModel.StartupTask.GetAsync("BugPocketStartup"), with State, RequestEnableAsync and Disable through a maintained bridge/native implementation. A future explicit opt-in must await the actual resulting state; disabledByUser must not be overridden, and policy/unsupported/error states must remain distinct where the API permits. There must be no automatic retry or first-launch opt-in. The builder-linked electron-winstore-auto-launch helper is absent, requires a native NodeRT dependency and selects the first task; it is not an existing exact-task-name solution.
+Remaining concrete source decision: select/authorise a maintained WinRT bridge/native implementation and its compatibility/dependency scope. The accepted manifest task/identity need no repeat decision. This task did not silently introduce a PowerShell/native bridge, dependency acquisition or pin/hook change. Store task control remains unfinished until that mechanism exists; no denied/user-disabled Store state is claimed to have been observed.
+
+Static inspection actually completed
+Verified amigo\amigo, USERPROFILE C:\Users\vali2; existing origin https://github.com/examenqa/bug-pocket.git, branch codex/exa-66-electron-45-2-1, HEAD 4591ea3bad306bc520c6ea07fa892f69ddfb9bd2. Started with 13 tracked modifications/24 untracked/0 staged and preserved unrelated work.
+Read applicable AGENTS.md and the current Store report/config/XML. Graph discovery identified relevant paths but its snippets referenced another checkout/stale offsets, so the actual target files were read directly. Inspected pinned official process/app docs, native bindings/converter and the matching source paths; reviewed the focused diffs and fixtures by reading only. Two settings-component changes received the React skill's static hooks/type/accessibility review. No generated manifest, runtime behavior, syntax/type/schema validation or test pass is asserted.
+
+Later BugPocketQA checks — ALL NOT RUN
+Before any separately authorised execution, switch to BugPocketQA and verify actual account/profile and this existing worktree. EXA-66 still controls executable/runtime/build/package acceptance; these commands are a handoff, not permission to run them.
+1. Offline fixture command (existing approved Node/tsx only):
+   & 'C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\node.exe' --import 'file:///C:/MyApps/BugPocket/node_modules/tsx/dist/loader.mjs' --test 'C:\MyApps\BugPocket-exa66-45-2-1\src\main\startupPreference.test.ts'
+   Working directory: C:\MyApps\BugPocket-exa66-45-2-1. Requires the approved local loader/dependencies; do not acquire them as part of this amendment.
+   Fixtures cover identity selection; zero Store registry calls for read/enable/disable/restore; ordinary background arguments and read-back; silent setter failure; repeated Windows-disabled attempts; opt-out; unavailable/missing approval metadata; and another approved entry masking a disabled own entry.
+2. Focused TypeScript/UI validation after separate authorisation. Existing pending Store-config syntax command remains NOT RUN:
+   & 'C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\node.exe' --check 'C:\MyApps\BugPocket-exa66-45-2-1\electron-builder.store.cjs'
+3. After build/package/runtime holds permit a trial: verify emitted identity/PFN/Application.Id/AUMID, executable and exact BugPocketStartup/Enabled=false declaration; confirm actual process.windowsStore detection on installed AppX/MSIX and ordinary NSIS/dev execution. Verify taskbar/notification identity and unchanged data locations. No current source flag proves the actual installed family.
+4. Current prepared Store build must show unsupported/unknown startup state, retain saved preference and perform no startup mutation on first/repeated launch. After the later bridge is implemented, separately accept exact-task opt-in, returned-state/read-back confirmation, opt-out, logout/login/background visibility, Windows user-disabled behavior, policy/denied/unsupported failures and repeated launches without forced re-enablement. Do not present this guarded preparation as that future implementation.
+5. Ordinary regression: opt-in/out and --background-start hidden launch; Windows-disabling the own entry must survive app restarts/retries even if another same-executable entry is approved; unknown/error feedback must not report success. Check settings refresh/accessibility and confirm unrelated settings/support behavior remains intact.
+
+Preservation and holds
+Root 0.9.9, Electron 45.2.1, builder 26.18.1, package/lock, NSIS defaults, Store config/XML, Windows trial declarations, four artwork files, SQLite rebuild/unpacking, resources, ASAR, preload repair and packaging hooks were not edited in this amendment. All execution/validation above is NOT RUN. No application/native/Node execution, tests, project scripts, acquisitions/installations, builds, packaging, signing, provider changes, staging/commits/pushes or Linear/PR writes. Both support sends remain disabled; Slack and all EXA-66 runtime/release holds remain.
+
+Primary API references for this amendment
+https://github.com/electron/electron/blob/v45.2.1/docs/api/process.md#processwindowsstore-readonly
+https://github.com/electron/electron/blob/v45.2.1/docs/api/app.md#appsetappusermodelidid-windows
+https://github.com/electron/electron/blob/v45.2.1/shell/common/api/electron_bindings.cc#L66
+https://github.com/electron/electron/blob/v45.2.1/shell/browser/browser_win.cc#L658
+https://github.com/electron/electron/blob/v45.2.1/shell/common/gin_converters/login_item_settings_converter.cc#L42
+https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask.getasync
+https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask.requestenableasync
+https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptaskstate
+
+9 November 2026 — fixed Windows Store startup native integration
+
+Source result and dependencies
+The previously missing Store task bridge is now implemented in source. The first-release in-app startup requirement is retained. This addendum supersedes the earlier unsupported-bridge source status, not its unperformed acceptance checks. Nothing was compiled, loaded, installed or executed.
+Chosen mechanism: a fixed plain Node-API 8 C++17 addon with the Windows SDK's C++/WinRT projection. It uses Windows.ApplicationModel.StartupTask.GetAsync("BugPocketStartup") and Windows.ApplicationModel.AppInstance.GetActivatedEventArgs. No npm/NodeRT/node-addon-api/Windows App SDK runtime dependency, pin change or lockfile entry is needed. Electron 45.2.1's ordinary login-item API remains registry-only and is not used for Store task access.
+
+Files changed in this integration
+- native/store-startup/store_startup.cc, win_delay_load_hook.cc and README.txt: fixed no-argument read/enable/disable/activation exports, Promise completion, identity gates, Windows state handling and native lifetime contract.
+- src/main/storeStartup.ts: fixed resource loader, strict result/activation mapping, serialized calls, cached status and close/drain coordination.
+- src/main/index.ts: verified Store AUMID selection, early activation/single-instance coordination, async trusted IPC, explicit saved intent, first-run route, background presentation and graceful draining. Local windows/tray/shortcuts initialize before optional cloud restoration; cloud-restoration failure does not close local capture. Early-exit shortcut cleanup is guarded by app.isReady(), and asynchronous launch continuations stop if shutdown has begun.
+- src/main/database.ts: two small app_settings accessors record whether an explicit Store startup choice was made and persist its intent atomically. No schema/data-location change or NSIS import.
+- src/main/startupPreference.ts and its existing startupPreference.test.ts: preserve the ordinary adapter/Store registry guard; expand the focused offline fixtures (16 total).
+- src/shared/types.ts and the existing CapturePreferencesPanel.tsx / GeneralSettings.tsx: Windows state/capability feedback and the minimal first-run Enable startup / No thanks choice. Existing preload boolean startup IPC remains the only renderer mutation interface.
+- scripts/build-store-startup.ps1, electron-builder.store.cjs and the native-output .gitignore entry: explicit manual QA build preparation and Store-only resource inclusion. This existing report is updated; no evidence archive.
+
+Fixed identity, task and user choice
+Before each native operation, GetCurrentPackageFamilyName must equal ExamenQA.BugPocket_tgn4dm49y0b56 and GetCurrentApplicationUserModelId must equal ExamenQA.BugPocket_tgn4dm49y0b56!BugPocket. The latter is the package application identity, not the explicit taskbar ID. Failure returns unknown/error before any task or activation API call. process.windowsStore only selects the packaged path; it is not identity proof. Store AUMID assignment waits for native identity verification; ordinary execution still assigns com.bugpocket.app. The runtime never imports builder configuration.
+Only the fixed BugPocketStartup task is accessed. Manifest Enabled=false, executable/entry point, addAutoLaunchExtension:false and all accepted Store identity/artwork/Windows declarations remain unchanged. The first manual Store launch with no recorded choice opens the existing settings/workspace page and presents Enable startup / No thanks. Neither launch, packaging, reading state nor saved intent automatically requests enablement. Later opt-out uses the same bounded interface.
+Explicit Store choices persist user intent independently from actual Windows status, including denied or policy-controlled outcomes. The checkbox represents saved intent; the adjoining read-back message describes actual Windows state and any disagreement. Task operations remain behind the existing trusted sender and boolean argument validation. No arbitrary task ID/path, command execution or general Windows bridge crosses IPC.
+
+States, activation and lifetime
+Enable calls RequestEnableAsync only from Disabled; its returned requestState is retained and State is read again for the actual result. Disable calls Disable only from Enabled. DisabledByUser, DisabledByPolicy and EnabledByPolicy are preserved. Unsupported platforms can also report DisabledByPolicy; the UI describes policy/platform limits without inventing a distinction. Identity failures, denied access, missing addon/APIs and malformed results remain unknown/error. There is no forced re-enablement, polling or automatic enable retry.
+Startup activation uses the Windows-supplied AppInstance getter, not a guessed argument or the Windows App SDK. Packaged-desktop support begins at Windows 10 1809, within the provisional 19045 trial floor. The getter is called once early and cached; only ActivationKind.StartupTask plus exact TaskId counts as startup. Unknown activation retains normal window presentation and is logged. Before Electron's instance lock, the classified fixed marker is passed as additionalData; startup secondary launches do not focus the existing window, while manual launches do, including launches received before window creation. Ordinary --background-start behavior remains intact.
+Known Store startup creates the usual windows hidden, tray and shortcut registration; ordinary manual launches retain visible behavior. Shortcut registration conflicts remain reported by the existing Hotkeys UI and are an acceptance failure for the intended shortcut-readiness trial. Packaging alone does not establish actual login activation or quiet behavior.
+Native identity/WinRT work runs on an MTA async worker, not Electron's UI thread. JavaScript serializes calls; graceful shutdown closes admission and drains native Promises plus OperationBarrier before database closure. Per-work Node-API async cleanup hooks cancel queued work and retain executing work until completion; no JS settlement occurs during environment teardown. An already-issued OS request is not rolled back, and an executing/hung Windows call can delay shutdown. No bounded cancellation or forced-unload safety is claimed; native teardown acceptance remains pending. See native/store-startup/README.txt for the precise contract.
+
+Build/packaging preparation — NOT RUN
+No approved compiler/SDK/header/import-library paths or integrity/provenance were established by this source task. No compiled bridge exists. The manual build script requires actual AMIGO\BugPocketQA / C:\Users\BugPocketQA, the existing worktree and 64-bit Windows PowerShell, approved MSVC x64 tools, an existing Windows SDK >=10.0.19041 with C++/WinRT, and approved Electron 45.2.1 headers plus its x64 node.lib. Existence checks do not prove provenance. No downloads, npm/node-gyp/Node invocation, project hooks or addon load are built into that script.
+The prepared /MT Node-API build links Electron's node.lib, delayimp.lib, WindowsApp.lib, RuntimeObject.lib and kernel32.lib with the directly linked Electron delay-load hook and /DELAYLOAD:node.exe. Output is fixed to native/store-startup/build/Release/bug_pocket_store_startup.node. Nonempty output is preserved/refused rather than overwritten. Store config requires a nonempty regular output file and copies only it to resources/store-startup/bug_pocket_store_startup.node outside ASAR; a missing bridge blocks packaging. This file check is not native correctness or PE validation.
+NSIS default output/config, SQLite rebuilding/unpacking, ASAR rules, preload repair, assets/resources and the existing afterPack hook remain preserved. Root 0.9.9, Electron 45.2.1 and builder 26.18.1 remain pinned. No fabricated dependency or lockfile integrity was introduced.
+
+Minimal later QA commands and acceptance — ALL NOT RUN
+First switch to BugPocketQA and verify actual account/profile and this existing worktree. EXA-66 runtime/build/package/release holds govern every executable step below; source authorisation is not execution authorisation.
+1. Existing focused offline fixture command (using already approved local Node/tsx only):
+   & 'C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\node.exe' --import 'file:///C:/MyApps/BugPocket/node_modules/tsx/dist/loader.mjs' --test 'C:\MyApps\BugPocket-exa66-45-2-1\src\main\startupPreference.test.ts'
+   Covers ordinary regression, all Store state mappings, denied/wrong-identity/wrong-task/malformed results, zero launch/read opt-in, actual returned outcomes, activation/manual/second-instance distinctions and queue/drain/error paths. No native module is loaded by these fixtures. TypeScript/UI validation is separately pending.
+2. After explicit approval of existing build inputs, from this worktree (replace placeholders with approved existing paths):
+   & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File '.\scripts\build-store-startup.ps1' -ElectronIncludeDirectory '<Electron 45.2.1 include/node>' -ElectronNodeLibrary '<Electron 45.2.1 x64 node.lib>' -MsvcToolsDirectory '<approved MSVC tools root>' -WindowsSdkDirectory '<approved Windows Kits/10>' -WindowsSdkVersion '<approved installed SDK version>'
+   Compile/link, x64 PE imports, Electron delay-load resolution and addon loading remain unperformed. The earlier single Store-config Node --check command remains NOT RUN; no configuration import is authorised here.
+3. Only after build/package/install/runtime authorisation: verify emitted manifest/PFN/Application.Id/AUMID/executable/Enabled=false, packaged fixed resource and SQLite/preload/icon behavior. First manual launch must offer the choice without changing the task; Enable/No thanks and later opt-out must preserve intent versus actual state. Verify Windows user-disabled, policy-enabled/disabled, access denial, missing API/task, addon failure and identity mismatch. No registry fallback is permitted.
+4. Real sign-out/sign-in must prove exact startup activation, no main/quick window popup, tray readiness and working global shortcuts, including offline/cloud-failure cases. Manual first/secondary launches must show/focus normally; startup secondary launches must preserve current visibility. Verify unknown activation behavior, shortcut conflicts and shutdown with queued/running requests, including Windows API failure/hang and forced-exit teardown. Keep the existing runtime runbook by reference.
+
+Static findings and preservation
+Actual amigo\amigo / C:\Users\vali2, origin https://github.com/examenqa/bug-pocket.git, branch codex/exa-66-electron-45-2-1 and HEAD 4591ea3bad306bc520c6ea07fa892f69ddfb9bd2 were verified. Reused accepted packaging/API findings and read applicable instructions/current scoped files. Source and diffs received focused independent reviews for native ownership/linkage and activation/IPC/UI flow. No executable validation or fresh broad runtime/security audit occurred.
+All unrelated changes and previous evidence remain preserved; no stage/commit/push or Linear/PR/provider write. Both support sends remain disabled; Slack and runtime qualification remain paused. All EXA-66 execution/build/package/release holds remain. Source integration is prepared; native/build/installed acceptance and approved input availability are still outstanding.
+
+Additional primary references
+https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask?view=winrt-26100
+https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/get-activation-info-for-packaged-apps
+https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.appinstance.getactivatedeventargs
+https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-getcurrentapplicationusermodelid
+https://github.com/electron/electron/blob/v45.2.1/docs/api/app.md#apprequestsingleinstancelockadditionaldata
+https://github.com/electron/electron/blob/v45.2.1/docs/tutorial/using-native-node-modules.md#a-note-about-win_delay_load_hook
+https://github.com/nodejs/node/blob/v24.22.1/doc/api/n-api.md#napi_add_async_cleanup_hook
+
+9 November 2026 — source-only checkpoint handoff
+The startup-fixture commands above now use the existing explicit file-URL loader because this worktree has no node_modules. Read-only inspection confirmed C:\MyApps\BugPocket\node_modules\tsx\dist\loader.mjs is a regular 743-byte file and its installed package reports tsx 4.23.1, matching the accepted toolchain pin. The loader was not imported or executed; no dependency was installed. Future QA still requires the real BugPocketQA account/profile and the existing approved environment.
+The authorised checkpoint includes reviewed application/support/runtime harness source, Store configuration/artwork and startup-native preparation. It excludes native binaries, runtime/header/toolchain inputs, build/customer data and external evidence packets. Sixteen startup fixtures, compilation, addon loading, typechecks and installed acceptance remain NOT RUN. Historical host/artwork results retain their original scope and dates. Electron remains 45.2.1; both support sends stay disabled, Slack paused and all EXA-66 holds remain.
+
+10 November 2026 — validated native build process fixes (source checkpoint)
+This addendum records the completed AMIGO\BugPocketQA / C:\Users\BugPocketQA validation and supersedes only the earlier unbuilt/compile-link/static-inspection status. Historical results and their original scope remain preserved.
+- Host-only process checks passed: actual exit 0 accepted, actual exit 7 rejected, stdout/stderr captured, spaced argument and spaced probe-file path preserved.
+- Native build attempt 1: both compiler invocations and the linker returned actual exit 0; the build script also exited 0. No retry was needed.
+- Addon: native/store-startup/build/Release/bug_pocket_store_startup.node; 176,640 bytes; x64 PE32+ DLL.
+- SHA-256: 9ee8dcce1ad3752276e0c6c4970f1e579319685b2dbe2a2fd49105e186712c65.
+- Static inspection established the two expected Node-API exports (napi_register_module_v1 and node_api_module_get_api_version_v1) and 21 Node-API imports delay-loaded from node.exe, with no eager node.exe import. This does not establish runtime delay-load resolution.
+- Three C4005 duplicate-macro warnings were recorded: WIN32_LEAN_AND_MEAN in both C++ sources and NOMINMAX in store_startup.cc. No source or flag change was made for these warnings.
+Existing QA evidence: C:\MyApps\BugPocket-tooling\electron-v45.2.1-startup-20261110-c5b8467b\native-build-process-record.txt. The local record and generated binaries, objects, libraries, build directories and tooling inputs remain outside Git.
+This Git/documentation checkpoint reuses the completed validation; no rebuild or test rerun. The script fixes are limited to DirectoryInfo traversal and native-process argument quoting, waiting, output capture and actual exit-code handling; guards, compiler/linker flags, C++ sources and dependency pins are preserved.
+Addon loading, delay-load resolution, Windows startup/activation, login, tray/global-shortcut behavior, shutdown/teardown and installed acceptance remain unperformed and held. All loading/application/package/install/release holds remain unchanged. Slack stays paused and both support sends remain disabled.
+
+12 November 2026 — EXA-65 bounded Store packaging source preparation
+
+Verified starting identity: AMIGO\BugPocketQA, profile C:\Users\BugPocketQA, worktree C:\MyApps\BugPocket-exa66-45-2-1, origin https://github.com/examenqa/bug-pocket.git, branch codex/exa-66-electron-45-2-1, HEAD 9288c4210034b587757cee2baff58e52dda8bc64. EXA-65 and the accepted EXA-62/46 Store-only AppX/native-x64 scope were read. Historical Electron 43.x ticket and installed-environment evidence do not describe the current 45.2.1 selection. The existing two untracked upstream-clarification documents are unrelated and preserved.
+
+Implemented source/configuration
+- electron-builder.store.cjs explicitly selects the existing exact Electron dependency pin, 45.2.1, and sets top-level downloadAlternateFFmpeg:true for the Store target only. Explicit electronVersion avoids builder preferring older installed Electron metadata. Builder 26.18.1's injector uses its selected Electron version, platform and architecture, so this path requests ffmpeg-v45.2.1-win32-x64.zip in a later authorised packaging run. No library was downloaded, replaced, hashed or qualified here.
+- The existing reviewed-input collector now exports a narrow production-notices mode with exact package/version associations, complete original text/files, explicit missing-input failures and deterministic output. It reuses existing notice evidence without updating the historical manifest or introducing npm dependencies. Current versus historical root hashes are reported; production closure/versions/metadata and original source hashes remain required. Native-byte/provenance auditing is outside this mode. See compliance/README.md for its precise scope.
+- The Store-only afterPack wrapper awaits the existing scripts/patch-windows-icon.cjs hook, then stages notices through scripts/prepare-store-notices.cjs. No hook was invoked here. Normal builder preparation has already selected/injected FFmpeg and preserved candidate Electron notices before afterPack; signing follows it.
+- Future resources/notices/ contains THIRD_PARTY_NOTICES.provisional.txt, third-party-inventory.provisional.json, originals/<original relative input path>, and electron/LICENSE.electron.txt plus LICENSES.chromium.html. The two Electron files come only from that actual candidate output; their bytes, sizes and SHA-256 values are recorded. Their root copies are retained. There is no fallback to the older installed Electron 43.1.0 environment, and no final runtime notice corpus is generated now.
+- Missing/empty/linked candidate notice files, wrong selected runtime/platform/architecture and missing/changed production inputs fail. Validation precedes notice-resource creation; existing notice output is refused. A failed write fails the hook and leaves partial output unaccepted.
+This prepared normal Store build path uses afterPack. --prepackaged bypasses that hook and is outside the accepted notice-preparation path; do not use it for a Store candidate without separately prepared and verified notices. No claim is made that it enforces equivalent preparation.
+
+Preserved configuration
+package.json/package-lock.json, all dependency pins, root app version, NSIS defaults/command, icon hook source, Store artwork/identity/Windows declarations, native startup resource, assets, npmRebuild, both SQLite/ASAR unpack rules and preload repair are unchanged. The Store configuration inherits the existing resources and executes the original icon hook before notice staging. No provider, direct-send, Slack, application/runtime, native build or release policy changed. Both direct-send paths remain disabled, Slack paused and all runtime/release holds intact.
+
+Actually checked — host-only synthetic fixtures
+Used the existing approved C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\node.exe, from this worktree:
+  & 'C:\MyApps\BugPocket-tooling\node-v24.22.1-win-x64\node.exe' --test scripts/generate-third-party-notices.test.cjs scripts/prepare-store-notices.test.cjs
+Result: exit 0; 70 tests passed, 0 failed/cancelled/skipped/todo. Fixtures use unique temporary directories and clean up only their verified temporary roots. Coverage includes complete CRLF/Unicode/original files and excerpts, exact nested version associations, missing inputs/notice-less packages, metadata/source/closure drift, preservation of historical evidence, candidate-only runtime files, deterministic output, refusal to overwrite, and unchanged inert startup/SQLite/assets/preload/media sentinels. No installed package entrypoint, Electron or native addon was imported. Native sentinels are synthetic bytes, not loaded binaries.
+The host fixture command removed inherited NODE_OPTIONS/NODE_PATH in its child shell and invoked no npm/application scripts. Node --check passed separately for electron-builder.store.cjs and scripts/prepare-store-notices.cjs (exit0, no config import or hook execution); git diff --check passed. A read-only JSON comparison found98 reviewed package paths/versions and98 current non-dev lock entries, with0 path/version differences; this is source association evidence, not installed dependency or artifact validation. The full application test suite, build, smoke, native loading, builder, packaging, installation and runtime/media tests were deliberately not run under the current authorisation. No final notices were collected from installed dependencies or older Electron.
+
+Artifact-dependent acceptance remains pending
+The expected FFmpeg asset name and a true configuration flag do not prove official provenance, bytes, build/codec composition or the final packaged library. Verify these against the exact future Electron45.2.1/win32/x64 candidate and its actual alternate FFmpeg before acceptance. Reconcile any required alternate-library notices with that artifact. Actual bundled/native closure, packaged notice completeness/locations/accessibility and unchanged capture/nativeImage/JPEG/media behavior still require candidate evidence. Existing native provenance/artwork/licensing dispositions and EXA-66/installed/exact-RC/WACK/Store release gates remain pending; this source work waives none of them. Legacy NSIS-to-Store import is not required for this first public Store launch. Applicable database/schema migration checks and future Store-update persistence checks remain pending. Source configuration alone establishes no patent/licensing clearance or release approval.
+All changes remain unstaged and uncommitted. No downloads, installation, application/native execution, builds, packages, signing, provider changes, external messages, PR/tracking updates or evidence ZIP were performed.
+
+Pinned builder source verified by read-only inspection
+Installed app-builder-lib package metadata reports26.18.1. Its configuration.d.ts declares top-level downloadAlternateFFmpeg and a single afterPack hook; ElectronFramework.js invokes injection with the selected version after unpack/cleanup and retains Electron/Chromium files; injectFFMPEG.js supplies the selected platform/arch; platformPackager.js runs afterPack before signing. No builder module was imported.
+Immutable upstream source (electron-builder@26.18.1, f979f0e793005734a2b86649a9c6eddc1b835fc4):
+https://github.com/electron-userland/electron-builder/blob/f979f0e793005734a2b86649a9c6eddc1b835fc4/packages/app-builder-lib/src/configuration.ts
+https://github.com/electron-userland/electron-builder/blob/f979f0e793005734a2b86649a9c6eddc1b835fc4/packages/app-builder-lib/src/electron/ElectronFramework.ts
+https://github.com/electron-userland/electron-builder/blob/f979f0e793005734a2b86649a9c6eddc1b835fc4/packages/app-builder-lib/src/electron/injectFFMPEG.ts
+https://github.com/electron-userland/electron-builder/blob/f979f0e793005734a2b86649a9c6eddc1b835fc4/packages/app-builder-lib/src/platformPackager.ts
+
+17 November 2026 — EXA-66 bounded Electron 45.3.3 source qualification and preparation
+
+Decision
+Source evidence supports preparing the minimal 45.2.1 -> 45.3.3 upgrade. No specific applicable, unfixed source blocker was identified in this bounded comparison. This is source preparation, not whole-runtime security clearance, measured binary acceptance or release approval. Runtime/release holds remain.
+
+Verified identity and evidence boundary
+AMIGO\BugPocketQA; OS profile/USERPROFILE C:\Users\BugPocketQA; worktree C:\MyApps\BugPocket-exa66-45-2-1; origin https://github.com/examenqa/bug-pocket.git; branch codex/exa-66-electron-45-2-1; starting HEAD 2e08cd0ca653ff04202c0281f0ef5336a4fb0dfb. Git safe.directory was command-local; no global Git configuration changed.
+The user supplied the later history: 9 November effective-source reviews against 45.2.3 reduced the subsequent register to five entries; later 45.3.0 review established released routes for 121133/121135/121141; the two remaining mapped CSP/ANGLE scenarios received the committed 17 November scoped dispositions. There is no verified QA-readable consolidated later packet. This summary was used to identify necessary source gaps, not as their proof. 45.3.0 was NOT a fully qualified runtime baseline. Stale Linear/4 November unresolved narratives were read as history and were not reinstated or edited. No inaccessible owner-profile path was retried and no permissions were changed.
+
+Official candidate bindings — source/metadata, not measured runtime
+- Annotated Electron tag e9a1ea57de59022e94ffb8f786f54d1054383822 -> 6bfc23bf15e7b4ddc76fe6b2c3145418ce79aea4.
+- Electron DEPS selects Chromium 156.0.8078.100 -> 46876a0c2df3492ed67a8846950ba6d37170b58c and Node v24.22.3 -> annotated tag 49fb69c7130553aa8dbaca4ce9f2124388bae1a6 -> e63cab040c09d43ceef8cb35508c40044614e906.
+- Chromium DEPS selects ANGLE f10470c77e4810ece55cbe8e08469a31610e92f4; V8 5e51e9c6079c7fa65ca75e7919c81ea50734302e (15.6.75.57); Dawn 8bc8ddaf2862f417b8b4e3ffc016adcc8f37ac04; Skia b9d4bd31151a23702bc2cb76e7ea053c0f48daa5; BoringSSL 2ea3200c3a3ec176613ab7a0b9a4ffc6db846120; FFmpeg 9db86ce5b5b454dfc96c435f9f0723012980c37f; Chromium SQLite ba8c54c83337618a9f15dd368a267e46b672fc84.
+- build/args/all.gn selects ABI 150, Chromium V8 with -electron.0 and Chromium BoringSSL. Expected candidate tuple: 45.3.3 / 156.0.8078.100 / 24.22.3 / 15.6.75.57-electron.0 / 150 / win32 / x64. This has NOT been measured.
+- Node's own bundled V8/OpenSSL/Brotli versions are not assumed to ship. The GN patch links Chromium Brotli (README revision cfa184a997ac19454d5a3ae97f6d600aac2445a6; header 1.2.0), not Node's newly bundled 1.2.1. The reviewed Node Brotli decoder delta is a return-type correction, not evidence of a new applicable unpatched CVE. Node's selected llhttp is 9.4.4 and Undici 7.30.2. Application better-sqlite3 remains 12.11.1; its actual SQLite library version is a later measurement.
+
+Primary identity references
+https://api.github.com/repos/electron/electron/git/tags/e9a1ea57de59022e94ffb8f786f54d1054383822
+https://github.com/electron/electron/blob/6bfc23bf15e7b4ddc76fe6b2c3145418ce79aea4/DEPS
+https://github.com/electron/electron/blob/6bfc23bf15e7b4ddc76fe6b2c3145418ce79aea4/build/args/all.gn
+https://github.com/chromium/chromium/blob/46876a0c2df3492ed67a8846950ba6d37170b58c/DEPS
+https://github.com/chromium/chromium/blob/46876a0c2df3492ed67a8846950ba6d37170b58c/third_party/brotli/README.chromium
+
+Bounded correction continuity
+The official 45.2.3 -> 45.3.3 comparison has 38 commits/179 files. Inspected the 35 removed component overlays against their replacement production source: 94 file/patch records across 90 unique production paths. Eight Dawn files were read from Google's pinned Gitiles revision because the GitHub mirror lacked it. Eighty-eight records retained every full production post-hunk. The six context/relocation exceptions were inspected directly: .mvn/.cache blocklist hunks are exactly preserved by Electron's selected relocation patch; MediaSource retains the range guard plus GOP check; GPU rule 503 retains and broadens the Mali matcher; printing retains pending-callback guards; Skia retains subpixel/hairline inflation while extending arc miter handling. Removed-overlay status or ancestry alone was not treated as correction proof.
+All 40 modified overlay deltas were inspected. Operative changes preserve .mvn/.cache protections, propagate Linux /run and add eight revoked RSA SPKI entries in Node and Chromium; other production patch changes are context/index adjustments. No unchanged patch payload was needed for the three-case overlay check: reused the saved 188-target inventory, matched 157 current patch Git blobs exactly, and inspected the 82 added/modified payloads. All 239 selected Chromium patches have target records. None targets the three corrected production files below. The sole runtime_enabled_features.json5 intersection only adds ElectronCSSCornerSmoothing; it does not alter TextEncodingDetectorTldHint.
+https://github.com/electron/electron/compare/v45.2.3...v45.3.3
+Reusable inventory: C:\MyApps\BugPocket-compliance-evidence\EXA-66\20261103-runtime-decision-packet\security\new76026-complete188-target-scan.json
+
+Necessary missing later proofs, independently recovered from primary sources
+- CVE-2026-121133 / 574604188: correction 8a3b03133f6c8b3b857b3e9942e2caeebda8fc09 explicitly maps the issue. Candidate components/image_fetcher/core/cache/image_data_store_disk.cc retains storage-link rejection and no-follow entry opens. One hunk differs only by a retained TODO comment. Its mapped Mac symlink route is not presented as universal Windows protection: FLAG_NO_FOLLOW is documented there as ignored on Windows. No Windows BugPocket exposure is inferred from the earlier unfixed leaf.
+- CVE-2026-121135 / 578671521: correction 3d786246808bf5db19af9953395db3ceaad62a71 explicitly maps the issue. Both production hunks in candidate platform/text/text_encoding_detector.cc match; the source extracts the TLD from Host(), and TextEncodingDetectorTldHint is stable in runtime_enabled_features.json5. No app-side feature-disable assumption is used.
+- CVE-2026-121141 / 578083806: correction 43ca9470bceab975eccaec80b0627459b99575cb explicitly maps the issue. Candidate core/editing/serializers/serialization.cc retains the exact corrected hunk: return follows actual SVG-use removal, allowing traversal of children of kept elements. No assumption that paste/editing is unreachable is needed.
+CNA references: https://github.com/CVEProject/cvelistV5/blob/main/cves/2026/121xxx/CVE-2026-121133.json ; https://github.com/CVEProject/cvelistV5/blob/main/cves/2026/121xxx/CVE-2026-121135.json ; https://github.com/CVEProject/cvelistV5/blob/main/cves/2026/121xxx/CVE-2026-121141.json
+CNA issue mappings were checked against official CVEProject records; all three selected source routes have no undoing overlay. These close the specific missing proof needed here for the first EXA-66 acceptance criterion (verified correction or evidence-backed disposition for applicable shipped-runtime advisories), without promoting 45.3.0 to whole-runtime qualification.
+https://github.com/chromium/chromium/commit/8a3b03133f6c8b3b857b3e9942e2caeebda8fc09
+https://github.com/chromium/chromium/commit/3d786246808bf5db19af9953395db3ceaad62a71
+https://github.com/chromium/chromium/commit/43ca9470bceab975eccaec80b0627459b99575cb
+
+Other accepted findings and relevant candidate delta
+Historical 56-question totals remain 55 fixes / 1 exclusion / 0 unresolved, with their original scopes. Separate lifetime 118306 and 76026 findings are not added to that ledger. Candidate sandbox_directory_database.cc destroys its iterator before deferred removals. Candidate V8 promise-any.tq is Git blob 6f3d91f1995986e801884c16ca50f888182f23de, the accepted correction postimage for 121221. The selected Dawn 644b9b3b57a2 correction route remains; unchanged source proofs were reused.
+The 45.3.0 -> 45.3.3 source delta is 13 commits/62 files; active indexes add Chromium 12, ANGLE 2, Dawn 1, Skia 4 and V8 5 overlays. New repairs cover Zstd initialization, frame-scoped ImageCapture, about:blank origin checks, MHTML MIME handling, D3D attachment/blit bounds and V8 Intl/constness/call-feedback/Maglev guards. Added patch payloads have no unresolved conflict markers; the Maglev prerequisite is present in the selected V8 base. V8's base delta changes no parser or Promise.any file. The current Electron advisory page still shows 70 records, latest publication 22 October; this was a narrow refresh, not a repeat complete audit.
+Node v24.22.3 source includes the November HTTP/2/TLS, proxy-redaction, permission and zlib repairs; inspected source guards, including the BoringSSL ClientHello branch, and relevant Electron crypto/build/SPKI overlays. Its selected Undici 7.30.2 includes the six documented cache/redirect/SRI repairs. These are source dispositions, not claims that the unexecuted binary was tested or that Node's OpenSSL ships.
+https://github.com/electron/electron/compare/4701f41b6c6eef25332111976d5869ed31c62a6e...6bfc23bf15e7b4ddc76fe6b2c3145418ce79aea4
+https://github.com/v8/v8/blob/5e51e9c6079c7fa65ca75e7919c81ea50734302e/src/builtins/promise-any.tq
+https://github.com/chromium/chromium/blob/46876a0c2df3492ed67a8846950ba6d37170b58c/storage/browser/file_system/sandbox_directory_database.cc
+https://github.com/electron/electron/security/advisories
+https://nodejs.org/en/blog/vulnerability/november-2026-security-releases
+https://github.com/nodejs/node/compare/v24.22.2...v24.22.3
+https://github.com/nodejs/node/blob/e63cab040c09d43ceef8cb35508c40044614e906/deps/undici/src/changelogs/v7.30.2.md
+
+Remaining concern classification and exact acceptance scope
+- CSP 120930 and ANGLE 120931 retain docs/csp-120930-applicability.md and docs/angle-120931-windows-applicability.md. Their upstream fix attribution is not newly resolved. For the reviewed bundled UI, ELECTRON_RENDERER_URL must be unset/empty; for the assessed standard D3D-enabled Windows build, no native-GL/GLES override may defeat the assessed selection/fallback. These are scoped source dispositions. The smallest remaining facts are candidate output fidelity and actual launch configuration, under the existing advisory-disposition/exact-runtime acceptance criteria, not a new driver-investigation gate.
+- M157 13 relevant / 1 specific exclusion / 163 uncertain remains the earlier relevance screen, not candidate vulnerability counts or a new release gate. Parser 121082 retains accepted 22-to-20 lineage and the missing authoritative security-correcting/introducing subset and cause. No new selected parsing change resolves or worsens that attribution question. If new evidence makes it applicable, the existing no-unresolved-applicable-High/Critical release criterion governs; generic uncertainty is not promoted to a confirmed issue.
+- Actual candidate bytes/tuple, native SQLite and addon loading, preload, storage/key/session recovery, application behavior and Windows/installed acceptance remain binary/configuration/runtime checks under the existing second through fourth EXA-66 criteria. No source conclusion supplies these results.
+
+Exact npm and Windows artifact identity
+Official registry https://registry.npmjs.org/electron/45.3.3 supplies version 45.3.3, tarball https://registry.npmjs.org/electron/-/electron-45.3.3.tgz, integrity sha512-YS01j/AMWGbPAfbXijkLOUJGFhmrIg6pf9An8+LzY1PIc5sjwqEcSMsEBXgUQiWw1lSfPCP7RpxbvkN1JQRD8A== and SHA-1 eeec0123cf0a0dd622f03be2ffd6334064071a4a. Wrapper dependencies/bin/engine/license match the existing lock record; no unrelated resolution changed.
+Official release https://api.github.com/repos/electron/electron/releases/tags/v45.3.3:
+- electron-v45.3.3-win32-x64.zip: asset 748614127, 158325836 bytes, SHA-256 49dd2d3875944f08de03d34595cd30093c588b9edcabb41a0ac481028a3a5a8a.
+- SHASUMS256.txt: asset 748741385, 6740 bytes, SHA-256 b30d65bd556586f36d799dc4d04ea9d69065f94730896f36d2a8a87f6512afb6.
+- ffmpeg-v45.3.3-win32-x64.zip: asset 748617405, 779662 bytes, SHA-256 9d1cf2881a823921da686b1796d3be7689c4d11b534a715dac954fb61fac2c52.
+Only registry metadata and checksum text were retrieved into memory. The measured checksum-text hash matches publisher metadata and both entries match; neither archive was downloaded or measured. Tag metadata is unsigned; no additional signature assurance is claimed. The Store configuration follows the root Electron pin dynamically and will select the matching alternate FFmpeg only during later authorized packaging; codec/notices/artifact acceptance stays pending.
+
+Successful earlier native milestone
+Reuse C:\Users\BugPocketQA\BugPocket-native-retry-20261117-9f41e2a8\RESULT.txt, not a new trial. PASS on 45.2.1 only: one launch/load/activation/read, expected package_identity_unavailable rejection; measured 45.2.1/156.0.8078.75/24.22.1/15.6.75.25-electron.0/ABI150/win32/x64; addon 176640 bytes, SHA-256 9ee8dcce1ad3752276e0c6c4970f1e579319685b2dbe2a2fd49105e186712c65. Native calls/census completed in 605.36 ms, launch-to-result 877.16 ms, root/two descendants held-handle closed at exit0, then new-profile cleanup. No timeout/forced termination. This establishes loading/delay imports and unpackaged identity rejection, not 45.3.3 or installed startup. Original failed-attempt evidence/resources are preserved; the loading allowance is consumed.
+
+Exact source files changed
+package.json; package-lock.json; scripts/validation-paths.cjs; scripts/validation-paths.test.cjs; scripts/runtime-compatibility.cjs; scripts/prepare-store-notices.test.cjs; scripts/build-store-startup.ps1; docs/runtime-validation-runbook.txt; docs/store-appx-packaging.txt; docs/store-startup-qa-plan.md; native/store-startup/README.txt.
+Only Electron's declaration/root lock declaration and version/resolved/integrity record change among dependencies. Active tuple/artifact assertions, synthetic fixtures, native-input version guard and future commands track 45.3.3. Current documentation supersedes expired loading authority while preserving historical 45.2.1 evidence and worktree name. Root0.9.9, every other dependency pin, NSIS defaults, Store identity/version mapping, native SQLite rules, ASAR unpacking, preload repair, artwork and hooks remain unchanged. Both upstream drafts remain untracked and byte-identical.
+
+Focused validation
+Approved portable host Node 24.22.1/win32/x64 (SHA-256 d702daa815eabbff763c7d3808e235cf031cf2ca70211b56847bc72f51e240e5): four node --check results passed for scripts/validation-paths.cjs, scripts/validation-paths.test.cjs, scripts/runtime-compatibility.cjs and scripts/prepare-store-notices.test.cjs. PowerShell AST parse passed for scripts/build-store-startup.ps1 without invoking it.
+Exact fixture command: & $node --test --test-isolation=none --test-reporter=tap scripts/validation-paths.test.cjs scripts/prepare-store-notices.test.cjs
+Result: 37 passed, 0 failed/cancelled/skipped/todo (26 validation/path cases and 11 notice cases including four nested cases), exit0. All runtime/native/process fixtures are synthetic; their component-pass messages are not runtime evidence. No test-worker/application child was launched. TEMP/TMP/BUG_POCKET_HOST_TEST_ROOT pointed at C:\Users\BugPocketQA\BugPocket-source-checks-20261117-84402f15; NODE_OPTIONS/NODE_PATH/ELECTRON_RUN_AS_NODE were removed for the host commands and the prior environment restored afterward. TAP retained at C:\Users\BugPocketQA\BugPocket-source-checks-20261117-84402f15\host-fixtures.tap; test-created fixture directories cleaned themselves after their ownership checks. No separate evidence-bundle project was created.
+Structural package/lock comparisons passed: only the Electron package declaration and the four expected lock leaves differ from HEAD; every other dependency record and package/build setting is preserved. Exact 11-file scope, unchanged HEAD, empty staged diff, both draft SHA-256 values and git diff --check passed. The immutable packet probes were inspected and remain 45.2.1-specific; the runbook now stops before runtime launch unless separately reviewed candidate copies are supplied. Those execution-preparation inputs remain pending.
+No TypeScript production source changed, so no typecheck or unrelated suite is needed here. Full npm tests/build/smoke and candidate-dependent checks remain NOT RUN under this authority.
+
+Smallest next scope and later gates
+Next practical action: obtain separate bounded authority for official 45.3.3 byte verification and one no-window native-loading/identity-rejection trial with verified recorded inputs and held-handle closure. The existing Node-API8 addon may be assessed as an explicit input; its 45.2.1 build provenance is not silently relabeled or a candidate pass. No rebuild, application or startup-setting authority is implied.
+After appropriate separate authority: candidate-matched SQLite rebuild/loading and integrity/version; required tests/build/unpacked smoke; normal dev/start/packaged preload/IPC, secure-storage recovery, persistence and in-flight shutdown; interactive capture/nativeImage/annotation/shortcuts/tray/DPI/Windows matrix. Then exact candidate FFmpeg/notices, trusted Store package/identity, installed opt-in/out and sign-in/tray/global-shortcut behavior, future Store-update persistence, WACK and owner release approval. Windows10 compatibility remains unvalidated. No old-ABI writer or legacy NSIS import is introduced.
+No Electron launch, addon load, native compile, application build/package/sign/install, startup change, executable download, staging/commit/push/PR/Linear change or external message occurred in this task. Both direct-send paths remain disabled, Slack paused and runtime/release holds remain except the expressly authorized host-only checks.
+
+17 November 2026 — isolated 45.3.3 candidate validation (partial; native gate failed)
+Exact committed source c9eeda968b811f4a1e994aaa0a30f53ac4e4b185 was copied to the QA-owned execution root below. All 282 included files matched committed blobs; blank .env.example was excluded. Original source/pins, both untracked drafts, existing startup addon and retained runtime inputs were preserved.
+PASS: retained archive/distribution verification (73 files), staged copy and measured 45.3.3 / Chromium 156.0.8078.100 / Node 24.22.3 / V8 15.6.75.57-electron.0 / ABI 150 / win32 x64; locked npm ci --ignore-scripts (441 packages); reviewed esbuild preparation; matching official headers/x64 node.lib checksum verification.
+FAIL: one source-only better-sqlite3 12.11.1 rebuild using pinned @electron/rebuild 4.2.1 and existing QA Python 3.14.10/MSVC 14.44/SDK 10.0.26100.0. MSBuild exited 1: GetPrototypeV2/HolderV2 are absent from official candidate V8 headers, with Object::New overload errors. No better_sqlite3.node was produced. No pin change, source repair, ABI override or binding substitution was attempted.
+INCOMPLETE: SQLite loading/library version/SQL/transactions/reopen/integrity, root postinstall, npm tests/build, Windows x64 --dir build/unpacked identity/smoke, normal startup, runtime compatibility and storage recovery. These were not run because this authority requires SQLite to pass first; application test count is zero.
+All five launched command roots closed without timeout; exact-batch process observation found none remaining. Synthetic database was never created. Disposable inputs, profiles, caches, partial native artifacts and diagnostics are retained. Historical startup-addon pass was reused without repeating its trial or rebuilding the bridge. This is not full EXA-66 acceptance.
+Evidence: C:\Users\BugPocketQA\BugPocket-exa66-validation-20261117-72a16d43\RESULT.txt
+Evidence result SHA256: 4a4c99e078112a11b92914a29d2a85feb63122ceb6bfc64f5e3bd6fd6ebd710f. Exact commands/exits, acquired-input hashes, compile errors, source/runtime preservation and skipped-stage reasons are in evidence\batch-result.json and sibling logs.
+Next action: bounded read-only review of official better-sqlite3 correction routes for these exact V8 API failures, followed by separate authority for any dependency/source change and retry. Interactive Windows/DPI, actual shortcuts/sign-in startup, Store FFmpeg/notices/install/update, WACK and release gates remain pending. Direct sends disabled; Slack paused.
+
+17 November 2026 — SQLite 13.2.0 migration / resumed isolated automated validation
+PASS (bounded automated candidate; not full EXA-66 acceptance). Exact HEAD remains c9eeda968b811f4a1e994aaa0a30f53ac4e4b185; all changes are unstaged/uncommitted. better-sqlite3 is exactly13.2.0, with new required node-addon-api8.9.2. Electron45.3.3, builder26.18.1, @types/better-sqlite3 7.6.13, app0.9.9, Store identity/version mapping and NSIS defaults remain unchanged. No product TypeScript or installed dependency source was edited.
+Upstream13.0.0/PR1498 Node-API migration and exact13.2.0 commit e6f92bfec30f843d9b48f6e68dba9ab170361e7f were reviewed. Used database/statement/binding/error/transaction and checkpoint/copy/validated-restore APIs remain compatible; bundled SQLite3.53.2→3.54.1. Typecheck passed with existing types. No Electron source security audit or standalone startup-addon trial was repeated.
+Fresh QA candidate: C:\Users\BugPocketQA\BugPocket-exa66-sqlite13-20261117-cd6d931a\source. Working-tree bytes and diff relative to HEAD were inventoried at each phase; environment templates/drafts were not copied. All73 retained Electron distribution files were reverified/staged. Measured runtime remains45.3.3/Chromium156.0.8078.100/Node24.22.3/V815.6.75.57-electron.0/modules150/win32/x64, with Node-API10.
+Native PASS: supported forced local build with pinned node-gyp12.4.0 and verified candidate headers/x64 node.lib, existing QA Python3.14.10/MSVC14.44.35207/SDK10.0.26100.0. Final source and unpacked binding SHA25608afdeece45236e9e9fa0f77e73f0c5a735ba5e6647ec676ce356a73dd9bff25 (2022400 bytes). Default loader selected local Release; actual process.dlopen observed this file/hash in source and unpacked app. SQLite3.54.1 was queried through better-sqlite3, independently of Node built-in SQLite. SQL, commit/rollback, close/reopen and integrity passed.
+Required checks PASS: npm test (480 reported Node test executions,0 failures/0 skipped, plus36 direct PASS groups); npm build/tsc/preload repair; explicit Windows x64 --dir with verified electronDist and existing icon/unpack hooks; packaged smoke; dev/start/packaged startup including secure IPC/isolation/navigation/HMR;2-phase component compatibility;6 start/packaged storage seed/unavailable/recovery phases with unchanged database bytes, unseeded recovery and confirmed closure. Existing schema-install name filter selected2 tests; live workspace-boundary/RLS test remains excluded and was not run.
+Preserved corrected attempts: Windows namespaced native-path comparison; first postinstall no-op deleting local binding; Windows observer progress XML and inspector-detach shutdown order; compatibility CJS entry guard under Electron; recovery Runtime.evaluate require scope; one obsolete fixture ordering assertion and an external source-snapshot guard. Raw failures remain in evidence. Only routine invocation/existing-harness corrections were made; no product repair, skipped failure or weakened native/closure assertion.
+Controlled builds require npm_package_config_node_gyp_force_build=1 through postinstall/builder: upstream v13 otherwise detects bundled prebuilds and can generate type:none targets. The no-op stamp was preserved externally, then supported forced compilation was rerun. Changed bytes were remeasured/re-probed before tests; later builder left the binding unchanged. Runtime loader checks now pin reviewed v13 loader bytes and Debug→Release→bundled precedence, distinguishing Node-API10 from runtime ABI150.
+Notices PASS as provisional source collection: new versioned manifest67 production packages/70 complete notices/51 copyright excerpts/1861 occurrences, historical98-package manifest unchanged. Only new license text is complete node-addon-api MIT; SQLite dedication retained by selected-byte hash.70 notice fixtures passed; collection was deterministic. All7 pending dispositions/releaseComplianceApproved:false retained. Final packaged Store FFmpeg/notices acceptance remains INCOMPLETE.
+Evidence: C:\Users\BugPocketQA\BugPocket-exa66-sqlite13-20261117-cd6d931a\RESULT.txt and evidence\batch-result.json; exact file inventory in evidence\final-preservation.json. All command outputs, counts, source diffs/hashes, acquired inputs, native-load proof and cleanup receipts are retained outside Git. Prior failed candidate/evidence and both clarification drafts are preserved.
+Validation scope is this host build26300.9974/26H2 x64. INCOMPLETE: interactive Windows/DPI/matrix acceptance, real shortcuts/sign-in startup, matching Store FFmpeg/notices, Store installation/update, WACK and release approval. No installer/Store route/sign/install/publish, commit/push/PR or external message. Direct sends disabled; Slack paused.
+Next action: review the unstaged migration and complete the separately authorized interactive Windows/DPI matrix; do not treat automated candidate success as release acceptance.
+
+
+19 November 2026 — SQLite 13 checkpoint corrections
+This check reuses the 17 November SQLite 3.54.1 local binding, application, build, startup, compatibility and storage recovery results. It fixes clean-package notice collection and OS-aware smoke path selection. The handoff records the exact Electron 45.3.3 pin.
+PASS: 139 focused host fixture tests, changed-script syntax checks and deterministic provisional notice collection for both publisher and generated layouts. All three explicitly named generated SQLite files were absent in the clean layout and verified in the generated layout. The required canonical source check still failed on a missing source. All seven notice dispositions remain pending.
+PASS: one Windows smoke run from a verified copy of the existing unpacked candidate with the locally compiled binding and a fresh synthetic profile. Confirmed exit code 0 and profile cleanup. The macOS and Linux paths were covered through synthetic fixtures. Bundled prebuilds, interactive Windows/DPI, installed startup, Store notices/package/update, WACK and release remain pending. No native compilation or package rebuild was needed.
+Evidence: C:\Users\BugPocketQA\BugPocket-exa66-sqlite13-checkpoint-20261119-8f42d721\evidence.
+
+22 November 2026 — Keyboard corrections awaiting unpacked QA retest
+Bug Pocket 0.9.9, Electron 45.3.3 and better-sqlite3 13.2.0. The source candidate is d85d8b0cc9f5b4165f675f849bb4d98f57ee1a04 plus the unstaged DashboardPage.tsx and styles.css changes. QA-01 adds a labelled native report button. QA-02 keeps Draft readable during keyboard focus. The regression lives in dashboardKeyboard.renderer-test.tsx and uses the existing renderer runner and package.json test chain.
+Both navigation tests and the focused TypeScript, bundle, CSS, runner and diff checks passed. The offline Chromium fixture verified Enter, Space, metadata, attachment preview and pointer opening. Visual inspection of the rendered Bug Details workflow showed the white Draft label and offset navy outline.
+This was the regular account, AMIGO\amigo. A rebuilt unpacked candidate, executable/ASAR/native-load identity, comparison with the original QA evidence and the BugPocketQA retest and exit receipt are pending. The 22 November entry in docs/runtime-validation-runbook.txt gives the product source hashes and the build, launch, retest and closure handoff.
+Reuse the completed capture, persistence, annotation, clipboard, shortcut, tray and DPI results. JPEG export was unavailable. The earlier launch without an exit receipt remains unverified. Screen-reader testing, secondary-display snipping, untested OS cases, installed startup, Store packaging and notices, installation and update, WACK and release acceptance remain pending.
+
+22 November 2026 — QA-01 and QA-02 rebuilt-app retest PASS
+Completed only the pending two-case interactive retest under AMIGO\BugPocketQA, using d85d8b0cc9f5b4165f675f849bb4d98f57ee1a04 plus the preserved unstaged keyboard corrections. Handoff product hashes, original QA record/screenshot and both clarification drafts matched. Fresh isolated root: C:\Users\BugPocketQA\BugPocket-keyboard-retest-20261122-645b801c. npm run build and explicit Windows x64 directory packaging passed with copied locked dependencies, verified Electron distribution and the controlled force_build environment. Executable SHA-256 8acdea8f41bd090f722f5f0047d1614565ffcd762659071fa063cb810dba45ac; ASAR 0cced32d1b230d0b800a7e26a32db9b7e08b3520c3d38df8c3cf1a0c1de190cc. Packaged renderer bytes matched this build. The real app reported Electron 45.3.3 and loaded better-sqlite3 13.2.0 from unpacked local Release, hash 08afdeece45236e9e9fa0f77e73f0c5a735ba5e6647ec676ce356a73dd9bff25, querying SQLite 3.54.1.
+QA-01: Tab reached the labelled report button; Enter, Space, report-button pointer and plain-row pointer activation each opened the synthetic report once. Metadata tooltips/clicks and attachment preview remained independent. QA-02: keyboard-focused Draft remained legible white on navy with visible 2px offset navy outline; focused screenshot retained and compared with the original defect. These are rebuilt-app results, distinct from the reused offline renderer validation above.
+Fresh synthetic userData/sessionData and pre-import startup-write interception were verified. Normal tray Quit produced child-close and held-handle exit 0 receipts, observer closure and zero remaining QA candidate processes. Candidate/profile/evidence were retained. Details, exact hashes, fixture/input/navigation observations, retained verifier/command corrections and final closeout are in the runbook addendum and the fresh root's evidence directory. No full test/DPI/workflow repeat, installation, startup change, provider/support/Slack activity, staging or commit. The seven-file correction and both drafts remain uncommitted. All other acceptance and release holds remain unchanged.
+
+
+25 November 2026 — first isolated Windows x64 Store/AppX trial PASS (unsigned; static inspection only)
+
+Scope and preservation
+User authority covered isolated preparation, native compilation, build/hooks, native electron-builder AppX packaging and nonlaunch inspection. Signing, certificate/trust changes, installation, application launch and Store submission were excluded and were not performed. No system tooling was installed/upgraded.
+Verified AMIGO\BugPocketQA / C:\Users\BugPocketQA; origin https://github.com/examenqa/bug-pocket.git; branch codex/exa-66-electron-45-2-1; HEAD 62564ee8564940999434262419e500c7a3f30e8a. Starting Git state contained only docs/upstream-clarification-angle-120931.md and docs/upstream-clarification-csp-120930.md. Both drafts, all original source/config/pins, the Git index, previous keyboard candidate/evidence and real application data were preserved. The only maintained repository edit is this addendum; nothing staged or committed.
+Trial root: C:\MyApps\BugPocket-exa66-45-2-1\release-store\trial-20261125-x64
+One source/output tree was prepared there from the current worktree; the drafts and real data were not copied. Existing verified locked dependencies/runtime/downloads were reused. Available space before copying: 16697786368 bytes; conservative additional-space budget 2.5 GiB. Peak observed trial logical bytes: 1925017292 (about 1.79 GiB).
+
+Inputs, correction and commands
+Preserved electron-builder 26.18.1, Electron 45.3.3, better-sqlite3 13.2.0, node-addon-api 8.9.2, node-gyp 12.4.0, root version 0.9.9 and all unrelated pins/NSIS defaults. Reverified official runtime ZIP/checksum hashes, all 73 staged distribution files, all Electron header archive files, x64 node.lib and existing tool hashes. All 69 original SQLite npm package files match the registry archive, lock integrity and retained upstream snapshot; only generated build files differ.
+Reused portable Node 24.22.1/npm 11.19.1, Python 3.14.10, MSVC tools 14.44.35207 (compiler 19.44.35222) and SDK 10.0.26100.0. MakeAppx version 10.0.26100.7175/SHA256 3a3c862d1f2297fd1d6b10f63b0be1caf397219b7afb8134fe3d6c2bf3cc4e0e. ELECTRON_BUILDER_WINDOWS_KITS_PATH selected the existing SDK x64 tools through builder support; this did not switch routes.
+Only source correction: the isolated scripts/build-store-startup.ps1 exact-root guard and its error message now name this one trial source root. Account/profile/x64/PowerShell/input/output guards and compiler/linker flags remain intact. Original helper/config/application source unchanged. Exact two-line diff: evidence/isolation-correction.diff. Actual guarded compilation passed; no broader repair was needed.
+Startup compilation used the existing reviewed Windows PowerShell helper, verified 45.3.3 include/node and Release/node.lib, existing MSVC/SDK paths. Both compiler calls and linker exited 0; the same three known C4005 duplicate-macro warnings were retained.
+SQLite command in isolated node_modules/better-sqlite3: node ../node-gyp/bin/node-gyp.js rebuild --release --force_build=1 --target=45.3.3 --arch=x64 --nodedir=<retained verified header root>. npm_package_config_node_gyp_force_build=1 plus supported nodedir/python environment remained set for npm run postinstall and builder. Required postinstall was retained. Direct compilation and postinstall both exited 0; their different generated hashes are recorded separately. Builder preserved the final Release binding. No bundled prebuild was substituted or loaded.
+npm run build exited 0 (tsc, electron-vite and required preload repair). Normal Store command from isolated source: node node_modules/electron-builder/out/cli/cli.js --config electron-builder.store.cjs --win appx --x64 --publish never -c.electronDist=<verified isolated node_modules/electron/dist> -c.electronDownload.cache=<trial electron-cache>. Builder exited 0; its MakeAppx pack validated the package and printed Package creation succeeded. No native AppX limitation was demonstrated, and no separate MakeAppx fallback was used.
+Exact absolute commands, narrow child environments, tool/input hashes, stdout/stderr, child-close receipts and exit codes: evidence/native-inputs.json, prepared-inputs.json and *.process.json/*.stdout.log/*.stderr.log. Builder npm prefix -w discovery returned 1 and used its documented package.json-walk fallback; parent postinstall/build succeeded. Preparation/download/inspection helper corrections are retained in preparation-attempts.json and sibling failed receipts; none was an application/package failure.
+
+Actual artifact
+Path: C:\MyApps\BugPocket-exa66-45-2-1\release-store\trial-20261125-x64\source\release-store\Bug-Pocket-Store-1.1.0-x64.appx
+Size: 195080039 bytes (186.04 MiB).
+SHA-256: f286068168eb93422afa5171199f6499167832b7f9610fbc60144023ee105ca1
+Manifest: ExamenQA.BugPocket; publisher CN=8D9BF560-2073-427E-9DB1-92BB6AB1F379; publisher display Examen QA; actual version 1.1.0.0 from Store metadata 1.1.0; ProcessorArchitecture=x64. Root package.json remains 0.9.9; packaged ASAR metadata is 1.1.0.
+Application Id=BugPocket; executable app\Bug Pocket.exe; EntryPoint=Windows.FullTrustApplication. Windows PackageFamilyNameFromId independently derives ExamenQA.BugPocket_tgn4dm49y0b56, hence AUMID ExamenQA.BugPocket_tgn4dm49y0b56!BugPocket. This is static identity evidence without registration.
+Windows.Desktop MinVersion=10.0.19045.0 and MaxVersionTested=10.0.19045.0 remain provisional declarations, not measured Windows 10 compatibility or a maximum installation version. Only capability runFullTrust. Exactly one windows.startupTask extension, TaskId=BugPocketStartup, Enabled=false, mapped to the same executable/entry point; no SlackStartup/default auto-launch helper.
+Manifest artwork resolves to actual assets/StoreLogo.png 50x50, Square150x150Logo.png 150x150, Square44x44Logo.png 44x44 and Wide310x150Logo.png 310x150. Full decoding/dimensions and all four hashes match prepared artwork. No sample artwork substituted.
+All 279 application payload files match builder output; all 16 packaged out files match this build. ASAR: 41235134 bytes, SHA256 93fd8670342c7055a67a2e0979cf958bfdf21062406ad32e8d12488c48076c00. Both preload copies match and main references index.mjs; CSP, assets/icon resource, original icon hook, npmRebuild and both SQLite/native unpack rules remain. All .node metadata entries are unpacked.
+EXE: 250081792 bytes/x64, SHA256 8d749d853b06f220f257d80757bde136ff02e42e744d0d9b4818dc55bd1b0849. Static FileVersion/ProductVersion=45.3.3; product/description/internal/original filename reflect Bug Pocket; existing inherited CompanyName remains GitHub, Inc. Static version file and 70 unchanged runtime files match the verified 45.3.3 distribution; expected changes are executable icon/integrity/name, replaced default app and alternate FFmpeg. No Electron process was launched.
+Selected SQLite: resources/app.asar.unpacked/node_modules/better-sqlite3/build/Release/better_sqlite3.node; 2022400 bytes/x64; SHA256 b30113cad4809493e15db46f8f56b8af114ba176cfa665093827bb936b2016c6. Reviewed loader SHA256 dc9f4300a2d31f9dacf41932f9693a6754429f98ea8d8e9fe1e711de3da37454; Debug absent, so static default selection is local Release. Its code section matches the previously qualified binding; full file/build-debug metadata differs, and fresh binary loading is NOT established. Inherited full SQLite unpacking also retains test_extension.node and eight upstream cross-platform prebuilds; their identities are enumerated and they are not selected by this default path.
+Startup bridge: resources/store-startup/bug_pocket_store_startup.node; 176640 bytes/x64 PE32+ DLL; SHA256 0b423248ff6f6657c3dcdf014f5bc7ae48ce4d7915529042cfd7eafe791ed96d, matching fresh compile. Two Node-API exports and 21 delayed node.exe imports present; no eager node.exe import. Neither addon was loaded in this trial.
+
+Actual FFmpeg and notices
+Official ffmpeg-v45.3.3-win32-x64.zip asset 748617405 was the only new download: 779662 bytes, SHA256 9d1cf2881a823921da686b1796d3be7689c4d11b534a715dac954fb61fac2c52. Fresh official GitHub metadata and retained official SHASUMS256 agree; TLS/checksum verification remained enabled. Builder used this verified cache and injected the alternate library. Actual app/ffmpeg.dll: 1675776 bytes/x64, SHA256 8496b7330a9d4a14b33c791d5b1d583514f98a3cd5443385254039f5523d22dc, exactly the archive entry and different from the ordinary distribution library.
+Candidate LICENSE.electron.txt and LICENSES.chromium.html match the verified runtime and resources/notices/electron copies. Chromium corpus SHA256 7dac8267ac6da8d959cfe88f5f055b18a397f10230380b5329125e167bf5639b. Exact FFmpeg product section is retained as evidence/ffmpeg-product-section.actual.html (49690 bytes, SHA256 bf768586ea996c76c2d0f4516ae9f1e20703e5dda4d178a43b8bcadd69f13a9a), including its FFmpeg homepage, LGPL2.1 text and conditional-license references. The separate corpus review fills the content verifier's initial empty title-selector section list.
+Notice hook and independent deterministic recollection agree: 67 production packages, 70 notice inputs, 51 copyright excerpts/1861 occurrences, seven supplements and 75 original files verified. All seven pending dispositions and releaseComplianceApproved:false are preserved; packaged artifactVerification:pending is intentionally not rewritten. Actual corpus/byte inclusion is verified; exact FFmpeg source/build/codec correspondence, licensing/relinking/Store terms and final compliance approval are not inferred.
+
+Validation, retained output and next step
+Existing SDK MakeAppx unpack /v /no /p <artifact> /d <fresh inspection> exited 0 with default semantic validation (no /nv). Independent ZIP/BlockMap inspection passed 286 entries, 284 mapped files, 7719 consecutive 65536-byte block hashes and 92 newer FileHash values, CRCs/paths/sizes/local headers/entry closure. Package has no AppxSignature.p7x; EXE and startup addon have no PE certificate table.
+Schema limitation recorded: visible SDK manifest XSD set is not self-contained for generic .NET compilation; old standalone BlockMap XSD does not understand 2021 FileHash/ignorable attributes. Original extension-aware byte verification passed; an explicitly limited in-memory base2010 projection passed its XSD, without changing original XML/package. No full standalone manifest-schema or WACK claim is made.
+Retained: one AppX plus source/release-store/win-unpacked, actual manifest/mapping, isolated source with separately reviewable helper correction, official alternate archive/checksum, and compact build/inspection/failure records. Removed only checked trial-created node_modules, duplicate SDK extraction, scratch, empty downloads and extracted FFmpeg cache after successful inspection; 1225633404 logical bytes reclaimed. Pre-final-record retained size 699383888 bytes (about 0.65 GiB); exact final size/free-space receipt is evidence/final-preservation.json. Prior candidate, its synthetic profile and all previous evidence remain.
+Primary records: evidence/content-inspection.json, manifest-native-inspection.json, pe-static-inspection.json, sqlite-ffmpeg-pe.json, corpus-sqlite-input-review.json, appx-zip-blockmap.json, appx-blockmap-schema.json, cleanup.json and final-preservation.json; root RESULT.txt is the compact receipt.
+Reuse the earlier automated checks and completed interactive/keyboard/DPI QA within their original scope. No full suite, smoke launch, DPI matrix or application run was repeated. The earlier launch without an exit receipt remains UNVERIFIED. Fresh native hashes, exact installed runtime/preload behavior, Windows 10/older/current Windows 11, startup activation/opt-in/quiet launch, update/data behavior, accessibility gaps, WACK and Store/release acceptance remain pending.
+Smallest next step: review this unsigned artifact and the isolated two-line correction, then resolve the existing FFmpeg/source/licensing dispositions before a separately authorized signing/installation trial. A matching signing identity and explicit certificate/trust/install authority are still required; no certificate/trust or startup change is authorized by this result. Both direct-send paths remain disabled, Slack stays paused and all other acceptance/release holds remain.
+
+
+25 November 2026 — licence disposition for the first unsigned x64 AppX
+
+Read-only review matched origin https://github.com/examenqa/bug-pocket.git, branch codex/exa-66-electron-45-2-1 and HEAD 62564ee8564940999434262419e500c7a3f30e8a. GitHub connector identity was examenqa. This review ran under AMIGO\amigo. The build receipt identifies AMIGO\BugPocketQA. The SHA-256 of the retained unsigned Bug-Pocket-Store-1.1.0-x64.appx was recomputed and matches f286068168eb93422afa5171199f6499167832b7f9610fbc60144023ee105ca1. The disposition table and pinned primary sources are in the 25 November section of compliance/README.md.
+
+Trial decision. Prepare the next local QA trial under separate authority. The intended use is an internal copy on this machine in the owner's BugPocketQA profile. The FFmpeg distribution obligations can be completed independently of that private use. Confirm internal artwork permission and include the full Feather MIT notice in the local trial materials before signing or installing a copy. Use a separately authorized signing identity with subject CN=8D9BF560-2073-427E-9DB1-92BB6AB1F379 and scoped trust and install approval. Preserve the unsigned original as the comparison input. Installed checks include ordinary-user access to notices, the existing image workflows, the fresh native binding load and the previously recorded startup and acceptance cases.
+
+Distribution decision. Hold external sharing, Store upload or flighting, and public distribution. For a shipping candidate, stage the Feather MIT text beside the existing ISC notice, document the artwork grant and applicable SDK redistribution terms, and include prominent FFmpeg credit with exact patched source and build materials. Establish a working replacement or relinking route and have the owner/legal reviewer confirm the rights supplied by the actual distribution terms. Validate notices and recipient access for the shipping candidate. The Electron source/notice identity, packaged Bare licence inputs and SQLite binding composition now have artifact evidence. The review preserves the original source manifests, the AppX's provisional inventory and the earlier trial evidence. All other acceptance holds apply.
+
+
+25 November 2026 — corrected notice-only unsigned successor
+
+Owner-confirmed artwork source/permission is recorded in docs/store-artwork-provenance.md: ChatGPT-generated from Vali's instructions; Vali expressly authorized use, resizing, redistribution and Store listing/marketing. The artwork prerequisite is settled without changing assets. Feather's full authoritative MIT section is a new supplement through the existing reviewed-input collector/Store adapter; Lucide 0.468.0 and its original complete ISC text are unchanged. The 79 focused notice tests passed under portable Node 24.22.1. No full suite, application/native launch, rebuild/compile or DPI repeat was needed for the notice-only payload.
+
+Successor root: C:\MyApps\BugPocket-exa66-45-2-1\release-store\trial-20261125-notice-x64
+Package: <successor root>\package\Bug-Pocket-Store-1.1.0-x64.appx
+Size: 195082228 bytes.
+SHA-256: d46a201a3ea77fded4f6ccdbee2ba2cf11047d607ba73ea79f364daac53de471
+Original preserved at release-store\trial-20261125-x64\source\release-store\Bug-Pocket-Store-1.1.0-x64.appx, SHA-256 f286068168eb93422afa5171199f6499167832b7f9610fbc60144023ee105ca1.
+
+Procedure. Verified QA account/profile, expected GitHub/repository/branch/HEAD, original package hash and all 279 original unpacked app-file hashes. Copied the verified payload to a fresh isolated root, excluding only its notice directory; copied reviewed source/production notice inputs, without installing or upgrading dependencies. Explicitly invoked unchanged prepareStoreNotices() for Electron45.3.3/win32/x64, including the new Feather source. Independently compared the prepared payload: exactly two changed notice files and one new original; all other original app files unchanged. The isolated config guard retained the matching existing compiled startup addon and prepared artwork.
+
+Used pinned electron-builder26.18.1's native AppX target with --prepackaged after this separate notice preparation/verification, satisfying the earlier warning on this route. --prepackaged does not run afterPack: no hook execution or fresh compile is claimed. The prior EXE/icon/ASAR-integrity edits, preload fix, unpacked SQLite/startup resources and injected alternate FFmpeg are retained byte-for-byte. Root config, required postinstall and NSIS defaults are unchanged; no replacement packaging script/fallback was used.
+Exact invocation is retained in evidence/store-appx.process.json and build-successor.cjs: portable Node24.22.1, existing electron-builder CLI, --projectDir <isolated source> --config electron-builder.store.cjs --win appx --x64 --publish never --prepackaged <isolated payload> -c.directories.output=<successor root>\package. ELECTRON_BUILDER_WINDOWS_KITS_PATH selected the same SDK10.0.26100.0 x64 tools. Builder and semantic MakeAppx pack exited0; Package creation succeeded; signing skipped because no certificate configured. No download, npm lifecycle or Electron execution occurred.
+
+Verification. Reused the original read-only ZIP/BlockMap verifier against the new package: 287 entries, 285 mapped files, 7720 verified 65536-byte blocks and92 newer whole-file hashes; CRC/path/local-header/closure/stability checks passed. All282 other mapped files, including manifest, assets, EXE, ASAR and natives, exactly match the first trial. Manifest remains ExamenQA.BugPocket, publisher CN=8D9BF560-2073-427E-9DB1-92BB6AB1F379, version1.1.0.0/x64, application BugPocket, only runFullTrust, one disabled BugPocketStartup. Original PFN/AUMID derivation is reusable because identity/manifest bytes match. No AppxSignature.p7x. Targeted PE checks confirm x64 resources; existing original native/preload/static inspections retain their original scope.
+
+Actual Feather original:1118 bytes/SHA256265e5e7218f3502707df75ee9b42b29c35368bde27894bf454040c449301f41c, complete in combined notices and originals. Lucide ISC:880 bytes/SHA2561e7290b35280a048667bbf0ebabac1c7fd52a75300e8b2946ac165715997f2bc. Combined:329621 bytes/SHA2566eeeae1a7a2fc5874ced4a4f0709fac6e2af4fe910318bcbbd8ab269c70103b8. 76 original notice files verified;67 packages/70 notice inputs/51 excerpts/1861 occurrences/eight collected supplements. All seven pending dispositions and releaseComplianceApproved:false retained. Separate Python stdlib ZIP verification independently confirmed actual MIT/ISC inclusion and unchanged pin.
+
+Receipts: evidence/preflight.json, prepared.json, store-appx.process.json with stdout/stderr, successor-inspection.json and independent-feather-notice-verification.json. Only the one successor AppX and compact procedure/records are retained after removing verified trial-created source/dependency/payload/scratch copies. No original inputs/evidence were removed. See final-preservation.json for final hashes, cleanup and retained sizes.
+
+Concrete next approval is docs/store-local-trial-approval.md. No matching certificate/current-user package was found. All-user/provisioned package queries need elevation and remain a fail-closed pre-install check. Existing QA Roaming Bug Pocket/local.sqlite was found and must be preserved/restored around synthetic installed QA. Proposed certificate matches manifest publisher, is non-exportable and14-day; temporary public-certificate trust is LocalMachine TrustedPeople (device-wide), with per-user BugPocketQA install/activation and exact cleanup. No cert/trust/sign/install/launch/startup operation has occurred.
+
+Distribution follow-up: docs/store-ffmpeg-distribution.md and compliance/ffmpeg-distribution-inputs.json identify the exact patched source/build inventory, missing actual source/tool closure, attribution/customer terms and untested recipient replacement route. docs/store-microsoft-runtime-rights.md identifies D3DCompiler's conditional proprietary SDK redistribution grant and custom OSS DXCompiler; no royalty/negotiated-permission blocker established. Exact SDK entitlement/version and FFmpeg source/delivery/replacement/terms remain critical before external distribution. Target publication9 December2026; checkpoints27 November/1 December/4 December in compliance/README.md do not waive any acceptance hold. Both direct sends remain disabled, Slack paused, prior missing exit receipt UNVERIFIED; Windows/installed/update/accessibility/WACK/Store acceptance remains pending. Source changes unstaged/uncommitted.
+
+25 November 2026 — installed Store retry complete on Windows build 10.0.26300.0
+
+The approved BugPocketQA-only retry installed ExamenQA.BugPocket_1.1.0.0_x64__tgn4dm49y0b56 from the separately signed copy of the notice-corrected successor above. The earlier trial's +1 ZIP-entry guard failed before data preservation, installation or launch and its rollback was verified. The corrected checker passed Windows PowerShell 5.1 StrictMode validation and accepted only the signature and CodeIntegrity catalog, with their two exact content-type overrides. The original payload, manifest and BlockMap matched. SignTool, Authenticode and both CMS signatures verified the expected signer. A separate receipt-loader error stopped the retry's first install command before the data move or deployment. The corrected loader completed the sole deployment with the same verified signing copy.
+
+All 280 installed files and 76 notice originals matched. The QA account could read the combined notices, full Feather MIT, Lucide ISC, and Electron and Chromium notices. Both installed native addons loaded with the reviewed hashes. The synthetic note and annotated PNG reopened after restart. The three shortcuts worked. Actual startup on Windows sign-in was quiet, and explicit opt-out returned startup to disabled. Manual reactivation focused the existing instance. The format list offered PNG only, and secondary Windows startup activation with an instance already running remains untested.
+
+Final tray Quit returned exit code 0 for all five tracked processes. The trial package and package data, temporary trust, certificate and private key, and signing files were removed. Restored QA data matched all 74 file hashes and 28 directories. The earlier retry observer before sign-out confirmed closure after its exit-code sampling ended. The still earlier launch without an exit receipt remains UNVERIFIED.
+
+See docs/store-local-trial-approval.md for the corrected commands and validation record. The local result is release-store/trial-20261125-notice-x64/evidence/installed-trial-retry-20261125/RESULT.txt. The 79 focused notice-test results and prior static package checks carry forward within their recorded scope.
+
+Public distribution and Store submission remain held. FFmpeg source and build closure, recipient source delivery and attribution, practical replacement or relinking, customer terms and exact SDK entitlement remain outstanding. Windows compatibility across the supported matrix, migration and update behavior, accessibility, WACK and final Store/release acceptance remain pending.
+
+26 November 2026 — bundled FFmpeg source export built and installed trial passed
+
+One fresh unsigned x64 Store candidate was built from checkpoint
+97c6d4a5c97c1148aa8ac1c1581b613da1974930 on codex/exa-66-electron-45-2-1,
+origin https://github.com/examenqa/bug-pocket.git, as AMIGO\BugPocketQA with
+profile C:\Users\BugPocketQA. Disk and retained inputs were checked first.
+Existing approved tools and verified caches were reused; one necessary locked
+dependency copy was made without downloads or dependency installation. Electron
+45.3.3, better-sqlite3 13.2.0 and the other pins remain unchanged. Supported forced
+SQLite rebuild, required postinstall, app build and the normal Store builder
+notice/source hook all completed with exit 0. No --prepackaged route was used;
+the additional read-only --verify-staged check passed.
+
+Retained unsigned candidate:
+  release-store/trial-20261126-source-export-x64/package/Bug-Pocket-Store-1.1.0-x64.appx
+  219,695,867 bytes
+  SHA-256 1ba64e9af2a8da2c963bcf055004dbd7b701c500605096b67d001fc4186c9cc0
+The manifest identity, Publisher, application ID, x64 version 1.1.0.0, only
+runFullTrust and disabled BugPocketStartup matched the reviewed original. All
+289 application files, 16 build outputs, required unpacked native resources,
+alternate FFmpeg, 76 original notices and the complete nine-file source set
+passed inspection. The source ZIP is 24,567,330 bytes, SHA-256
+841b62ad8ae22b9896488402f0bc4a6f6761298307f93a0139f681b53103f5d6.
+Every delivery file matched the release lock and reused published-mirror receipt.
+
+One separate copy was signed using a new 14-day non-exportable QA leaf. SignTool,
+Authenticode and both exact-signer CMS checks passed. The corrected metadata
+checker accepted only AppxSignature.p7x, AppxMetadata/CodeIntegrity.cat and their
+exact content-type overrides: 296 to 298 ZIP entries and 99 to 101 mappings.
+Original payload, manifest and BlockMap streams were unchanged. BugPocketQA-only
+installation was Ok and all 289 installed application files, including the nine
+source files, matched. Help and support > FFmpeg source and licence passed cancel
+with no export, export to a fresh QA-owned empty parent, and repeat to the same
+parent. Both fresh child folders contained the exact nine names, sizes and
+SHA-256 hashes; the first export was unchanged. Recipient/build instructions and
+the LGPL text were visibly legible in Notepad; the Opus texts decoded as UTF-8.
+
+Normal tray Quit and held handles confirmed all five root/descendant processes
+exited with code 0. Only the trial registration was uninstalled. Original QA data
+matched all 74 file hashes and 28 directories after restoration. Trial PFN and
+synthetic data, disposable exports, signing copy/public CER, exact temporary
+LocalMachine TrustedPeople leaf, QA certificate and private key were removed;
+certificate stores returned to baseline and no matching process/package remained.
+Final verification completed at 23:39:35 IST on 26 November (18:09:35 UTC).
+The unsigned candidate, prior packages, SDK evidence change, both clarification
+drafts and compact receipts remain; preserved inputs matched their recorded hashes.
+
+Retained corrections: an initial git archive spawn failed ENOENT because the
+narrow child PATH omitted Git; the retry used its existing absolute path before
+extraction/copy/build. The first inspection over-broadly rejected certificates in
+all PEs; its corrected predicate accepts the exact unchanged upstream D3DCompiler
+bytes/certificate while retaining unsigned app/addon/FFmpeg checks. The first
+trial preflight invocation omitted the established process-scoped RemoteSigned
+option and was blocked before script execution; it was corrected without a
+persistent policy change or certificate/data/deployment mutation. Original failed
+attempt receipts remain. No candidate bytes or product source were repaired.
+
+Evidence: release-store/trial-20261126-source-export-x64/RESULT.txt and evidence/
+content-inspection.json, manifest-inspection.json, appx-zip-blockmap.json and exact
+command/process logs; release-store/installed-source-export-20261126/evidence/
+verify.json, install.json, export-*.json, readable-text.json,
+quit-before-uninstall.json and final-verification.json.
+Completed focused tests, mirror verification and earlier startup/shortcut/native/
+persistence QA were reused. No broad suite, new runtime probe, debugger, startup
+change or sign-out test was performed. The follow-up review of the Store
+agreements for D3DCompiler is in docs/store-recipient-distribution-review.md.
+Matching recipient application-payload access and compatible modified-library/
+relinking proof remain separate. Public
+application distribution, Store submission and debugger work remain held; Windows
+matrix, migration/update, accessibility, WACK and final acceptance remain open.

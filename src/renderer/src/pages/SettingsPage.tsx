@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { CLOUD_SYNC_ENABLED } from '../../../shared/features';
 import type { SettingsData } from '../../../shared/types';
 import { hasSettingsMutationBridge } from '../components/settings/settingsUtils';
 import { useToast } from '../components/shared/ToastContext';
@@ -27,7 +28,7 @@ function tabForRequestedCard(card: string | null): { tab: SettingsTab; card: str
   if (card === 'ai-options') return { tab: 'ai', card };
   if (card === 'templates') return { tab: 'output', card };
   if (['backup', 'data-management', 'storage'].includes(card)) return { tab: 'storage', card };
-  if (['cloud-sync', 'sync'].includes(card)) return { tab: 'sync', card };
+  if (['cloud-sync', 'sync'].includes(card)) return CLOUD_SYNC_ENABLED ? { tab: 'sync', card } : { tab: 'workspace', card: null };
   if (['issue-platforms', 'jira-workspace'].includes(card)) {
     return { tab: 'output', card };
   }
@@ -40,7 +41,7 @@ function tabForRequestedCard(card: string | null): { tab: SettingsTab; card: str
 function tabFromRoute(route: string): SettingsTab {
   const path = route.split('?')[0];
   const segment = path.split('/')[2] ?? 'workspace';
-  if (segment === 'sync') return 'sync';
+  if (segment === 'sync' && CLOUD_SYNC_ENABLED) return 'sync';
   if (segment === 'presets' || segment === 'ai' || segment === 'output' || segment === 'storage' || segment === 'workspace') return segment;
   return oldSegmentToTab[segment] ?? 'workspace';
 }
@@ -64,7 +65,7 @@ export function SettingsPage({
   useEffect(() => {
     const savedSegment = window.sessionStorage.getItem(restoreSettingsSegmentKey);
     if (savedSegment && !route.startsWith('/settings/')) {
-      const nextTab = oldSegmentToTab[savedSegment] ?? (['workspace', 'presets', 'ai', 'output', 'storage', 'sync'].includes(savedSegment) ? savedSegment : 'workspace');
+      const nextTab = tabFromRoute(`/settings/${savedSegment}`);
       window.location.hash = `/settings/${nextTab}`;
     }
     if (window.sessionStorage.getItem(restoreSuccessKey) === '1') {

@@ -1,6 +1,10 @@
 import type { CaptureContext } from '../shared/types';
+import { DEFAULT_OLLAMA_MODEL_NAME, normalizeOllamaModelName } from '../shared/ollamaModel';
+import { defaultReportTemplates } from '../shared/reportTemplates';
+import { taxonomyIdKey } from '../shared/taxonomyId';
 import { installSyncIdentity, identityFor } from './sync/localSyncIdentity';
 import Database from 'better-sqlite3';
+import { CLOUD_SYNC_ENABLED } from '../shared/features';
 import { normalizeSupabaseCredentials } from './sync/supabaseCredentials';
 import { app } from 'electron';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
@@ -224,10 +228,12 @@ export class BugPocketDatabase {
   private db: Database.Database;
   private readonly dataDir: string;
   private readonly localDbPath: string;
+  private readonly cloudSyncEnabled: boolean;
   private cloudSyncSessionActive = false;
   private activeCapture: CaptureContext | null = null;
 
-  constructor(dataDirOverride?: string, options: { restoring?: boolean } = {}) {
+  constructor(dataDirOverride?: string, options: { restoring?: boolean; cloudSyncEnabled?: boolean } = {}) {
+    this.cloudSyncEnabled = options.cloudSyncEnabled ?? CLOUD_SYNC_ENABLED;
     this.dataDir = dataDirOverride ?? app.getPath('userData');
     mkdirSync(this.dataDir, { recursive: true });
     this.localDbPath = join(this.dataDir, 'local.sqlite');
@@ -580,11 +586,13 @@ export class BugPocketDatabase {
     this.attachLocalTaxonomyViews(this.workspaceDb);
     this.cleanupDuplicateWorkspaceEnvironments();
     this.seedWorkspaceEnvironments();
-    this.backfillAttachmentDownloadQueue();
+    if (this.cloudSyncEnabled) this.backfillAttachmentDownloadQueue();
     this.workspaceDb.pragma('foreign_keys = OFF');
     this.updateCurrentWorkspaceId(cleaned);
-    this.workspaceDb.prepare('INSERT OR REPLACE INTO sync_workspace(id,workspace_id) VALUES(1,?)').run(cleaned);
-    this.upgradeQueuedIdentities();
+    if (this.cloudSyncEnabled) {
+      this.workspaceDb.prepare('INSERT OR REPLACE INTO sync_workspace(id,workspace_id) VALUES(1,?)').run(cleaned);
+      this.upgradeQueuedIdentities();
+    }
     return cleaned;
   }
 
@@ -608,6 +616,16 @@ export class BugPocketDatabase {
       this.migrate();
       if (workspace) this.ensureWorkspaceUuidTaxonomySchema();
       else this.ensureLocalTextTaxonomyReferences();
+      // Older builds saved the narrative but kept triage completion only in React.
+      // Infer it once, after any legacy table rebuild, and record future triage explicitly.
+      const columns = connection.pragma('table_info(bugs)') as Array<{ name: string }>;
+      if (!columns.some(column => column.name === 'ai_triaged')) {
+        connection.transaction(() => connection.exec(`
+          ALTER TABLE bugs ADD COLUMN ai_triaged INTEGER NOT NULL DEFAULT 0;
+          UPDATE bugs SET ai_triaged = 1
+          WHERE trim(steps_to_reproduce) != '' AND trim(expected_result) != '' AND trim(actual_result) != '';
+        `))();
+      }
       installSyncIdentity(connection);
       connection.exec('CREATE TABLE IF NOT EXISTS capture_draft(id INTEGER PRIMARY KEY CHECK(id=1),draft_id TEXT NOT NULL)');
       if (version < DATABASE_SCHEMA_VERSION) {
@@ -1067,7 +1085,7 @@ export class BugPocketDatabase {
     this.ensureColumn('sync_queue', 'last_error', 'TEXT NULL DEFAULT NULL');
     this.ensureClientId();
     this.migrateToAppSettings();
-    this.backfillSyncQueueDeterminism();
+    if (this.cloudSyncEnabled) this.backfillSyncQueueDeterminism();
     this.backfillAttachmentContentAddress();
     this.rebuildAttachmentsTableWithoutAbsolutePaths();
     this.ensureNullableAttachmentContentHash();
@@ -1660,11 +1678,11 @@ export class BugPocketDatabase {
   }
 
   isCloudSyncActive(): boolean {
-    return Boolean(this.cloudSyncSessionActive && this.getSupabaseProjectUrl() && this.getSupabaseAnonKey() && this.getCurrentWorkspaceId());
+    return Boolean(this.cloudSyncEnabled && this.cloudSyncSessionActive && this.getSupabaseProjectUrl() && this.getSupabaseAnonKey() && this.getCurrentWorkspaceId());
   }
 
   private isCloudSyncReady(): boolean {
-    return Boolean(this.workspaceDb && this.workspaceDb.prepare('SELECT 1 FROM sync_workspace WHERE id=1').get());
+    return Boolean(this.cloudSyncEnabled && this.workspaceDb && this.workspaceDb.prepare('SELECT 1 FROM sync_workspace WHERE id=1').get());
   }
 
   private pendingSyncStatusForBug(applicationId: number | string | null): SyncStatus {
@@ -1789,12 +1807,21 @@ export class BugPocketDatabase {
     const templateInsert = this.db.prepare(
       'INSERT OR IGNORE INTO report_templates (name, template_text, created_at, updated_at) VALUES (?, ?, ?, ?)'
     );
-    templateInsert.run('Full Bug Report', fullReportTemplate, stamp, stamp);
-    templateInsert.run('Quick Report', quickReportTemplate, stamp, stamp);
-    templateInsert.run('Linear Format', '{{title}}\n\n{{note}}\n\nApplication: {{application}}\nModule: {{module}}\nEnvironment: {{environment}}\nUser Role: {{user_role}}\nDevice: {{device}}\nBrowser: {{browser}}\nSeverity: {{severity}}\nAttachments:\n{{attachments}}', stamp, stamp);
-    templateInsert.run('Jira Format', '{{title}}\n\nSummary:\n{{note}}\n\nApplication: {{application}}\nModule: {{module}}\nEnvironment: {{environment}}\nUser Role: {{user_role}}\nDevice: {{device}}\nBrowser: {{browser}}\n\nSteps to Reproduce:\n{{steps}}\n\nExpected Result:\n{{expected}}\n\nActual Result:\n{{actual}}\n\nSeverity: {{severity}}\nAttachments:\n{{attachments}}', stamp, stamp);
+    for (const [name, markdown] of Object.entries(defaultReportTemplates)) {
+      templateInsert.run(name, markdown, stamp, stamp);
+    }
     this.upgradeDefaultTemplatesForEnvironment(stamp);
     this.upgradeDefaultTemplatesForUserRole(stamp);
+    const previousDefaults = [
+      ['Full Bug Report', fullReportTemplate],
+      ['Quick Report', quickReportTemplate],
+      ['Linear Format', '{{title}}\n\n{{note}}\n\nApplication: {{application}}\nModule: {{module}}\nEnvironment: {{environment}}\nUser Role: {{user_role}}\nDevice: {{device}}\nBrowser: {{browser}}\nSeverity: {{severity}}\nAttachments:\n{{attachments}}'],
+      ['Jira Format', '{{title}}\n\nSummary:\n{{note}}\n\nApplication: {{application}}\nModule: {{module}}\nEnvironment: {{environment}}\nUser Role: {{user_role}}\nDevice: {{device}}\nBrowser: {{browser}}\n\nSteps to Reproduce:\n{{steps}}\n\nExpected Result:\n{{expected}}\n\nActual Result:\n{{actual}}\n\nSeverity: {{severity}}\nAttachments:\n{{attachments}}'],
+    ];
+    const updateTemplate = this.db.prepare('UPDATE report_templates SET template_text = ?, updated_at = ? WHERE name = ? AND template_text = ?');
+    for (const [name, previous] of previousDefaults) {
+      updateTemplate.run(defaultReportTemplates[name], stamp, name, previous);
+    }
   }
 
   private seedWorkspaceEnvironments(stamp = now()): void {
@@ -2031,8 +2058,11 @@ Attachments:
     );
   }
 
-  getSettings(): SettingsData {
+  getSettings(): Omit<SettingsData, 'defaultAutoBackupDirectoryPath'> {
     const taxonomyDb = this.taxonomyDb();
+    const autoBackupDirectoryPath = this.getAutoBackupDirectoryPath();
+    // Repair legacy presets before reading the module list, so a newly supplied General is selectable.
+    const presets = this.getPresets();
     return {
       applications: taxonomyDb.prepare('SELECT * FROM applications WHERE is_active = 1 ORDER BY name').all() as Application[],
       modules: taxonomyDb
@@ -2058,21 +2088,22 @@ Attachments:
       reportTemplates: this.db.prepare('SELECT * FROM report_templates ORDER BY name').all() as ReportTemplate[],
       shortcuts: this.getShortcutSettings(),
       jiraWorkspaceUrl: this.getJiraWorkspaceUrl(),
-      autoBackupDirectoryPath: this.getAutoBackupDirectoryPath(),
+      autoBackupDirectoryPath,
+      backupFolderPromptPending: !autoBackupDirectoryPath && this.getSetting('backup_folder_prompt_dismissed') !== 'true',
       quickCaptureAnnotateScreenshots: this.getQuickCaptureAnnotationReview(),
       runOnSystemStartup: this.getRunOnSystemStartup(),
       aiTriageEnabled: this.getAiTriageEnabled(),
       ollamaModelName: this.getOllamaModelName(),
-      supabaseProjectUrl: this.getSupabaseProjectUrl(),
-      supabaseAnonKey: this.getSupabaseAnonKey(),
-      supabaseInviteEmail: this.getSupabaseInviteEmail(),
+      supabaseProjectUrl: this.cloudSyncEnabled ? this.getSupabaseProjectUrl() : null,
+      supabaseAnonKey: this.cloudSyncEnabled ? this.getSupabaseAnonKey() : null,
+      supabaseInviteEmail: this.cloudSyncEnabled ? this.getSupabaseInviteEmail() : null,
       currentWorkspaceId: this.getCurrentWorkspaceId(),
       currentWorkspaceRole: this.getWorkspaceRole(this.getCurrentWorkspaceId()),
       currentWorkspaceUserCode: this.getWorkspaceUserCode(this.getCurrentWorkspaceId()),
       currentWorkspaceCanRead: this.getWorkspacePermissions(this.getCurrentWorkspaceId()).canRead,
       currentWorkspaceCanWrite: this.getWorkspacePermissions(this.getCurrentWorkspaceId()).canWrite,
       cloudSyncActive: this.isCloudSyncActive(),
-      presets: this.getPresets()
+      presets
     };
   }
 
@@ -2166,8 +2197,15 @@ Attachments:
 
   updateAutoBackupDirectoryPath(value: string): string | null {
     const cleaned = value.trim();
-    this.setSetting('auto_backup_directory_path', cleaned);
+    this.localDb.transaction(() => {
+      this.setSetting('auto_backup_directory_path', cleaned);
+      this.skipBackupFolderPrompt();
+    })();
     return cleaned || null;
+  }
+
+  skipBackupFolderPrompt(): void {
+    this.setSetting('backup_folder_prompt_dismissed', 'true');
   }
 
   getQuickCaptureAnnotationReview(): boolean {
@@ -2188,6 +2226,17 @@ Attachments:
     return enabled;
   }
 
+  hasStoreStartupChoice(): boolean {
+    return this.getSetting('store_startup_choice') === 'chosen';
+  }
+
+  recordStoreStartupChoice(enabled: boolean): void {
+    this.localDb.transaction(() => {
+      this.updateRunOnSystemStartup(enabled);
+      this.setSetting('store_startup_choice', 'chosen');
+    })();
+  }
+
   getAiTriageEnabled(): boolean {
     const value = this.getSetting('ai_triage_enabled');
     return value === 'true' || value === '1';
@@ -2195,13 +2244,19 @@ Attachments:
 
   getOllamaModelName(): string {
     const value = this.getSetting('ollama_model_name').trim();
-    return value || 'qwen3-vl:8b';
+    return value || DEFAULT_OLLAMA_MODEL_NAME;
   }
 
   updateAiTriageOptions(enabled: boolean, modelName: string): { enabled: boolean; modelName: string } {
-    const cleanedModel = modelName.trim() || 'qwen3-vl:8b';
-    this.setSetting('ai_triage_enabled', enabled ? 'true' : 'false');
-    this.setSetting('ollama_model_name', cleanedModel);
+    // An empty model means no replacement. Validate explicit replacements even
+    // while disabling, but permit disabling an invalid retained legacy model.
+    const replacement = modelName.trim();
+    const cleanedModel = replacement ? normalizeOllamaModelName(replacement) : this.getOllamaModelName();
+    if (enabled) normalizeOllamaModelName(cleanedModel);
+    this.localDb.transaction(() => {
+      this.setSetting('ai_triage_enabled', enabled ? 'true' : 'false');
+      if (replacement) this.setSetting('ollama_model_name', cleanedModel);
+    })();
     return { enabled, modelName: cleanedModel };
   }
 
@@ -2813,7 +2868,7 @@ Attachments:
 
   getByokAiProvider(): AiProvider {
     const value = this.getSetting('byok_ai_provider').trim();
-    if (value === 'Grok' || value === 'OpenRouter' || value === 'Gemini' || value === 'Custom/Local') return value;
+    if (value === 'OpenAI' || value === 'Grok' || value === 'OpenRouter' || value === 'Gemini' || value === 'Custom/Local') return value;
     return 'OpenRouter';
   }
 
@@ -2849,6 +2904,17 @@ Attachments:
     return this.getEncryptedByokAiApiKeyMap();
   }
 
+  clearByokAiApiKey(provider: AiProvider): void {
+    this.localDb.transaction(() => {
+      const keyMap = this.getEncryptedByokAiApiKeyMap();
+      delete keyMap[provider];
+      this.setSetting('byok_ai_api_keys_encrypted', JSON.stringify(keyMap));
+      // The old single-key setting must not reappear when the modern map is empty.
+      // Any retained legacy key has already been copied into keyMap above.
+      this.setSetting('byok_ai_api_key_encrypted', '');
+    })();
+  }
+
   getByokAiCustomSystemPrompt(): string {
     return this.getSetting('byok_ai_custom_system_prompt');
   }
@@ -2860,16 +2926,20 @@ Attachments:
     encryptedApiKey: string | null | undefined,
     customSystemPrompt: string
   ): void {
-    this.setSetting('byok_ai_provider', provider);
-    this.setSetting('byok_ai_base_url', baseUrl.trim());
-    this.setSetting('byok_ai_model_id', modelId.trim());
-    if (encryptedApiKey !== undefined) {
+    this.localDb.transaction(() => {
+      // Resolve a legacy key against its saved provider before changing selection.
       const keyMap = this.getEncryptedByokAiApiKeyMap();
-      if (encryptedApiKey) keyMap[provider] = encryptedApiKey;
-      else delete keyMap[provider];
+      if (encryptedApiKey !== undefined) {
+        if (encryptedApiKey) keyMap[provider] = encryptedApiKey;
+        else delete keyMap[provider];
+      }
+      this.setSetting('byok_ai_provider', provider);
+      this.setSetting('byok_ai_base_url', baseUrl.trim());
+      this.setSetting('byok_ai_model_id', modelId.trim());
       this.setSetting('byok_ai_api_keys_encrypted', JSON.stringify(keyMap));
-    }
-    this.setSetting('byok_ai_custom_system_prompt', customSystemPrompt);
+      this.setSetting('byok_ai_api_key_encrypted', '');
+      this.setSetting('byok_ai_custom_system_prompt', customSystemPrompt);
+    })();
   }
 
   getPendingAttachmentDownloads(limit = 25, maxRetries = 5): AttachmentDownloadQueueItem[] {
@@ -3031,7 +3101,25 @@ Attachments:
     return rows.map((row) => ({ ...row, missing_binary: Boolean(row.missing_binary) }));
   }
   getPresets(): CapturePreset[] {
-    return this.db.prepare('SELECT * FROM presets ORDER BY id LIMIT ?').all(MAX_CAPTURE_PRESETS) as CapturePreset[];
+    const presets = this.localDb.prepare('SELECT * FROM presets ORDER BY id LIMIT ?').all(MAX_CAPTURE_PRESETS) as CapturePreset[];
+    const taxonomy = this.taxonomyDb();
+    for (const preset of presets) {
+      preset.application_id = taxonomyIdKey(preset.application_id);
+      preset.module_id = taxonomyIdKey(preset.module_id);
+      preset.environment_id = taxonomyIdKey(preset.environment_id);
+      if (preset.application_id == null || preset.module_id != null) continue;
+      const app = taxonomy.prepare('SELECT id FROM applications WHERE id = ? AND is_active = 1').get(preset.application_id) as Pick<Application, 'id'> | undefined;
+      if (!app) continue; // A preset can belong to another workspace.
+      let general = taxonomy.prepare("SELECT id FROM modules WHERE application_id = ? AND name = 'General' COLLATE NOCASE AND is_active = 1 ORDER BY id LIMIT 1")
+        .get(app.id) as Pick<Module, 'id'> | undefined;
+      if (!general) {
+        if (this.workspaceDb && !this.getWorkspacePermissions(this.getCurrentWorkspaceId()).canWrite) continue;
+        general = this.addModule('General', app.id);
+      }
+      preset.module_id = taxonomyIdKey(general.id);
+      this.localDb.prepare('UPDATE presets SET module_id = ? WHERE id = ? AND module_id IS NULL').run(preset.module_id, preset.id);
+    }
+    return presets;
   }
 
   createPreset(input: CapturePresetInput): CapturePreset {
@@ -3075,7 +3163,11 @@ Attachments:
   }
 
   private validatePresetReferences(input: CapturePresetInput): void {
-    if (input.application_id != null) this.requireExists('applications', input.application_id, 'Application');
+    if (input.application_id != null) {
+      this.requireExists('applications', input.application_id, 'Application');
+      if (input.module_id == null || !this.taxonomyDb().prepare('SELECT id FROM modules WHERE id = ? AND application_id = ? AND is_active = 1')
+        .get(input.module_id, input.application_id)) throw new Error('Choose a module for this application.');
+    }
     if (input.module_id != null) this.requireExists('modules', input.module_id, 'Module');
     if (input.environment_id != null) this.requireExists('environments', input.environment_id, 'Environment');
     if (input.user_role_id != null) this.requireExists('user_roles', input.user_role_id, 'User role');
@@ -3094,7 +3186,9 @@ Attachments:
   }
 
   private assertNotUsedByPreset(column: 'application_id' | 'module_id' | 'environment_id' | 'user_role_id' | 'entry_type_id', id: TaxonomyId): void {
-    const row = this.localDb.prepare(`SELECT COUNT(*) AS count FROM presets WHERE ${column} = ?`).get(id) as { count: number };
+    const key = taxonomyIdKey(id)!;
+    const legacyKey = /^\d+$/.test(key) ? key + '.0' : key;
+    const row = this.localDb.prepare(`SELECT COUNT(*) AS count FROM presets WHERE ${column} IN (?, ?)`).get(key, legacyKey) as { count: number };
     if (row.count > 0) throw new Error('Cannot delete because it is currently used by an active preset. Please update or delete the preset first.');
   }
 
@@ -3416,7 +3510,14 @@ Attachments:
   deleteModule(id: TaxonomyId): void {
     return this.workspaceDataDb().transaction(() => {
       this.assertNotUsedByPreset('module_id', id);
-      this.taxonomyDb().prepare('UPDATE modules SET is_active = 0, updated_at = ? WHERE id = ?').run(now(), id);
+      const db = this.taxonomyDb();
+      const last = db.prepare(`
+        SELECT id FROM modules AS current
+        WHERE current.id = ? AND current.is_active = 1 AND current.application_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM modules AS sibling WHERE sibling.application_id = current.application_id AND sibling.id != current.id AND sibling.is_active = 1)
+      `).get(id);
+      if (last) throw new Error('An application must keep at least one module.');
+      db.prepare('UPDATE modules SET is_active = 0, updated_at = ? WHERE id = ?').run(now(), id);
       this.enqueueModuleSyncEvent(id, 'DELETE', this.modulePayload(id));
     })();
   }
@@ -3593,6 +3694,13 @@ Attachments:
     );
   }
 
+  getReportImagePath(bugId: number): string {
+    const attachments = this.getBug(bugId)?.attachments ?? [];
+    const image = attachments.find(attachment => attachment.source_type === 'annotation') ?? attachments[0];
+    if (!image?.content_hash) throw new Error('The report screenshot is unavailable.');
+    return this.resolveAttachmentPath(image.content_hash, image.file_extension);
+  }
+
   getAttachmentLineage(id: number): Attachment[] {
     const seen = new Set<number>();
     let current = this.getAttachment(id);
@@ -3722,7 +3830,7 @@ Attachments:
           UPDATE bugs SET entry_type = ?, application_id = ?, module_id = ?, title = ?, note = ?, other_details = ?,
             steps_to_reproduce = ?, expected_result = ?, actual_result = ?, environment_id = ?, device_id = ?, browser_id = ?, user_role_id = ?,
             status = ?, severity = ?, reported = ?, issue_platform = ?, issue_id = ?, issue_url = ?,
-            tags = ?, sync_status = ?, updated_at = ?
+            tags = ?, sync_status = ?, updated_at = ?, ai_triaged = MAX(ai_triaged, ?)
           WHERE id = ?
         `
         )
@@ -3749,6 +3857,7 @@ Attachments:
           input.tags,
           this.pendingSyncStatusForBug(applicationId),
           stamp,
+          input.ai_triaged === true ? 1 : 0,
           id
         );
       this.enqueueBugSyncEvent(id, 'UPDATE');

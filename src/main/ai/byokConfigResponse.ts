@@ -1,3 +1,4 @@
+import { isAiProviderEnabled } from '../../shared/features';
 import type { AiByokConfig, AiProvider } from '../../shared/types';
 import type { BugPocketDatabase } from '../database';
 
@@ -41,7 +42,7 @@ export function buildRendererByokAiConfig(
     provider,
     baseUrl: database.getByokAiBaseUrl(),
     modelId: database.getByokAiModelId(),
-    hasApiKey: Boolean(encryptedKeys[provider]),
+    hasApiKey: isAiProviderEnabled(provider) && Boolean(encryptedKeys[provider]),
     configuredProviders,
     customSystemPrompt: database.getByokAiCustomSystemPrompt()
   };
