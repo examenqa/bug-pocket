@@ -73,7 +73,8 @@ let pendingQuickScreenshotDataUrl = '';
 let screenshotStarting = false;
 const aiRequests = new AiRequestRegistry();
 let screenshotBugId: number | null = null;
-let snipWindowState: { windows: BrowserWindow[]; focused: BrowserWindow | null } | null = null;
+type WindowBeforeSnip = { window: BrowserWindow; opacity: number | undefined };
+let snipWindowState: { windows: WindowBeforeSnip[]; focused: BrowserWindow | null } | null = null;
 let shortcutRegistrationErrors: Partial<Record<ShortcutAction, string>> = {};
 let rendererHasDirtyDetails = false;
 const detailsFlushGate = new DetailsFlushGate();
@@ -786,7 +787,7 @@ function isWindowOnScreen(window: BrowserWindow): boolean {
   return window.isVisible() && !window.isMinimized();
 }
 
-function hideWindowForSnip(window: BrowserWindow): Promise<void> {
+function hideWindowForSnip({ window, opacity }: WindowBeforeSnip): Promise<void> {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       cleanup();
@@ -804,6 +805,8 @@ function hideWindowForSnip(window: BrowserWindow): Promise<void> {
     window.once('hide', hidden);
     window.once('closed', hidden);
     try {
+      // Windows can fade a window out after it reports being hidden.
+      if (opacity !== undefined) window.setOpacity(0);
       window.hide();
     } catch (error) {
       cleanup();
@@ -813,20 +816,28 @@ function hideWindowForSnip(window: BrowserWindow): Promise<void> {
 }
 
 async function hideWindowsForSnip(): Promise<void> {
-  const windows = BrowserWindow.getAllWindows().filter(isWindowOnScreen);
+  const windows = BrowserWindow.getAllWindows().filter(isWindowOnScreen).map(window => ({
+    window,
+    opacity: process.platform === 'win32' ? window.getOpacity() : undefined
+  }));
   snipWindowState = { windows, focused: BrowserWindow.getFocusedWindow() };
   await Promise.all(windows.map(hideWindowForSnip));
-  // Windows can still composite the old window pixels after emitting hide.
+  // Give Windows about two frames to compose the opacity change after hide.
   if (windows.length && process.platform === 'win32') await delay(34);
 }
 
 function restoreWindowsAfterSnip(): BrowserWindow | undefined {
   const previous = snipWindowState;
   snipWindowState = null;
-  if (!previous || shutdownInProgress || isQuitting) return;
-  const windows = previous.windows.filter(window => !window.isDestroyed());
-  for (const window of windows) window.showInactive();
-  const focus = windows.find(window => window === previous.focused) ?? windows[0];
+  if (!previous) return;
+  const windows = previous.windows.filter(({ window }) => !window.isDestroyed());
+  const showWindows = !shutdownInProgress && !isQuitting;
+  for (const { window, opacity } of windows) {
+    if (opacity !== undefined) window.setOpacity(opacity);
+    if (showWindows) window.showInactive();
+  }
+  if (!showWindows) return;
+  const focus = windows.find(({ window }) => window === previous.focused)?.window ?? windows[0]?.window;
   focus?.focus();
   return focus;
 }
