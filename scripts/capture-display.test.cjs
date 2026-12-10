@@ -28,7 +28,10 @@ async function exerciseCursorCapture(invoke, invokeFrom) {
   const dashboard = BrowserWindow.getAllWindows().find(window => !window.getTitle().startsWith('Quick Capture'));
   let dashboardVisible = true;
   dashboard.isVisible = () => dashboardVisible;
-  dashboard.hide = () => { dashboardVisible = false; };
+  dashboard.hide = () => {
+    dashboardVisible = false;
+    dashboard.emit('hide');
+  };
   dashboard.showInactive = () => { dashboardVisible = true; };
   const send = dashboard.webContents.send.bind(dashboard.webContents);
   dashboard.webContents.send = (channel, ...args) => {
@@ -55,9 +58,22 @@ async function exerciseCursorCapture(invoke, invokeFrom) {
   assert.deepEqual(positions.at(-1), bounds);
   const overlay = BrowserWindow.getAllWindows().find(window => window !== dashboard && !window.getTitle().startsWith('Quick Capture'));
   assert.deepEqual(await invokeFrom(overlay, 'screenshot:getSource'), expected.toPNG());
-  await invokeFrom(overlay, 'screenshot:cancel');
   const quick = BrowserWindow.getAllWindows().find(window => window.getTitle().startsWith('Quick Capture'));
   assert.ok(quick);
+  let quickShown = false;
+  quick.show = quick.showInactive = () => { quickShown = true; };
+  await invokeFrom(overlay, 'screenshot:cancel');
+  assert.equal(quickShown, false, 'cancel leaves previously hidden windows hidden');
+
+  const hideDashboard = dashboard.hide;
+  dashboard.hide = () => {};
+  await invoke('screenshot:start', undefined, null);
+  assert.equal(requests, 2, 'a missing hide event must time out without capturing');
+  assert.match(errors.at(-1)[0], /did not hide in time/);
+  assert.ok(dashboardVisible, 'a hide timeout leaves the dashboard available');
+  dashboard.hide = hideDashboard;
+
+  await invoke('window:openQuickCapture');
   quick.destroy();
   // Both delayed Quick Capture focus and topmost callbacks can outlive its BrowserWindow.
   await new Promise(done => setTimeout(done, 550));
@@ -83,15 +99,42 @@ async function exerciseDualMonitorCapture(invoke, invokeFrom, userData) {
   screen.getCursorScreenPoint = () => ({ x: 664, y: 600 });
   screen.getDisplayNearestPoint = () => right;
   screen.getAllDisplays = () => [left, right];
-  let requests = 0;
+  const quick = BrowserWindow.getAllWindows().find(window => window.getTitle().startsWith('Quick Capture'));
+  const dashboard = BrowserWindow.getAllWindows().find(window => window !== quick);
+  const auxiliary = new BrowserWindow({ show: false });
+  const windows = [dashboard, quick, auxiliary];
+  let focused = dashboard;
+  BrowserWindow.getFocusedWindow = () => focused;
+  const onDesktop = new Set(windows);
+  // Simulate a VM where visibility is acknowledged late and the compositor
+  // keeps drawing the window for one more frame after the hide event.
+  windows.forEach((window, index) => {
+    let visible = true;
+    const show = () => {
+      visible = true;
+      onDesktop.add(window);
+    };
+    window.isVisible = () => visible;
+    window.show = () => { show(); focused = window; };
+    window.showInactive = show;
+    window.focus = () => { focused = window; };
+    window.hide = () => {
+      setTimeout(() => {
+        visible = false;
+        if (process.platform === 'win32') setTimeout(() => onDesktop.delete(window), 16);
+        else onDesktop.delete(window);
+        window.emit('hide');
+      }, [90, 50, 120][index]);
+    };
+  });
+  const visibleAtCapture = [];
   desktopCapturer.getSources = async options => {
+    visibleAtCapture.push(windows.filter(window => window.isVisible() || onDesktop.has(window)));
     assert.deepEqual(options, { types: ['screen'], thumbnailSize: size });
-    requests++;
     return entries;
   };
   const placed = new Map();
   BrowserWindow.prototype.setBounds = function(bounds) { placed.set(bounds.x, this); };
-  let focused;
   const shown = [];
   const raised = [];
   const setAlwaysOnTop = BrowserWindow.prototype.setAlwaysOnTop;
@@ -106,7 +149,7 @@ async function exerciseDualMonitorCapture(invoke, invokeFrom, userData) {
   await invoke('screenshot:start', undefined, null);
   const secondary = placed.get(left.bounds.x);
   const primary = placed.get(right.bounds.x);
-  assert.equal(requests, 1);
+  assert.deepEqual(visibleAtCapture, [[]], 'capture waits until all Bug Pocket windows disappear from the desktop');
   assert.deepEqual(shown, [secondary, primary], 'the pointer display is shown last and receives keyboard input');
   assert.equal(focused, primary);
   if (process.platform === 'win32') {
@@ -127,14 +170,22 @@ async function exerciseDualMonitorCapture(invoke, invokeFrom, userData) {
   assert.deepEqual(log[1].sources, entries.map(({id, display_id, name}) => ({id, display_id, name, size})));
   assert.deepEqual(log.slice(2).map(row => [row.source, row.requested]), [[entries[1].id, left.bounds], [entries[0].id, right.bounds]]);
   assert.ok(log.slice(2).every(row => Number.isInteger(row.actual.x)));
-  await invokeFrom(secondary, 'screenshot:cancel');
-  assert.ok(secondary.isDestroyed() && primary.isDestroyed(), 'cancel on the secondary closes both overlays');
+  let escapeHandled = false;
+  secondary.webContents.emit('before-input-event', { preventDefault: () => { escapeHandled = true; } },
+    { key: 'Escape', type: 'keyDown' });
+  assert.ok(escapeHandled, 'the overlay handles Esc');
+  assert.ok(secondary.isDestroyed() && primary.isDestroyed(), 'Esc on the secondary closes both overlays');
+  assert.deepEqual(onDesktop, new Set(windows), 'cancel restores exactly the windows that were visible');
+  assert.equal(focused, dashboard, 'cancel restores focus to the window that had it');
   await invoke('screenshot:start', undefined, null);
+  assert.deepEqual(visibleAtCapture, [[], []], 'repeat capture also starts with all app windows hidden');
   const selected = placed.get(left.bounds.x);
   const other = placed.get(right.bounds.x);
   const crop = entries[1].thumbnail.crop({ x: 30, y: 40, width: 12, height: 8 });
   await invokeFrom(selected, 'screenshot:complete', crop.toDataURL());
   assert.ok(selected.isDestroyed() && other.isDestroyed(), 'completing a secondary crop closes both overlays');
+  assert.deepEqual(onDesktop, new Set(windows), 'completing a snip restores all previously visible windows');
+  assert.equal(focused, dashboard, 'completing a snip restores focus');
   const context = await invoke('capture:context');
   assert.equal(await invoke('quickScreenshot:getPending', context), crop.toDataURL(), 'Quick Capture received the selected crop');
 }

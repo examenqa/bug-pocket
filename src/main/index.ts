@@ -12,6 +12,7 @@ import { readdir, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { BugPocketDatabase } from './database';
 import { prepareAutoBackupDirectory } from './autoBackupDirectory';
 import { triageBugWithOllama } from './ai/ollamaTriage';
@@ -72,7 +73,7 @@ let pendingQuickScreenshotDataUrl = '';
 let screenshotStarting = false;
 const aiRequests = new AiRequestRegistry();
 let screenshotBugId: number | null = null;
-let mainWasVisibleBeforeSnip = false;
+let snipWindowState: { windows: BrowserWindow[]; focused: BrowserWindow | null } | null = null;
 let shortcutRegistrationErrors: Partial<Record<ShortcutAction, string>> = {};
 let rendererHasDirtyDetails = false;
 const detailsFlushGate = new DetailsFlushGate();
@@ -278,7 +279,7 @@ function createMainWindow(route = DASHBOARD_ROUTE, showOnReady = true): void {
   });
   mainWindow.loadURL(rendererUrl(route));
   mainWindow.once('ready-to-show', () => {
-    if (showOnReady) mainWindow?.show();
+    if (showOnReady && !snipOverlays) mainWindow?.show();
   });
   mainWindow.on('close', (event) => {
     if (gracefulShutdownComplete) return;
@@ -374,6 +375,7 @@ function createQuickWindow(): void {
 
 async function openQuickCapture(): Promise<void> {
   assertAppAcceptingMutations();
+  if (snipOverlays) return;
   db.beginCapture();
   if (!quickWindow) createQuickWindow();
   const target = quickWindow;
@@ -392,7 +394,7 @@ async function openQuickCapture(): Promise<void> {
   await quickWindowReady;
   if (!canFocus()) return;
   setTimeout(() => {
-    if (!canFocus()) return;
+    if (!canFocus() || snipOverlays) return;
     target.focus();
     target.webContents.focus();
   }, 40);
@@ -433,6 +435,7 @@ function restoreQuickCaptureCompactSize(): void {
 }
 
 function openMainWindow(route = DASHBOARD_ROUTE): void {
+  if (snipOverlays) return;
   if (!mainWindow) {
     createMainWindow(route);
   } else {
@@ -459,20 +462,12 @@ function openSettings(section?: string): void {
   const route = settingsRouteForSection(section);
   openMainWindow(route);
   setTimeout(() => {
+    if (snipOverlays) return;
     mainWindow?.show();
     if (mainWindow?.isMinimized()) mainWindow.restore();
     mainWindow?.focus();
     mainWindow?.webContents.send('app:navigate', route);
   }, 40);
-}
-
-function restoreMainAfterSnip(): void {
-  if (!mainWasVisibleBeforeSnip || !mainWindow) return;
-  mainWindow.showInactive();
-}
-
-function resetSnipWindowState(): void {
-  mainWasVisibleBeforeSnip = false;
 }
 
 function notifySaved(message = 'Capture saved locally.'): void {
@@ -749,17 +744,10 @@ function closeSnipOverlays(): void {
   }
 }
 
-async function cancelScreenshotCapture(): Promise<void> {
+function cancelScreenshotCapture(): void {
   closeSnipOverlays();
-  if (screenshotBugId) {
-    openMainWindow(`/bugs/${screenshotBugId}`);
-    screenshotBugId = null;
-    resetSnipWindowState();
-    return;
-  }
-  restoreMainAfterSnip();
-  await openQuickCapture();
-  resetSnipWindowState();
+  screenshotBugId = null;
+  restoreWindowsAfterSnip();
 }
 
 function createTray(): void {
@@ -794,6 +782,61 @@ function logCapture(event: string, details: () => object): void {
   }
 }
 
+function isWindowOnScreen(window: BrowserWindow): boolean {
+  return window.isVisible() && !window.isMinimized();
+}
+
+function hideWindowForSnip(window: BrowserWindow): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error('Bug Pocket did not hide in time. Try capturing again.'));
+    }, 1000);
+    const hidden = () => {
+      cleanup();
+      resolve();
+    };
+    function cleanup(): void {
+      clearTimeout(timeout);
+      window.removeListener('hide', hidden);
+      window.removeListener('closed', hidden);
+    }
+    window.once('hide', hidden);
+    window.once('closed', hidden);
+    try {
+      window.hide();
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
+  });
+}
+
+async function hideWindowsForSnip(): Promise<void> {
+  const windows = BrowserWindow.getAllWindows().filter(isWindowOnScreen);
+  snipWindowState = { windows, focused: BrowserWindow.getFocusedWindow() };
+  await Promise.all(windows.map(hideWindowForSnip));
+  // Windows can still composite the old window pixels after emitting hide.
+  if (windows.length && process.platform === 'win32') await delay(34);
+}
+
+function restoreWindowsAfterSnip(): BrowserWindow | undefined {
+  const previous = snipWindowState;
+  snipWindowState = null;
+  if (!previous || shutdownInProgress || isQuitting) return;
+  const windows = previous.windows.filter(window => !window.isDestroyed());
+  for (const window of windows) window.showInactive();
+  const focus = windows.find(window => window === previous.focused) ?? windows[0];
+  focus?.focus();
+  return focus;
+}
+
+function assertWindowsHiddenForSnip(): void {
+  if (BrowserWindow.getAllWindows().some(isWindowOnScreen)) {
+    throw new Error('A Bug Pocket window is still visible. Try capturing again.');
+  }
+}
+
 async function captureDisplayImages(displays: Electron.Display[]) {
   const captures = [];
   const requests = new Map<string, Electron.DesktopCapturerSource[]>();
@@ -805,7 +848,9 @@ async function captureDisplayImages(displays: Electron.Display[]) {
     const key = `${thumbnailSize.width}x${thumbnailSize.height}`;
     let sources = requests.get(key);
     if (!sources) {
+      assertWindowsHiddenForSnip();
       const entries = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
+      assertWindowsHiddenForSnip();
       logCapture('sources', () => ({
         thumbnailSize,
         sources: entries.map(({ id, display_id, name, thumbnail }) => ({ id, display_id, name, size: thumbnail.getSize() }))
@@ -835,12 +880,10 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
     return;
   }
   screenshotStarting = true;
-  const quickWasVisible = Boolean(quickWindow?.isVisible());
   const overlays = new Map<Electron.WebContents, SnipOverlay>();
   snipOverlays = overlays;
   try {
     screenshotBugId = typeof bugId === 'number' ? bugId : null;
-    mainWasVisibleBeforeSnip = !!mainWindow?.isVisible();
     const cursor = screen.getCursorScreenPoint();
     const initialDisplay = screen.getDisplayNearestPoint(cursor);
     const displays = screen.getAllDisplays();
@@ -848,12 +891,15 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
       const describe = ({ id, bounds, workArea, scaleFactor }: Electron.Display) => ({ id, bounds, workArea, scaleFactor });
       return { displays: displays.map(describe), cursor, chosen: describe(initialDisplay) };
     });
-    quickWindow?.hide();
-    mainWindow?.hide();
+    await hideWindowsForSnip();
+    if (shutdownInProgress || isQuitting) {
+      cancelScreenshotCapture();
+      return;
+    }
     // Capture every source before showing any overlay, so a snip can start on either monitor.
     const captures = await captureDisplayImages(displays);
     if (shutdownInProgress || isQuitting) {
-      closeSnipOverlays();
+      cancelScreenshotCapture();
       return;
     }
     if (!captures.some(({ display }) => display.id === initialDisplay.id)) {
@@ -884,22 +930,21 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
       overlays.set(snipWindow.webContents, { window: snipWindow, display, sourceId: source.id, png });
       snipWindow.on('closed', () => {
         if (snipOverlays !== overlays) return;
-        if (shutdownInProgress || isQuitting) closeSnipOverlays();
-        else void cancelScreenshotCapture();
+        cancelScreenshotCapture();
       });
       hardenRendererWindow(snipWindow);
       snipWindow.setBounds(display.bounds);
       snipWindow.webContents.on('before-input-event', (event, input) => {
         if (input.key === 'Escape' && input.type === 'keyDown') {
           event.preventDefault();
-          void cancelScreenshotCapture();
+          cancelScreenshotCapture();
         }
       });
       await snipWindow.loadURL(rendererUrl('/snip'));
     }));
     if (snipOverlays !== overlays) return;
     if (shutdownInProgress || isQuitting) {
-      closeSnipOverlays();
+      cancelScreenshotCapture();
       return;
     }
     // Show the pointer display last so it receives the first keyboard command.
@@ -918,15 +963,12 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
     if (snipOverlays !== overlays) return;
     closeSnipOverlays();
     screenshotBugId = null;
+    const owner = restoreWindowsAfterSnip();
     if (!shutdownInProgress && !isQuitting) {
-      restoreMainAfterSnip();
-      if (quickWasVisible) quickWindow?.show();
       const message = error instanceof Error ? error.message : 'Unable to capture this display.';
-      const owner = quickWasVisible ? quickWindow : mainWindow;
-      if (quickWasVisible || mainWasVisibleBeforeSnip) owner?.webContents.send('app:toast', message, 'error');
+      if (owner) owner.webContents.send('app:toast', message, 'error');
       else dialog.showErrorBox('Unable to capture display', message);
     }
-    resetSnipWindowState();
   } finally {
     screenshotStarting = false;
   }
@@ -945,28 +987,24 @@ function persistScreenshotDataUrl(dataUrl: string): { id: number; fileName: stri
 
 async function saveScreenshot(dataUrl: string): Promise<{ id: number; fileName: string; contentHash: string } | null> {
   closeSnipOverlays();
-  if (screenshotBugId) {
+  const bugId = screenshotBugId;
+  screenshotBugId = null;
+  restoreWindowsAfterSnip();
+  if (bugId) {
     const result = persistScreenshotDataUrl(dataUrl);
-    db.attachScreenshotToBug(screenshotBugId, result.id);
-    openMainWindow(`/bugs/${screenshotBugId}`);
+    db.attachScreenshotToBug(bugId, result.id);
+    mainWindow?.webContents.send('app:navigate', `/bugs/${bugId}`);
     mainWindow?.webContents.send('screenshot:captured', result);
     mainWindow?.webContents.send('bugs:changed');
-    screenshotBugId = null;
-    resetSnipWindowState();
     return result;
   }
-  if (db.getQuickCaptureAnnotationReview()) {
-    pendingQuickScreenshotDataUrl = dataUrl;
-    resetSnipWindowState();
-    await openQuickCapture();
-    quickWindow?.webContents.send('quickScreenshot:reviewReady');
-    return null;
-  }
-  const result = persistScreenshotDataUrl(dataUrl);
-  restoreMainAfterSnip();
-  await openQuickCapture();
-  quickWindow?.webContents.send('screenshot:captured', result);
-  resetSnipWindowState();
+  const review = db.getQuickCaptureAnnotationReview();
+  const result = review ? null : persistScreenshotDataUrl(dataUrl);
+  if (review) pendingQuickScreenshotDataUrl = dataUrl;
+  if (!quickWindow || !isWindowOnScreen(quickWindow)) await openQuickCapture();
+  else await quickWindowReady;
+  if (result) quickWindow?.webContents.send('screenshot:captured', result);
+  else quickWindow?.webContents.send('quickScreenshot:reviewReady');
   return result;
 }
 
