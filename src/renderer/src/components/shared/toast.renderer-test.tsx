@@ -1,0 +1,70 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { installFakeClock } from '../../utils/fakeClock.renderer-test';
+import { ToastProvider } from './ToastContext';
+import type { ToastVariant } from '../../../../shared/types';
+
+export async function verifyToasts() {
+  const original = window.bugPocket;
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const clock = installFakeClock();
+  let notify!: (message: string, variant?: ToastVariant) => void;
+  window.bugPocket = { ...original, onToast: handler => { notify = handler; return () => {}; } };
+  const toast = (kind: ToastVariant) => host.querySelector<HTMLElement>('.toast.' + kind);
+  function expect(kind: ToastVariant, visible = true) {
+    const element = toast(kind);
+    if (!!element !== visible) throw new Error('Unexpected visibility for ' + kind + ' at ' + performance.now());
+    const priority = kind === 'error' ? 'assertive' : 'polite';
+    if (element && !element.closest('[aria-live="' + priority + '"]')) throw new Error('Wrong live region for ' + kind);
+  }
+  try {
+    await act(async () => root.render(<ToastProvider><div /></ToastProvider>));
+    await act(async () => {
+      notify('Saved');
+      notify('word '.repeat(15), 'info');
+      notify('Check settings', 'warning');
+      notify('Cannot save', 'error');
+    });
+    await clock.advance(5000);
+    expect('success');
+    expect('info');
+    await clock.advance(999);
+    expect('success', false);
+    expect('info');
+    await clock.advance(1);
+    expect('info', false);
+    await act(async () => notify('word '.repeat(100), 'success'));
+    await clock.advance(9999);
+    expect('success');
+    await clock.advance(1);
+    expect('success', false);
+    await act(async () => notify('message '.repeat(15), 'info'));
+    const info = toast('info')!;
+    const close = info.querySelector('button')!;
+    await clock.advance(2400);
+    await act(async () => { info.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+    await clock.advance(12000);
+    expect('info');
+    await act(async () => close.focus());
+    await act(async () => { info.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })); });
+    await clock.advance(12000);
+    expect('info');
+    await act(async () => close.blur());
+    await clock.advance(3599);
+    expect('info');
+    await clock.advance(1);
+    expect('info', false);
+    await clock.advance(60000);
+    for (const kind of ['warning', 'error'] as const) {
+      expect(kind);
+      await act(async () => toast(kind)!.querySelector('button')!.click());
+      expect(kind, false);
+    }
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    clock.restore();
+    window.bugPocket = original;
+  }
+}

@@ -1,7 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, AiTriageApproval, AiTriageTarget, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SupportEmailResult, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
+import type { ToastVariant, AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, AiTriageApproval, AiTriageTarget, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SupportEmailResult, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
 
 let captureContext: import('../shared/types').CaptureContext | null = null;
+// A relaunch notification can arrive before React subscribes.
+type ToastHandler = (message: string, variant?: ToastVariant) => void;
+const toastHandlers = new Set<ToastHandler>();
+const startupToasts: Parameters<ToastHandler>[] = [];
+ipcRenderer.on('app:toast', (_event, message: string, variant?: ToastVariant) => {
+  if (!toastHandlers.size) startupToasts.push([message, variant]);
+  else toastHandlers.forEach(handler => handler(message, variant));
+});
+
 const api = {
   getCaptureContext: async (): Promise<import('../shared/types').CaptureContext | null> => {
     captureContext = await ipcRenderer.invoke('capture:context');
@@ -187,12 +196,10 @@ const api = {
       ipcRenderer.removeListener('settings:changed', listener);
     };
   },
-  onToast: (callback: (message: string, variant?: 'success' | 'info' | 'error') => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, message: string, variant?: 'success' | 'info' | 'error'): void => callback(message, variant);
-    ipcRenderer.on('app:toast', listener);
-    return () => {
-      ipcRenderer.removeListener('app:toast', listener);
-    };
+  onToast: (callback: ToastHandler) => {
+    toastHandlers.add(callback);
+    for (const toast of startupToasts.splice(0)) callback(...toast);
+    return () => { toastHandlers.delete(callback); };
   },
   onDetailsResume: (callback: () => void) => {
     const listener = (): void => callback();

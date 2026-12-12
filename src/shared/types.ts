@@ -8,6 +8,7 @@ export interface BugStatusCounts {
 }
 
 export type SyncStatus = 'Local Only' | 'Sync Pending' | 'Synced' | 'Sync Failed';
+export type ToastVariant = 'success' | 'info' | 'warning' | 'error';
 export type AttachmentSourceType = 'snip' | 'screenshot' | 'clipboard' | 'uploaded_image' | 'camera_photo' | 'annotation' | 'other';
 export type ShortcutAction = 'quick_capture' | 'main_panel' | 'global_screenshot';
 export type ReferenceTable = 'environment' | 'device' | 'browser' | 'user_role';

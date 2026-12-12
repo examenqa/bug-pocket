@@ -2345,21 +2345,6 @@ kbd {
   margin-bottom: -1px;
 }
 
-.quick-preset-notice {
-  justify-self: start;
-  margin: 0 0 2px;
-  border: 1px solid #FDE68A;
-  border-radius: 7px;
-  background: #FFFBEB;
-  color: #92400E;
-  padding: 3px 7px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-shadow: none;
-  box-shadow: none;
-}
-
 .quick-preset-slots {
   display: flex;
   gap: 5px;
@@ -4122,17 +4107,29 @@ html:has(.snip-overlay) {
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
 }
 
-.toast {
+.toast-stack {
   position: fixed;
-  right: 22px;
-  top: 22px;
+  top: 0;
+  right: 0;
   z-index: 50;
-  max-width: min(520px, calc(100vw - 44px));
+  max-width: min(564px, 100vw);
+  max-height: 100vh;
+  overflow-y: auto;
+  pointer-events: none;
+  padding: 22px;
+}
+
+.toast {
+  position: relative;
+  width: fit-content;
+  margin: 0 0 10px auto;
+  pointer-events: auto;
+  overflow-wrap: anywhere;
   border: 1px solid rgba(63, 143, 0, 0.24);
   border-radius: 8px;
   background: #f4fce8;
   color: var(--bug-green-dark);
-  box-shadow: 0 16px 38px rgba(6, 27, 66, 0.18);
+  box-shadow: 0 5px 16px rgba(6, 27, 66, 0.18);
   padding: 11px 42px 11px 14px;
   font-weight: 800;
   line-height: 1.35;
@@ -4144,15 +4141,22 @@ html:has(.snip-overlay) {
   color: #123b73;
 }
 
+.toast.warning {
+  border-color: #f7d280;
+  background: #fff7df;
+  color: #7a4704;
+}
+
 .toast.error {
   border-color: #fecaca;
   background: #fef2f2;
   color: #7f1d1d;
-  box-shadow: 0 18px 42px rgba(127, 29, 29, 0.16);
+  box-shadow: 0 5px 16px rgba(127, 29, 29, 0.16);
 }
 
 .toast-close {
   position: absolute;
+  min-height: 26px;
   top: 8px;
   right: 8px;
   display: inline-flex;

@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { ToastBanner, type ToastVariant } from './ToastBanner';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { ToastVariant } from '../../../../shared/types';
+import { ToastBanner } from './ToastBanner';
 
 interface ToastContextValue {
   showToast: (message: string, variant?: ToastVariant) => void;
@@ -8,21 +9,26 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children, suppressToast = false }: { children: React.ReactNode; suppressToast?: boolean }) {
-  const [toast, setToast] = useState<{ message: string; variant: ToastVariant } | null>(null);
-  const closeToast = useCallback(() => setToast(null), []);
+  const [toasts, setToasts] = useState<Array<{ id: number; message: string; variant: ToastVariant }>>([]);
+  const nextId = useRef(0);
+  const closeToast = useCallback((id: number) => setToasts(current => current.filter(toast => toast.id !== id)), []);
   const showToast = useCallback((message: string, variant: ToastVariant = 'success'): void => {
-    setToast({ message, variant });
-  }, []);
+    if (suppressToast) return;
+    const toast = { id: ++nextId.current, message, variant };
+    setToasts(current => [...current, toast]);
+  }, [suppressToast]);
 
-  useEffect(() => window.bugPocket.onToast((message, variant = 'success') => {
-    showToast(message, variant);
-  }), [showToast]);
+  useEffect(() => window.bugPocket.onToast(showToast), [showToast]);
 
+  const banner = (toast: typeof toasts[number]) => <ToastBanner key={toast.id} {...toast} onClose={closeToast} />;
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      {toast && !suppressToast && (
-        <ToastBanner message={toast.message} variant={toast.variant} onClose={closeToast} />
+      {!suppressToast && (
+        <div className="toast-stack">
+          <div role="alert" aria-live="assertive" aria-atomic="false">{toasts.filter(t => t.variant === 'error').map(banner)}</div>
+          <div role="status" aria-live="polite" aria-atomic="false">{toasts.filter(t => t.variant !== 'error').map(banner)}</div>
+        </div>
       )}
     </ToastContext.Provider>
   );

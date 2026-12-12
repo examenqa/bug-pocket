@@ -73,7 +73,6 @@ export function QuickCaptureForm({
   const [note, setNote] = useState('');
   const [discarding, setDiscarding] = useState<'review' | 'draft' | null>(null);
   const [reviewScreenshot, setReviewScreenshot] = useState('');
-  const [presetNotice, setPresetNotice] = useState('');
   const applicationRef = useRef<HTMLInputElement>(null);
   const moduleRef = useRef<HTMLInputElement>(null);
   const environmentRef = useRef<HTMLInputElement>(null);
@@ -82,7 +81,6 @@ export function QuickCaptureForm({
   const screenshotButtonRef = useRef<HTMLButtonElement>(null);
   const quickWindowRef = useRef<HTMLDivElement>(null);
   const screenshotAnnotatorRef = useRef<ScreenshotAnnotatorHandle>(null);
-  const presetNoticeTimerRef = useRef<number | null>(null);
   const wasReviewingScreenshotRef = useRef(false);
 
   const applicationOptions = useMemo(
@@ -155,7 +153,6 @@ export function QuickCaptureForm({
   }, [reviewScreenshot]);
 
   const applyPreset = (preset: CapturePreset): void => {
-    setPresetNotice('');
     setSelectedPresetId(preset.id);
     setApplicationId(resolveTaxonomyId(String(preset.application_id ?? ''), settings.applications));
     setModuleId(resolveTaxonomyId(String(preset.module_id ?? ''), settings.modules));
@@ -165,12 +162,7 @@ export function QuickCaptureForm({
   };
 
   const showUnassignedPresetNotice = (index: number): void => {
-    if (presetNoticeTimerRef.current) window.clearTimeout(presetNoticeTimerRef.current);
-    setPresetNotice(`No preset assigned to ${quickPanelShortcuts.presets[index]}. Click the slot to configure one.`);
-    presetNoticeTimerRef.current = window.setTimeout(() => {
-      setPresetNotice('');
-      presetNoticeTimerRef.current = null;
-    }, 2600);
+    showToast(`No preset assigned to ${quickPanelShortcuts.presets[index]}. Click the slot to configure one.`, 'warning');
   };
 
   const save = async (): Promise<void> => {
@@ -345,7 +337,6 @@ export function QuickCaptureForm({
           <div className="quick-field-grid">
         <div className="quick-preset-section">
           <span className="quick-label-row">Presets</span>
-          {presetNotice && <div className="quick-preset-notice" role="status">{presetNotice}</div>}
           <div className="quick-preset-slots" aria-label="Quick capture presets">
             {[0, 1, 2].map((index) => {
               const preset = presetOptions[index];

@@ -1,13 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-
-export type ToastVariant = 'success' | 'info' | 'error';
+import type { ToastVariant } from '../../../../shared/types';
 
 interface ToastBannerProps {
   message: string;
-  variant?: ToastVariant;
-  durationMs?: number;
-  onClose: () => void;
+  id: number;
+  variant: ToastVariant;
+  onClose: (id: number) => void;
 }
 
 interface ParsedToastMessage {
@@ -30,40 +29,36 @@ function parseToastMessage(message: string, variant: ToastVariant): ParsedToastM
   }
 }
 
-export function ToastBanner({ message, variant = 'success', durationMs, onClose }: ToastBannerProps) {
-  const timeoutRef = useRef<number | null>(null);
-  const effectiveDuration = durationMs ?? (variant === 'error' ? 4000 : 2400);
+export function ToastBanner({ id, message, variant, onClose }: ToastBannerProps) {
   const parsedMessage = parseToastMessage(message, variant);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const words = parsedMessage.userMessage.match(/\S+/g)?.length ?? 0;
+  const remaining = useRef(Math.min(10000, 5000 + Math.round(words * 1000 / 15)));
 
-  const clearTimer = (): void => {
-    if (timeoutRef.current != null) {
-      window.clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-  };
-
-  const startTimer = (): void => {
-    clearTimer();
-    timeoutRef.current = window.setTimeout(() => {
-      timeoutRef.current = null;
-      onClose();
-    }, effectiveDuration);
-  };
-
+  // Every notification has its own keyed lifetime. Pause only for the time
+  // spent interacting, even if pointer and keyboard focus overlap.
   useEffect(() => {
-    startTimer();
-    return clearTimer;
-  }, [message, variant, effectiveDuration, onClose]);
+    if (variant === 'error' || variant === 'warning' || hovered || focused) return;
+    const started = performance.now();
+    const timer = window.setTimeout(() => onClose(id), remaining.current);
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current = Math.max(0, remaining.current - (performance.now() - started));
+    };
+  }, [id, variant, hovered, focused, onClose]);
 
   return (
     <div
       className={`toast ${variant}`}
-      role={variant === 'error' ? 'alert' : 'status'}
-      aria-live={variant === 'error' ? 'assertive' : 'polite'}
-      onMouseEnter={clearTimer}
-      onMouseLeave={startTimer}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
     >
-      <button className="toast-close" type="button" aria-label="Dismiss notification" onClick={onClose}>
+      <button className="toast-close" type="button" aria-label="Dismiss notification" onClick={() => onClose(id)}>
         <X size={16} />
       </button>
       <span className="toast-message">{parsedMessage.userMessage}</span>
