@@ -1,3 +1,4 @@
+import { friendlyError, UserError } from '../../shared/userErrors';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bot, ChevronDown, Database, FileText, HelpCircle, Home, Keyboard, Settings as SettingsIcon, SlidersHorizontal } from 'lucide-react';
@@ -36,7 +37,7 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
         return window.bugPocket.getPendingCaptures();
       }).then(values => {
         if (mounted && request === pendingRefresh.current) setAttachments(values);
-      }).catch(error => { if (mounted) showToast(String(error), 'error'); });
+      }).catch(error => { if (mounted) showToast(friendlyError(error), 'error'); });
     };
     recover();
     const unsubscribeOpen = window.bugPocket.onOpenQuickCapture(() => { recover(); setFocusToken(current => current + 1); });
@@ -59,7 +60,7 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
   const saveDraft = async (draft: QuickCaptureDraft): Promise<void> => {
     setSaving(true);
     try {
-      if (!captureContext.current) throw new Error('Reopen Quick Capture before saving.');
+      if (!captureContext.current) throw new UserError('CAPTURE_REOPEN');
       await window.bugPocket.createQuickBug({
         capture_context: captureContext.current,
         entry_type: 'Bug',

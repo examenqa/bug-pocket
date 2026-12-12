@@ -55,6 +55,6 @@ test('invite token rejects expired and untrusted project credentials', () => {
   );
   assert.throws(
     () => generateInviteCode(projectUrl, anonKey, workspaceId, passphrase, 'not-an-email'),
-    /valid invitee email/i
+    { code: 'INVITE_EMAIL', message: 'Enter a valid email address for the person you want to invite.' }
   );
 });

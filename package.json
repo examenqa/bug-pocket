@@ -31,7 +31,7 @@
     "test:security:live": "node --import tsx --test src/main/sync/supabase-live.test.ts",
     "test:security:attachment-paths": "node scripts/run-electron-test.cjs src/main/sync/syncService.test.ts",
     "test:security:byok-ipc-leak": "node --import tsx --test src/main/ipc/byokAiConfigIpc.test.ts",
-    "test:security:electron-boundaries": "node --import tsx --test src/main/ipc/electronSecurityBoundaries.test.ts",
+    "test:security:electron-boundaries": "node --import tsx --test src/main/ipc/electronSecurityBoundaries.test.ts src/main/ipc/secureIpc.test.ts",
     "test:security:developer-ipc": "node --import tsx --test src/main/ipc/developerRoleAuthorization.test.ts",
     "test:security:triage-attachment": "node --import tsx --test src/main/ai/triageAttachment.test.ts",
     "test:ai-fallback": "node scripts/run-electron-test.cjs src/main/ai/byokIssueProcessor.test.ts && node scripts/run-electron-test.cjs src/main/ai/ollamaTriage.test.ts",

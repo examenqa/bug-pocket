@@ -1,3 +1,4 @@
+import { UserError } from './userErrors';
 const issuePrefixPattern = /^[A-Z0-9]{2,8}$/;
 const issueUserCodePattern = /^[A-Z0-9]{3}$/;
 
@@ -10,7 +11,7 @@ export function normalizeIssuePrefix(value: string, applicationName = ''): strin
   const normalized = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   const prefix = normalized || deriveIssuePrefix(applicationName);
   if (!issuePrefixPattern.test(prefix)) {
-    throw new Error('Application prefix must contain 2 to 8 letters or numbers.');
+    throw new UserError('PREFIX_INVALID');
   }
   return prefix;
 }
@@ -18,7 +19,7 @@ export function normalizeIssuePrefix(value: string, applicationName = ''): strin
 export function normalizeIssueUserCode(value: string): string {
   const normalized = value.trim().toUpperCase();
   if (!issueUserCodePattern.test(normalized)) {
-    throw new Error('User code must be exactly 3 letters or numbers.');
+    throw new UserError('USER_CODE');
   }
   return normalized;
 }
@@ -26,7 +27,7 @@ export function normalizeIssueUserCode(value: string): string {
 export function formatIssueKey(prefix: string, issueNumber: number, userCode?: string | null): string {
   const normalizedPrefix = normalizeIssuePrefix(prefix);
   if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) {
-    throw new Error('Issue number must be a positive integer.');
+    throw new UserError('ISSUE_NUMBER');
   }
   const normalizedUserCode = userCode ? normalizeIssueUserCode(userCode) : '';
   return normalizedUserCode

@@ -1,3 +1,4 @@
+import { UserError } from '../../shared/userErrors';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -67,10 +68,10 @@ function normalizeAccountSetup(setup?: SyncAccountSetup): SyncAccountSetup {
   const roles = new Map<string, SyncRolePermission>();
   for (const permission of setup.rolePermissions ?? []) {
     const role = permission.role.trim().replace(/\s+/g, ' ');
-    if (!role || role.length > 80) throw new Error('Each team role must be between 1 and 80 characters.');
+    if (!role || role.length > 80) throw new UserError('ROLE_NAME');
     const normalizedRole = role.toLocaleLowerCase();
     if (normalizedRole === 'owner' || normalizedRole === 'admin') {
-      throw new Error('Owner and Admin are built-in workspace roles and cannot be reconfigured during signup.');
+      throw new UserError('ROLE_BUILTIN');
     }
     roles.set(normalizedRole, {
       role,
@@ -79,9 +80,9 @@ function normalizeAccountSetup(setup?: SyncAccountSetup): SyncAccountSetup {
     });
   }
 
-  if (roles.size > 20) throw new Error('A team can define up to 20 roles during setup.');
+  if (roles.size > 20) throw new UserError('ROLE_LIMIT');
   if ([...roles.values()].some((permission) => permission.canWrite && !permission.canRead)) {
-    throw new Error('A role with write access must also have read access.');
+    throw new UserError('ROLE_ACCESS');
   }
 
   return { accountMode: 'team', rolePermissions: [...roles.values()] };
@@ -555,7 +556,7 @@ export class SyncEngine {
 
   async claimIssueUserCode(requestedCode: string): Promise<string> {
     const workspaceId = this.database.getCurrentWorkspaceId();
-    if (!workspaceId) throw new Error('Connect to a workspace before choosing an issue user code.');
+    if (!workspaceId) throw new UserError('ISSUE_WORKSPACE');
     const userCode = normalizeIssueUserCode(requestedCode);
     const client = this.requireClient();
     const { data, error } = await client.rpc('claim_workspace_user_code', {
@@ -572,11 +573,11 @@ export class SyncEngine {
     const workspaceId = this.database.getCurrentWorkspaceId();
     const email = targetEmail.trim().toLocaleLowerCase();
     const role = targetRole.trim().toLocaleLowerCase();
-    if (!workspaceId) throw new Error('Connect to a workspace before inviting a team member.');
+    if (!workspaceId) throw new UserError('INVITE_WORKSPACE');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 320) {
-      throw new Error('Enter a valid team member email address.');
+      throw new UserError('INVITE_EMAIL');
     }
-    if (!role || role.length > 80) throw new Error('Choose a valid workspace role.');
+    if (!role || role.length > 80) throw new UserError('WORKSPACE_ROLE');
 
     const client = this.requireClient();
     const { data, error } = await client.rpc('invite_user_to_workspace', {
@@ -1198,7 +1199,7 @@ export class SyncEngine {
 
   private requireClient(): SupabaseClient {
     this.initialize();
-    if (!this.client) throw new Error('Supabase is not configured. Add Project URL and anon key first.');
+    if (!this.client) throw new UserError('PROJECT_MISSING');
     return this.client;
   }
 

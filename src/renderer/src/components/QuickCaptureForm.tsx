@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../shared/userErrors';
 import { Camera, Save } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -173,7 +174,7 @@ export function QuickCaptureForm({
       await onSave({ applicationId, moduleId, environmentId, userRoleId, note });
       setNote('');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Capture could not be saved. Your note and screenshots are retained.', 'error');
+      showToast(friendlyError(error), 'error');
     }
   };
 
@@ -202,7 +203,7 @@ export function QuickCaptureForm({
       }
       setReviewScreenshot('');
     } catch (error) {
-      showToast(String(error), 'error');
+      showToast(friendlyError(error), 'error');
     } finally {
       discarding.current = false;
     }

@@ -226,7 +226,7 @@ function authorizedHandler(workspace: string | null, canWrite: boolean, hasKey: 
 test('main triage denial makes zero registry, barrier, BYOK or native dispatches regardless of provider route', async () => {
   for (const hasKey of [false, true]) {
     const fixture = authorizedHandler('synthetic-workspace', false, hasKey);
-    await assert.rejects(fixture.invoke(), /Unauthorized: Read-only access/);
+    await assert.rejects(fixture.invoke(), /read-only access/);
     assert.deepEqual(fixture.calls, { lifecycle: 1, permission: 1, barrier: 0, registry: 0, byok: 0, native: 0 });
     assert.deepEqual(fixture.routeCalls, { byok: 0, native: 0 });
   }

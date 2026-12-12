@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import compiler from 'typescript';
+import { messages } from '../../../shared/userErrors';
 import { abortable, type AiRequestResult } from '../../../shared/aiRequest';
 import { AiPublicError, getAiErrorMessage, parseAiErrorCode, serializeAiError } from '../../../shared/aiError';
 import { sameAiTriageTarget } from '../../../shared/aiTriageTarget';
@@ -94,7 +95,7 @@ function harness(options: { readOnly?: boolean } = {}) {
     useEffect: (effect: () => void | (() => void)) => { effects.push(effect); },
     window: { bugPocket: bridge },
     AiReadinessMonitor, aiConfigurationReady, abortable, AI_FIELDS, LatestAiRequest, aiPatch, mergeAiPatch, originalFields,
-    parseAiErrorCode, parseErrorForUI, getEntryDisplay, sameAiTriageTarget
+    messages, parseAiErrorCode, parseErrorForUI, getEntryDisplay, sameAiTriageTarget
   });
   const api = useHook({
     bug: current, bugRef, settings, developerReadOnly: options.readOnly ?? false,

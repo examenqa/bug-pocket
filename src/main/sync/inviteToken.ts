@@ -1,3 +1,4 @@
+import { UserError } from '../../shared/userErrors';
 import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
 import type { TeamInvitePayload } from '../../shared/types';
 import { normalizeSupabaseCredentials } from './supabaseCredentials';
@@ -15,13 +16,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function inviteError(): Error {
-  return new Error('Unable to decrypt invite code. Check the code and passphrase.');
+  return new UserError('INVITE_INVALID');
 }
 
 function validatePassphrase(passphrase: string): string {
   const cleaned = passphrase.trim();
   if (cleaned.length < 12 || cleaned.length > 512) {
-    throw new Error('Use an invite passphrase between 12 and 512 characters.');
+    throw new UserError('INVITE_PASSPHRASE');
   }
   return cleaned;
 }
@@ -29,7 +30,7 @@ function validatePassphrase(passphrase: string): string {
 export function normalizeInviteTargetEmail(email: string): string {
   const normalized = email.trim().toLowerCase();
   if (!EMAIL_PATTERN.test(normalized) || normalized.length > 320) {
-    throw new Error('A valid invitee email address is required.');
+    throw new UserError('INVITE_EMAIL');
   }
   return normalized;
 }
@@ -43,7 +44,7 @@ function validatePayload(
 ): TeamInvitePayload {
   const credentials = normalizeSupabaseCredentials(url, anonKey);
   if (!UUID_PATTERN.test(teamId.trim())) {
-    throw new Error('A valid workspace ID is required.');
+    throw new UserError('WORKSPACE_ID');
   }
 
   const createdAtMs = Date.now();
@@ -114,12 +115,11 @@ export function decodeInviteCode(token: string, passphrase: string): TeamInviteP
       expiresAt: parsed.expiresAt
     });
     if (Date.now() > Date.parse(payload.expiresAt)) {
-      throw new Error('This invite code has expired. Ask your workspace admin for a new one.');
+      throw new UserError('INVITE_EXPIRED');
     }
     return payload;
   } catch (error) {
-    if (error instanceof Error && error.message === 'Use an invite passphrase between 12 and 512 characters.') throw error;
-    if (error instanceof Error && error.message === 'This invite code has expired. Ask your workspace admin for a new one.') throw error;
+    if (error instanceof UserError && (error.code === 'INVITE_PASSPHRASE' || error.code === 'INVITE_EXPIRED')) throw error;
     throw inviteError();
   }
 }

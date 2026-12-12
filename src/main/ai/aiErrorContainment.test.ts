@@ -314,7 +314,7 @@ test('renderer rejects forged category/details and validation/typeerror echoes w
     ]) {
       assertNoMarkers(parseErrorForUI(value));
     }
-    assert.match(parseErrorForUI(new Error('Invalid IPC payload at arguments[0].note: expected string.')), /^Validation Error: Invalid IPC payload for bug note\./);
+    assert.match(parseErrorForUI(new Error('Invalid IPC payload at arguments[0].note: expected string.')), /^Check the bug note and try again\./);
     assertNoMarkers(capture.logs);
     assert.deepEqual(capture.requests, []);
   });

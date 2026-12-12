@@ -1,10 +1,12 @@
+import { UserError } from '../shared/userErrors';
+
 export class OperationBarrier {
   private readonly operations = new Set<Promise<unknown>>();
   private maintenanceMode = false;
 
   acquire<T>(operationFactory: () => Promise<T>): Promise<T> {
     if (this.maintenanceMode) {
-      return Promise.reject(new Error('Bug Pocket maintenance is in progress. New operations are temporarily paused.'));
+      return Promise.reject(new UserError('MAINTENANCE'));
     }
 
     let operation: Promise<T>;
@@ -34,7 +36,7 @@ export class OperationBarrier {
   }
 
   enterMaintenance(): void {
-    if (this.maintenanceMode) throw new Error('Bug Pocket maintenance is already in progress.');
+    if (this.maintenanceMode) throw new UserError('MAINTENANCE');
     this.maintenanceMode = true;
   }
 
@@ -44,7 +46,7 @@ export class OperationBarrier {
 
   assertAcceptingOperations(): void {
     if (this.maintenanceMode) {
-      throw new Error('Bug Pocket maintenance is in progress. New operations are temporarily paused.');
+      throw new UserError('MAINTENANCE');
     }
   }
 

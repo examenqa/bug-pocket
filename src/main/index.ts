@@ -1,3 +1,5 @@
+import { withFriendlyErrors, publicFailure } from './ipc/friendlyErrors';
+import { friendlyError, messages, UserError } from '../shared/userErrors';
 import { screenshotDownloadName } from '../shared/attachmentNames';
 import { AiRequestRegistry } from './ai/aiRequestRegistry';
 import { createTriageDispatchGuard, type AiDispatchGuard } from './ai/triageDispatchGuard';
@@ -293,7 +295,7 @@ function createMainWindow(route = DASHBOARD_ROUTE, showOnReady = true): void {
     if (isQuitting) return;
     if (detailsTransitionInProgress) return;
     void withFlushedDetails(() => mainWindow?.hide()).catch(error => {
-      mainWindow?.webContents.send('app:toast', String(error.message ?? error), 'error');
+      mainWindow?.webContents.send('app:toast', failureMessage(error), 'error');
     });
   });
   mainWindow.on('query-session-end', (event) => {
@@ -308,19 +310,19 @@ function createMainWindow(route = DASHBOARD_ROUTE, showOnReady = true): void {
 
 async function flushMainDetails(): Promise<void> {
   if (!mainWindow || mainWindow.isDestroyed()) {
-    if (rendererHasDirtyDetails) throw new Error('The edited report is unavailable. Quit was cancelled.');
+    if (rendererHasDirtyDetails) throw new UserError('REPORT_BUSY');
     return;
   }
   if (mainWindow.webContents.isLoadingMainFrame()) {
-    if (rendererHasDirtyDetails) throw new Error('The report is still loading; retry after it is ready.');
+    if (rendererHasDirtyDetails) throw new UserError('REPORT_BUSY');
     return;
   }
   await detailsFlushGate.request(id => mainWindow!.webContents.send('details:flush-save-request', id));
 }
 
 async function withFlushedDetails<T>(action: () => T | Promise<T>): Promise<T> {
-  if (shutdownInProgress) throw new Error('Bug Pocket is shutting down.');
-  if (detailsTransitionInProgress) throw new Error('A report transition is already in progress.');
+  if (shutdownInProgress) throw new UserError('CLOSING');
+  if (detailsTransitionInProgress) throw new UserError('REPORT_BUSY');
   detailsTransitionInProgress = true;
   try {
     await flushMainDetails();
@@ -504,7 +506,7 @@ function notifySettingsChanged(): void {
 }
 
 function assertAppAcceptingMutations(): void {
-  if (shutdownInProgress) throw new Error('Bug Pocket is shutting down. New changes are temporarily paused.');
+  if (shutdownInProgress) throw new UserError('CLOSING');
   operationBarrier.assertAcceptingOperations();
 }
 
@@ -560,7 +562,7 @@ async function exportBackup(): Promise<BackupExportResult> {
     if (saveResult.canceled || !saveResult.filePath) return { success: false, canceled: true };
     return await writeBackupArchive(saveResult.filePath);
   } catch (caught) {
-    const message = caught instanceof Error ? caught.message : 'Backup export failed.';
+    const message = failureMessage(caught);
     return { success: false, error: message };
   }
 }
@@ -648,7 +650,7 @@ async function importBackup(): Promise<BackupImportResult> {
 
     return { success: true, filePath: backupPath };
   } catch (caught) {
-    const message = caught instanceof Error ? caught.message : 'Backup import failed.';
+    const message = backupImportMessage(caught);
     if (restoreLifecycleStarted) {
       try {
         if (db.isOpen()) db.close();
@@ -664,8 +666,16 @@ async function importBackup(): Promise<BackupImportResult> {
   }
 }
 
+function backupImportMessage(error: unknown): string {
+  if (error instanceof Error && /^(Backup (manifest|archive|attachment|database)|SQLite integrity check failed|Unsupported backup format version)/.test(error.message)) {
+    log.error('[backup] Could not validate backup', error);
+    return error.message.startsWith('Unsupported') ? messages.BACKUP_VERSION : messages.INVALID_BACKUP;
+  }
+  return failureMessage(error);
+}
+
 async function writeBackupArchive(filePath: string): Promise<BackupExportResult> {
-  return createBackupArchive(filePath, db, app.getPath('userData'));
+  return createBackupArchive(filePath, db, app.getPath('userData'), failureMessage);
 }
 
 async function runAutomatedStartupBackup(): Promise<void> {
@@ -787,7 +797,7 @@ function hideWindowForSnip({ window, opacity }: WindowBeforeSnip): Promise<void>
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       cleanup();
-      reject(new Error('Bug Pocket did not hide in time. Try capturing again.'));
+      reject(new UserError('CAPTURE_HIDE'));
     }, 1000);
     const hidden = () => {
       cleanup();
@@ -840,7 +850,7 @@ function restoreWindowsAfterSnip(): BrowserWindow | undefined {
 
 function assertWindowsHiddenForSnip(): void {
   if (BrowserWindow.getAllWindows().some(isWindowOnScreen)) {
-    throw new Error('A Bug Pocket window is still visible. Try capturing again.');
+    throw new UserError('CAPTURE_HIDE');
   }
 }
 
@@ -910,7 +920,7 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
       return;
     }
     if (!captures.some(({ display }) => display.id === initialDisplay.id)) {
-      throw new Error('The display under the pointer is unavailable. Try capturing again.');
+      throw new UserError('CAPTURE_DISPLAY');
     }
     await Promise.all(captures.map(async ({ display, source }) => {
       const png = source.thumbnail.toPNG();
@@ -973,7 +983,7 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
     screenshotBugId = null;
     const owner = restoreWindowsAfterSnip();
     if (!shutdownInProgress && !isQuitting) {
-      const message = error instanceof Error ? error.message : 'Unable to capture this display.';
+      const message = failureMessage(error);
       if (owner) owner.webContents.send('app:toast', message, 'error');
       else dialog.showErrorBox('Unable to capture display', message);
     }
@@ -1018,7 +1028,7 @@ async function saveScreenshot(dataUrl: string): Promise<{ id: number; fileName: 
 
 function pngBytesFromDataUrl(dataUrl: string): Buffer {
   const match = dataUrl.match(/^data:image\/png;base64,(.+)$/);
-  if (!match) throw new Error('Annotated attachment must be a PNG data URL.');
+  if (!match) throw new UserError('IMAGE_INVALID');
   return Buffer.from(match[1], 'base64');
 }
 
@@ -1037,14 +1047,14 @@ function saveAnnotatedAttachment(parentId: number, dataUrl: string) {
 async function downloadAttachment(id: number): Promise<AttachmentDownloadResult> {
   const attachment = db.getAttachment(id);
   if (!attachment?.content_hash) {
-    return { success: false, error: 'This attachment file is no longer available locally.' };
+    return { success: false, error: messages.SCREENSHOT_MISSING };
   }
   const report = attachment.bug_id ? db.getBug(attachment.bug_id) : null;
   const name = report && screenshotDownloadName(report, id);
-  if (!name) return { success: false, error: 'This screenshot is no longer attached to the report.' };
+  if (!name) return { success: false, error: messages.SCREENSHOT_DETACHED };
   const sourcePath = db.resolveAttachmentPath(attachment.content_hash, attachment.file_extension);
   if (!sourcePath || !existsSync(sourcePath)) {
-    return { success: false, error: 'This attachment file is missing from local storage.' };
+    return { success: false, error: messages.SCREENSHOT_MISSING };
   }
   const saveDialogOptions = {
     title: 'Download Screenshot',
@@ -1060,17 +1070,17 @@ async function downloadAttachment(id: number): Promise<AttachmentDownloadResult>
       copyFileSync(sourcePath, result.filePath);
     } else {
       const image = nativeImage.createFromPath(sourcePath);
-      if (image.isEmpty()) throw new Error('Cannot convert this screenshot to PNG.');
+      if (image.isEmpty()) throw new UserError('IMAGE_INVALID');
       writeFileSync(result.filePath, image.toPNG());
     }
     return { success: true, filePath: result.filePath };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : 'Unable to download screenshot.' };
+    return { success: false, error: failureMessage(error) };
   }
 }
 
 async function attachPendingQuickScreenshot(dataUrl: string): Promise<{ id: number; fileName: string; contentHash: string }> {
-  if (!pendingQuickScreenshotDataUrl) throw new Error('No pending Quick Panel screenshot.');
+  if (!pendingQuickScreenshotDataUrl) throw new UserError('CAPTURE_REOPEN');
   const result = persistScreenshotDataUrl(dataUrl);
   pendingQuickScreenshotDataUrl = '';
   restoreQuickCaptureCompactSize();
@@ -1115,18 +1125,26 @@ function normalizeOllamaTriageResult(result: AiTriageResult): Record<string, str
 }
 
 function requireCapture(context: CaptureContext | null): void {
-  if (!context) throw new Error('Reopen Quick Capture to continue this draft.');
+  if (!context) throw new UserError('CAPTURE_REOPEN');
   db.assertCaptureContext(context);
 }
 
 function assertCaptureTransition(): void {
   db.assertCaptureTransition();
-  if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before replacing stored data.');
+  if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new UserError('CAPTURE_BUSY');
+}
+
+function logUnexpected(error: unknown): void {
+  log.error('[desktop] Unexpected operation failure', error);
+}
+
+function failureMessage(error: unknown): string {
+  return publicFailure(error, logUnexpected).message;
 }
 
 function registerIpc(): void {
   const secureIpc = createSecureIpcRegistrar(
-    ipcMain,
+    withFriendlyErrors(ipcMain, logUnexpected),
     createIpcArgumentValidators(),
     (event) => Boolean(event.senderFrame && !event.senderFrame.parent && isTrustedRendererUrl(event.senderFrame.url))
   );
@@ -1150,7 +1168,7 @@ function registerIpc(): void {
   secureIpc.handle('window:openMain', (_event, route = DASHBOARD_ROUTE) => openMainWindow(route));
   secureIpc.handle('window:openSettings', (_event, section?: string) => openSettings(section));
   secureIpc.handle('settings:get', async () => {
-    if (shutdownInProgress) throw new Error('Bug Pocket is shutting down.');
+    if (shutdownInProgress) throw new UserError('CLOSING');
     if (storeStartup) await operationBarrier.acquire(() => storeStartup.read());
     return settingsWithShortcutStatus();
   });
@@ -1255,8 +1273,8 @@ function registerIpc(): void {
   secureIpc.handle('bugs:statusCounts', () => db.getBugStatusCounts());
   secureIpc.handle('bugs:get', (_event, id: number) => db.getBug(id));
   secureIpc.handle('bugs:createQuick', (_event, input) => {
-    if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before saving.');
-    if (!input.capture_context) throw new Error('Capture context is required. Reopen Quick Capture.');
+    if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new UserError('CAPTURE_BUSY');
+    if (!input.capture_context) throw new UserError('CAPTURE_REOPEN');
     db.assertCaptureContext(input.capture_context);
     const bug = mutateWorkspace(() => db.createQuickBug(input));
     db.finishCapture(input.capture_context);
@@ -1308,17 +1326,17 @@ function registerIpc(): void {
   secureIpc.handle('attachments:lineage', (_event, id: number) => db.getAttachmentLineage(id));
   secureIpc.handle('clipboard:copy', (_event, text: string) => clipboard.writeText(text));
   secureIpc.handle('clipboard:copyReportImage', (_event, bugId: number, workspaceId: string | null) => {
-    if (db.getCurrentWorkspaceId() !== workspaceId) throw new Error('The active database has changed. Reopen the report.');
+    if (db.getCurrentWorkspaceId() !== workspaceId) throw new UserError('REPORT_CHANGED');
     const image = nativeImage.createFromPath(db.getReportImagePath(bugId));
-    if (image.isEmpty()) throw new Error('The report screenshot could not be opened.');
+    if (image.isEmpty()) throw new UserError('IMAGE_INVALID');
     const png = new Blob([Uint8Array.from(image.toPNG())], { type: 'image/png' });
     return clipboard.write([new ClipboardItem({ 'image/png': png })]);
   });
   secureIpc.handle('help:hasFfmpegSource', () =>
     process.windowsStore === true && findBundledFfmpegSource(process.resourcesPath) !== null);
   secureIpc.handle('help:copyFfmpegSource', async () => {
-    if (process.windowsStore !== true) throw new Error('Bundled FFmpeg source is unavailable.');
-    if (!findBundledFfmpegSource(process.resourcesPath)) throw new Error('Bundled FFmpeg source is unavailable.');
+    if (process.windowsStore !== true) throw new UserError('FFMPEG_UNAVAILABLE');
+    if (!findBundledFfmpegSource(process.resourcesPath)) throw new UserError('FFMPEG_UNAVAILABLE');
     const options: OpenDialogOptions = {
       title: 'Choose a folder for FFmpeg source and licence',
       properties: ['openDirectory']
@@ -1326,12 +1344,12 @@ function registerIpc(): void {
     const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
     if (result.canceled || !result.filePaths[0]) return null;
     const source = findBundledFfmpegSource(process.resourcesPath);
-    if (!source) throw new Error('Bundled FFmpeg source is unavailable.');
+    if (!source) throw new UserError('FFMPEG_UNAVAILABLE');
     return copyBundledFfmpegSource(source, result.filePaths[0]);
   });
   secureIpc.handle('shell:openExternal', (_event, url: string) => {
     const parsed = new URL(url);
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Only web URLs can be opened.');
+    if (!['http:', 'https:'].includes(parsed.protocol)) throw new UserError('WEB_LINK');
     return shell.openExternal(parsed.toString());
   });
   secureIpc.handle('support:sendFeedback', (_event, payload: FeedbackPayload) => operationBarrier.acquire(() => sendFeedbackToExamenQa(payload)));
@@ -1378,7 +1396,7 @@ function registerIpc(): void {
     const workspaceId = db.getCurrentWorkspaceId();
     const projectUrl = db.getSupabaseProjectUrl();
     const anonKey = db.getSupabaseAnonKey();
-    if (!workspaceId || !projectUrl || !anonKey) throw new Error('Connect a Supabase workspace before creating an invite.');
+    if (!workspaceId || !projectUrl || !anonKey) throw new UserError('INVITE_WORKSPACE');
     assertWorkspaceAdminAccess(db.getWorkspaceRole(workspaceId));
     await syncEngine.inviteUserToWorkspace(targetEmail, targetRole);
     return generateInviteCode(projectUrl, anonKey, workspaceId, passphrase, targetEmail);
@@ -1560,7 +1578,7 @@ async function startApplication(): Promise<void> {
       app.exit(1);
       return;
     }
-    dialog.showErrorBox('Bug Pocket could not start', message);
+    dialog.showErrorBox('Bug Pocket could not start', friendlyError(caught));
     app.quit();
   });
 }

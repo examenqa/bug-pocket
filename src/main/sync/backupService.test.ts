@@ -480,3 +480,26 @@ test('restore rejects malformed attachment hashes before touching live files', a
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('backup export keeps technical detail with the error handler only', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bug-pocket-export-error-'));
+  const failure = new Error('Unexpected failure in private database');
+  try {
+    const seen: unknown[] = [];
+    const result = await createBackupArchive(join(dir, 'export.bugpocket'), {
+      checkpoint() { throw failure; },
+      getBackupDatabaseFiles: () => [],
+      screenshotsDir: dir,
+      listBackupAttachmentFiles: () => []
+    }, dir, error => {
+      seen.push(error);
+      return 'Something went wrong. Try again.';
+    });
+    assert.deepEqual(seen, [failure]);
+    assert.equal(result.success, false);
+    assert.equal(result.error, 'Something went wrong. Try again.');
+    assert.doesNotMatch(JSON.stringify(result), /private database/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

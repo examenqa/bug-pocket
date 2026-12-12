@@ -1,3 +1,4 @@
+import { safeNotice } from '../../../../shared/userErrors';
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { ToastVariant } from '../../../../shared/types';
@@ -16,31 +17,11 @@ interface ToastBannerProps {
   onClose: (id: number) => void;
 }
 
-interface ParsedToastMessage {
-  userMessage: string;
-  rawDetails: string | null;
-}
-
-function parseToastMessage(message: string, variant: ToastVariant): ParsedToastMessage {
-  if (variant !== 'error') return { userMessage: message, rawDetails: null };
-
-  const normalizedMessage = message.replace(/^Error:\s*/i, '').trim();
-  try {
-    const parsed = JSON.parse(normalizedMessage) as { userMessage?: unknown; rawDetails?: unknown };
-    return {
-      userMessage: typeof parsed.userMessage === 'string' && parsed.userMessage.trim() ? parsed.userMessage : message,
-      rawDetails: typeof parsed.rawDetails === 'string' && parsed.rawDetails.trim() ? parsed.rawDetails : null
-    };
-  } catch {
-    return { userMessage: message, rawDetails: null };
-  }
-}
-
 export function ToastBanner({ id, message, variant, action, onClose }: ToastBannerProps) {
-  const parsedMessage = parseToastMessage(message, variant);
+  const text = safeNotice(message);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const words = parsedMessage.userMessage.match(/\S+/g)?.length ?? 0;
+  const words = text.match(/\S+/g)?.length ?? 0;
   const remaining = useRef(Math.min(10000, 5000 + Math.round(words * 1000 / 15)));
 
   useEffect(() => {
@@ -76,17 +57,12 @@ export function ToastBanner({ id, message, variant, action, onClose }: ToastBann
       <button className="toast-close" type="button" aria-label="Dismiss notification" onClick={() => onClose(id)}>
         <X size={16} />
       </button>
-      <span className="toast-message">{parsedMessage.userMessage}</span>
+      <span className="toast-message">{text}</span>
       {action && <button type="button" className="toast-action" onClick={() => {
         if (!action.signal.aborted) action.run();
         onClose(id);
       }}>{action.label}</button>}
-      {parsedMessage.rawDetails && (
-        <details className="toast-details">
-          <summary>Technical Details</summary>
-          <pre>{parsedMessage.rawDetails}</pre>
-        </details>
-      )}
+
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { UserError } from '../shared/userErrors';
 import type { CaptureContext } from '../shared/types';
 import { DEFAULT_OLLAMA_MODEL_NAME, normalizeOllamaModelName } from '../shared/ollamaModel';
 import { defaultReportTemplates } from '../shared/reportTemplates';
@@ -356,7 +357,7 @@ export class BugPocketDatabase {
 
   async clearCurrentWorkspace(): Promise<{ workspaceId: string; deletedAttachmentFiles: number }> {
     const workspaceId = this.getCurrentWorkspaceId();
-    if (!workspaceId || !this.workspaceDb) throw new Error('No workspace is currently connected.');
+    if (!workspaceId || !this.workspaceDb) throw new UserError('DISCONNECTED');
 
     const workspacePath = this.workspaceDatabasePath(workspaceId);
     const attachmentRows = this.workspaceDb
@@ -554,12 +555,12 @@ export class BugPocketDatabase {
   assertCaptureContext(context: CaptureContext): void {
     const row = this.workspaceDataDb().prepare('SELECT draft_id FROM capture_draft WHERE id=1').get() as {draft_id:string} | undefined;
     if (context.workspaceId !== this.getCurrentWorkspaceId() || row?.draft_id !== context.draftId) {
-      throw new Error('This capture belongs to another database or an older draft. Reopen Quick Capture to continue.');
+      throw new UserError('STALE_CAPTURE');
     }
   }
 
   assertCaptureTransition(): void {
-    if (this.activeCapture) throw new Error('Save or cancel Quick Capture before changing stored data.');
+    if (this.activeCapture) throw new UserError('ACTIVE_CAPTURE');
   }
 
   finishCapture(context: CaptureContext): void {
@@ -2294,7 +2295,7 @@ Attachments:
   updateSupabaseInviteEmail(email: string | null): string | null {
     const normalized = (email ?? '').trim().toLowerCase();
     if (normalized && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized) || normalized.length > 320)) {
-      throw new Error('A valid invitee email address is required.');
+      throw new UserError('INVITE_EMAIL');
     }
     this.setSetting('supabase_invite_email', normalized);
     return normalized || null;
@@ -2853,7 +2854,7 @@ Attachments:
   }
 
   private requireWorkspaceDb(): Database.Database {
-    if (!this.workspaceDb) throw new Error('No active workspace database is connected.');
+    if (!this.workspaceDb) throw new UserError('NO_DATABASE');
     return this.workspaceDb;
   }
 
@@ -3140,7 +3141,7 @@ Attachments:
 
   createPreset(input: CapturePresetInput): CapturePreset {
     const count = this.db.prepare('SELECT COUNT(*) AS count FROM presets').get() as { count: number };
-    if (count.count >= MAX_CAPTURE_PRESETS) throw new Error(`Only ${MAX_CAPTURE_PRESETS} Quick Capture presets are allowed.`);
+    if (count.count >= MAX_CAPTURE_PRESETS) throw new UserError('PRESET_LIMIT');
     return this.savePreset(null, input);
   }
 
@@ -3154,11 +3155,11 @@ Attachments:
 
   private savePreset(id: number | null, input: CapturePresetInput): CapturePreset {
     const name = input.name.trim();
-    if (!name) throw new Error('Preset name is required.');
+    if (!name) throw new UserError('PRESET_NAME');
     this.validatePresetReferences(input);
     const stamp = now();
     const duplicate = this.db.prepare('SELECT id FROM presets WHERE name = ? AND (? IS NULL OR id != ?)').get(name, id, id) as { id: number } | undefined;
-    if (duplicate) throw new Error('A preset with this name already exists.');
+    if (duplicate) throw new UserError('DUPLICATE_PRESET');
     if (id) {
       this.db
         .prepare(
@@ -3180,32 +3181,32 @@ Attachments:
 
   private validatePresetReferences(input: CapturePresetInput): void {
     if (input.application_id != null) {
-      this.requireExists('applications', input.application_id, 'Application');
+      this.requireExists('applications', input.application_id);
       if (input.module_id == null || !this.taxonomyDb().prepare('SELECT id FROM modules WHERE id = ? AND application_id = ? AND is_active = 1')
-        .get(input.module_id, input.application_id)) throw new Error('Choose a module for this application.');
+        .get(input.module_id, input.application_id)) throw new UserError('PRESET_MODULE');
     }
-    if (input.module_id != null) this.requireExists('modules', input.module_id, 'Module');
-    if (input.environment_id != null) this.requireExists('environments', input.environment_id, 'Environment');
-    if (input.user_role_id != null) this.requireExists('user_roles', input.user_role_id, 'User role');
+    if (input.module_id != null) this.requireExists('modules', input.module_id);
+    if (input.environment_id != null) this.requireExists('environments', input.environment_id);
+    if (input.user_role_id != null) this.requireExists('user_roles', input.user_role_id);
     if (input.entry_type_id != null) {
       const entryType = this.db.prepare("SELECT id FROM config_options WHERE id = ? AND type = 'entry_type' AND is_active = 1").get(input.entry_type_id);
-      if (!entryType) throw new Error('Entry type was not found.');
+      if (!entryType) throw new UserError('ENTRY_TYPE');
     }
   }
 
-  private requireExists(table: string, id: TaxonomyId, label: string): void {
+  private requireExists(table: string, id: TaxonomyId): void {
     const db = table === 'applications' || table === 'modules' || table === 'environments'
       ? this.taxonomyDb()
       : this.localDb;
     const row = db.prepare(`SELECT id FROM ${table} WHERE id = ? AND is_active = 1`).get(id);
-    if (!row) throw new Error(`${label} was not found.`);
+    if (!row) throw new UserError('PRESET_SELECTION');
   }
 
   private assertNotUsedByPreset(column: 'application_id' | 'module_id' | 'environment_id' | 'user_role_id' | 'entry_type_id', id: TaxonomyId): void {
     const key = taxonomyIdKey(id)!;
     const legacyKey = /^\d+$/.test(key) ? key + '.0' : key;
     const row = this.localDb.prepare(`SELECT COUNT(*) AS count FROM presets WHERE ${column} IN (?, ?)`).get(key, legacyKey) as { count: number };
-    if (row.count > 0) throw new Error('Cannot delete because it is currently used by an active preset. Please update or delete the preset first.');
+    if (row.count > 0) throw new UserError('PRESET_IN_USE');
   }
 
   private getOptions(type: string): ConfigOption[] {
@@ -3225,7 +3226,7 @@ Attachments:
     const table = referenceTables[type];
     const db = this.referenceDb(type);
     const cleaned = name.trim();
-    if (!cleaned) throw new Error('Option value is required.');
+    if (!cleaned) throw new UserError('OPTION_REQUIRED');
     const existing = db.prepare(`SELECT * FROM ${table} WHERE name = ?`).get(cleaned) as ReferenceOption | undefined;
     if (existing) {
       db.prepare(`UPDATE ${table} SET is_active = 1, value = name, updated_at = ? WHERE id = ?`).run(stamp, existing.id);
@@ -3309,9 +3310,9 @@ Attachments:
     const table = referenceTables[type];
     const db = this.referenceDb(type);
     const cleaned = name.trim();
-    if (!cleaned) throw new Error('Option value is required.');
+    if (!cleaned) throw new UserError('OPTION_REQUIRED');
     const duplicate = db.prepare(`SELECT id FROM ${table} WHERE name = ? AND id != ?`).get(cleaned, id) as { id: TaxonomyId } | undefined;
-    if (duplicate) throw new Error('Option already exists.');
+    if (duplicate) throw new UserError('DUPLICATE_OPTION');
     db.prepare(`UPDATE ${table} SET name = ?, value = ?, updated_at = ? WHERE id = ?`).run(cleaned, cleaned, now(), id);
     return db.prepare(`SELECT id, name, COALESCE(NULLIF(value, ''), name) AS value, sort_order, is_active, created_at, updated_at FROM ${table} WHERE id = ?`).get(id) as ReferenceOption;
   }
@@ -3324,14 +3325,14 @@ Attachments:
   mergeReferenceOption(tableName: ReferenceTable | string, sourceId: TaxonomyId, targetId: TaxonomyId): void {
     return this.workspaceDataDb().transaction(() => {
       const type = this.normalizeReferenceTable(tableName);
-      if (sourceId === targetId) throw new Error('Choose a different target to merge into.');
+      if (sourceId === targetId) throw new UserError('MERGE_SAME');
       const table = referenceTables[type];
       const foreignKey = referenceForeignKeys[type];
       const referenceDb = this.referenceDb(type);
       const source = referenceDb.prepare(`SELECT id, name, value FROM ${table} WHERE id = ?`).get(sourceId) as ReferenceOption | undefined;
       const target = referenceDb.prepare(`SELECT id, name, value FROM ${table} WHERE id = ?`).get(targetId) as ReferenceOption | undefined;
-      if (!source) throw new Error('Duplicate reference item was not found.');
-      if (!target) throw new Error('Canonical reference item was not found.');
+      if (!source) throw new UserError('MERGE_SOURCE');
+      if (!target) throw new UserError('MERGE_TARGET');
 
       const dataDb = this.workspaceDataDb();
       const updateBugs = dataDb.transaction(() =>
@@ -3361,7 +3362,7 @@ Attachments:
     if (normalized === 'device' || normalized === 'devices') return 'device';
     if (normalized === 'browser' || normalized === 'browsers') return 'browser';
     if (normalized === 'user_role' || normalized === 'user_roles' || normalized === 'user role' || normalized === 'user roles') return 'user_role';
-    throw new Error('Unsupported reference table.');
+    throw new UserError('INVALID_LIST');
   }
 
   private availableIssuePrefix(
@@ -3374,7 +3375,7 @@ Attachments:
     const duplicate = excludeId === undefined
       ? db.prepare('SELECT id FROM applications WHERE issue_prefix = ? LIMIT 1').get(prefix)
       : db.prepare('SELECT id FROM applications WHERE issue_prefix = ? AND id != ? LIMIT 1').get(prefix, excludeId);
-    if (duplicate) throw new Error(`Application prefix ${prefix} is already in use.`);
+    if (duplicate) throw new UserError('PREFIX_TAKEN');
     return prefix;
   }
 
@@ -3383,7 +3384,7 @@ Attachments:
       const db = this.taxonomyDb();
       const cleaned = name.trim();
       const context = contextDescription.trim() || null;
-      if (!cleaned) throw new Error('Application name is required.');
+      if (!cleaned) throw new UserError('APPLICATION_NAME');
       const stamp = now();
       const existing = db.prepare('SELECT * FROM applications WHERE name = ?').get(cleaned) as Application | undefined;
       const prefix = this.availableIssuePrefix(db, issuePrefix || existing?.issue_prefix || '', cleaned, existing?.id);
@@ -3426,11 +3427,11 @@ Attachments:
       const db = this.taxonomyDb();
       const cleaned = name.trim();
       const existingApplication = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Application | undefined;
-      if (!existingApplication) throw new Error('Application was not found.');
+      if (!existingApplication) throw new UserError('MISSING_APPLICATION');
       const prefix = this.availableIssuePrefix(db, issuePrefix || existingApplication.issue_prefix, cleaned, id);
-      if (!cleaned) throw new Error('Application name is required.');
+      if (!cleaned) throw new UserError('APPLICATION_NAME');
       const duplicate = db.prepare('SELECT id FROM applications WHERE name = ? AND id != ?').get(cleaned, id) as { id: TaxonomyId } | undefined;
-      if (duplicate) throw new Error('Application already exists.');
+      if (duplicate) throw new UserError('DUPLICATE_APPLICATION');
       db.prepare('UPDATE applications SET name = ?, issue_prefix = ?, context_description = ?, updated_at = ? WHERE id = ?').run(cleaned, prefix, contextDescription.trim() || null, now(), id);
       const application = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Application;
       this.enqueueApplicationSyncEvent(application.id, 'UPDATE', this.applicationPayload(application.id));
@@ -3471,7 +3472,7 @@ Attachments:
       const db = this.taxonomyDb();
       const cleaned = name.trim();
       const context = contextDescription.trim() || null;
-      if (!cleaned) throw new Error('Module name is required.');
+      if (!cleaned) throw new UserError('MODULE_NAME');
       const stamp = now();
       const existing = db
         .prepare('SELECT * FROM modules WHERE name = ? AND ((? IS NULL AND application_id IS NULL) OR application_id = ?) LIMIT 1')
@@ -3501,11 +3502,11 @@ Attachments:
     return this.workspaceDataDb().transaction(() => {
       const db = this.taxonomyDb();
       const cleaned = name.trim();
-      if (!cleaned) throw new Error('Module name is required.');
+      if (!cleaned) throw new UserError('MODULE_NAME');
       const duplicate = db
         .prepare('SELECT id FROM modules WHERE name = ? AND ((? IS NULL AND application_id IS NULL) OR application_id = ?) AND id != ? AND is_active = 1 LIMIT 1')
         .get(cleaned, applicationId, applicationId, id) as { id: TaxonomyId } | undefined;
-      if (duplicate) throw new Error('Module already exists for this application.');
+      if (duplicate) throw new UserError('DUPLICATE_MODULE');
       db.prepare('UPDATE modules SET application_id = ?, name = ?, context_description = ?, updated_at = ? WHERE id = ?').run(applicationId, cleaned, contextDescription.trim() || null, now(), id);
       const module = db.prepare('SELECT * FROM modules WHERE id = ?').get(id) as Module;
       this.enqueueModuleSyncEvent(module.id, 'UPDATE', this.modulePayload(module.id));
@@ -3532,16 +3533,16 @@ Attachments:
         WHERE current.id = ? AND current.is_active = 1 AND current.application_id IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM modules AS sibling WHERE sibling.application_id = current.application_id AND sibling.id != current.id AND sibling.is_active = 1)
       `).get(id);
-      if (last) throw new Error('An application must keep at least one module.');
+      if (last) throw new UserError('LAST_MODULE');
       db.prepare('UPDATE modules SET is_active = 0, updated_at = ? WHERE id = ?').run(now(), id);
       this.enqueueModuleSyncEvent(id, 'DELETE', this.modulePayload(id));
     })();
   }
 
   addConfigOption(type: string, value: string): ConfigOption {
-    if (type === 'status' || type === 'scenario_status') throw new Error('Capture statuses are fixed: Draft, Reported, and Discarded.');
+    if (type === 'status' || type === 'scenario_status') throw new UserError('FIXED_STATUS');
     const cleaned = value.trim();
-    if (!cleaned) throw new Error('Option value is required.');
+    if (!cleaned) throw new UserError('OPTION_REQUIRED');
     const existing = this.db.prepare('SELECT * FROM config_options WHERE type = ? AND value = ?').get(type, cleaned) as ConfigOption | undefined;
     if (existing) {
       this.db.prepare('UPDATE config_options SET is_active = 1 WHERE id = ?').run(existing.id);
@@ -3558,28 +3559,28 @@ Attachments:
 
   updateConfigOption(id: number, value: string): ConfigOption {
     const cleaned = value.trim();
-    if (!cleaned) throw new Error('Option value is required.');
+    if (!cleaned) throw new UserError('OPTION_REQUIRED');
     const current = this.db.prepare('SELECT * FROM config_options WHERE id = ?').get(id) as ConfigOption | undefined;
-    if (!current) throw new Error('Option not found.');
-    if (current.type === 'status' || current.type === 'scenario_status') throw new Error('Capture statuses are fixed: Draft, Reported, and Discarded.');
+    if (!current) throw new UserError('MISSING_OPTION');
+    if (current.type === 'status' || current.type === 'scenario_status') throw new UserError('FIXED_STATUS');
     const duplicate = this.db.prepare('SELECT id FROM config_options WHERE type = ? AND value = ? AND id != ?').get(current.type, cleaned, id) as
       | { id: number }
       | undefined;
-    if (duplicate) throw new Error('Option already exists.');
+    if (duplicate) throw new UserError('DUPLICATE_OPTION');
     this.db.prepare('UPDATE config_options SET value = ? WHERE id = ?').run(cleaned, id);
     return this.db.prepare('SELECT * FROM config_options WHERE id = ?').get(id) as ConfigOption;
   }
 
   deleteConfigOption(id: number): void {
     const current = this.db.prepare('SELECT type FROM config_options WHERE id = ?').get(id) as { type: string } | undefined;
-    if (current?.type === 'status' || current?.type === 'scenario_status') throw new Error('Capture statuses are fixed: Draft, Reported, and Discarded.');
+    if (current?.type === 'status' || current?.type === 'scenario_status') throw new UserError('FIXED_STATUS');
     if (current?.type === 'entry_type') this.assertNotUsedByPreset('entry_type_id', id);
     this.db.prepare('UPDATE config_options SET is_active = 0 WHERE id = ?').run(id);
   }
 
   saveTemplate(id: number | null, name: string, templateText: string): ReportTemplate {
     const cleanedName = name.trim();
-    if (!cleanedName || !templateText.trim()) throw new Error('Template name and text are required.');
+    if (!cleanedName || !templateText.trim()) throw new UserError('TEMPLATE_REQUIRED');
     const stamp = now();
     if (id) {
       this.db.prepare('UPDATE report_templates SET name = ?, template_text = ?, updated_at = ? WHERE id = ?').run(cleanedName, templateText, stamp, id);
@@ -3729,7 +3730,7 @@ Attachments:
   getReportImagePath(bugId: number): string {
     const attachments = this.getBug(bugId)?.attachments ?? [];
     const image = attachments.find(attachment => attachment.source_type === 'annotation') ?? attachments[0];
-    if (!image?.content_hash) throw new Error('The report screenshot is unavailable.');
+    if (!image?.content_hash) throw new UserError('SCREENSHOT_MISSING');
     return this.resolveAttachmentPath(image.content_hash, image.file_extension);
   }
 
@@ -3837,7 +3838,7 @@ Attachments:
       const attach = dataDb.prepare('UPDATE attachments SET bug_id = ?, updated_at = ?, pending_capture_until = NULL WHERE id = ? AND bug_id IS NULL');
       this.enqueueBugSyncEvent(bugId, 'INSERT');
       input.attachment_ids.forEach((attachmentId) => {
-        if (attach.run(bugId, stamp, attachmentId).changes !== 1) throw new Error('A capture attachment is no longer available. Review the screenshots before saving.');
+        if (attach.run(bugId, stamp, attachmentId).changes !== 1) throw new UserError('MISSING_CAPTURE');
         this.enqueueAttachmentSyncEvent(attachmentId, 'UPDATE');
       });
       return bugId;
@@ -3998,8 +3999,8 @@ Attachments:
   createAnnotatedAttachment(parentId: number, contentHash: string, fileExtension: string, mimeType = 'image/png'): Attachment {
     const dataDb = this.workspaceDataDb();
     const parent = dataDb.prepare('SELECT * FROM attachments WHERE id = ?').get(parentId) as { bug_id: number | null } | undefined;
-    if (!parent) throw new Error('Original attachment not found.');
-    if (!parent.bug_id) throw new Error('Annotated attachments must belong to a saved entry.');
+    if (!parent) throw new UserError('ORIGINAL_MISSING');
+    if (!parent.bug_id) throw new UserError('UNSAVED_ATTACHMENT');
     const bugId = parent.bug_id;
     const stamp = now();
     const tx = dataDb.transaction(() => {

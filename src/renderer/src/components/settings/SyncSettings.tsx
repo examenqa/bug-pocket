@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../../shared/userErrors';
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Cloud, HelpCircle, LogOut, Pencil, Plus, RefreshCw, Trash2, UserCircle2 } from 'lucide-react';
 import type { SettingsData, SyncAccountMode, SyncAccountSetup, SyncAuthResult, SyncConnectionResult, SyncDiagnosticsRow, SyncRolePermission, SyncSessionStatus, SyncWorkspaceOption, TeamInvitePayload } from '../../../../shared/types';
@@ -104,7 +105,7 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       showToast('Supabase credentials saved locally.');
       return true;
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not save Supabase credentials.', 'error');
+      showToast(friendlyError(caught), 'error');
       return false;
     } finally {
       setSaving(false);
@@ -136,16 +137,16 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
     try {
       if (!(await saveCredentials())) return;
       const result = (await window.bugPocket.testSupabaseConnection()) as SyncConnectionResult;
-      setTestResult(result);
-      showToast(result.message, result.success ? 'success' : 'error');
+      setTestResult(result.success ? result : { ...result, message: friendlyError(result.message) });
+      showToast(result.success ? result.message : friendlyError(result.message), result.success ? 'success' : 'error');
     } catch (caught) {
       const result = {
         success: false,
         configured: Boolean(projectUrl.trim() && anonKey.trim()),
-        message: caught instanceof Error ? caught.message : 'Supabase connection test failed.'
+        message: friendlyError(caught)
       } satisfies SyncConnectionResult;
       setTestResult(result);
-      showToast(result.message, result.success ? 'success' : 'error');
+      showToast(result.message, 'error');
     } finally {
       setTesting(false);
     }
@@ -189,12 +190,12 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       const result = (authMode === 'login'
         ? await window.bugPocket.authSignIn(cleanedEmail, password)
         : await window.bugPocket.authSignUp(cleanedEmail, password, setup)) as SyncAuthResult;
-      showToast(result.message, result.success ? 'success' : 'error');
+      showToast(result.success ? result.message : friendlyError(result.message), result.success ? 'success' : 'error');
       await refresh();
       await loadSession();
       if (result.success) setPassword('');
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Supabase authentication failed.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setAuthBusy(false);
     }
@@ -204,11 +205,11 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
     setAuthBusy(true);
     try {
       const result = (await window.bugPocket.authSignOut()) as SyncAuthResult;
-      showToast(result.message, result.success ? 'success' : 'error');
+      showToast(result.success ? result.message : friendlyError(result.message), result.success ? 'success' : 'error');
       await refresh();
       await loadSession();
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not sign out.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setAuthBusy(false);
     }
@@ -221,11 +222,11 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
     setSwitchingWorkspace(true);
     try {
       const result = (await window.bugPocket.switchWorkspace(workspaceId)) as SyncAuthResult;
-      showToast(result.message, result.success ? 'success' : 'error');
+      showToast(result.success ? result.message : friendlyError(result.message), result.success ? 'success' : 'error');
       await refresh();
       await loadSession();
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not switch workspace.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setSwitchingWorkspace(false);
     }
@@ -248,14 +249,14 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
     setSavingWorkspaceName(true);
     try {
       const result = (await window.bugPocket.updateWorkspaceName(workspaceId, nextName)) as SyncAuthResult;
-      showToast(result.message, result.success ? 'success' : 'error');
+      showToast(result.success ? result.message : friendlyError(result.message), result.success ? 'success' : 'error');
       if (result.success) {
         setEditingWorkspaceName(false);
         await refresh();
         await loadSession();
       }
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not update workspace name.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setSavingWorkspaceName(false);
     }
@@ -274,7 +275,7 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       await refresh();
       await loadSession();
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not claim the issue user code.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setClaimingIssueUserCode(false);
     }
@@ -288,7 +289,7 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       showToast('Sync retry triggered.');
       await refresh();
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not retry sync queue.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setRetryingSync(false);
     }
@@ -315,7 +316,7 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       setInviteEmail('');
       showToast('Member pre-authorized and team invite code generated. Share the code and passphrase separately.');
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not generate an invite code.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setGeneratingInvite(false);
     }
@@ -333,7 +334,7 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       setJoinPassphrase('');
       setPendingInvite(imported);
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not import the team invite.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setAuthBusy(false);
     }
@@ -351,7 +352,7 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       await refresh();
       showToast('Team connection imported. Log in with your invited Supabase account to continue.');
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not save the team connection.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setAuthBusy(false);
     }
@@ -380,7 +381,7 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       await refresh();
       showToast('Cloud workspace disconnected from this device.');
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not disconnect the cloud workspace.', 'error');
+      showToast(friendlyError(caught), 'error');
     } finally {
       setAuthBusy(false);
     }
@@ -391,7 +392,7 @@ export function SyncSettings({ settings, mutationReady, refresh, showToast }: Sy
       await window.bugPocket.copyText(generatedInviteCode);
       showToast('Invite code copied.');
     } catch (caught) {
-      showToast(caught instanceof Error ? caught.message : 'Could not copy the invite code.', 'error');
+      showToast(friendlyError(caught), 'error');
     }
   };
 

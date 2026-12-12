@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../shared/userErrors';
 import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BugDetails } from '../../../shared/types';
 import { buildBugUpdateInput, DetailsSaveState, serializeBugUpdateInput } from '../utils/bugUpdate';
@@ -114,7 +115,7 @@ export function useAutoSave({ bug, setBug, saveCallback, showToast, pauseAutoSav
         return updated;
       } catch (caught) {
         setSaveState('error');
-        const message = caught instanceof Error ? caught.message : 'Unable to save details.';
+        const message = friendlyError(caught);
         showToast?.(message, 'error');
         throw caught;
       } finally {

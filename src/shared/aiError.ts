@@ -1,37 +1,41 @@
 /** Public AI failures contain app-owned categories only, never upstream diagnostics. */
 const aiErrorMessages = {
-  AI_FAILED: 'AI processing failed. Please check your AI settings and retry.',
+  AI_FAILED: 'Something went wrong. Try again.',
   AI_TRIAGE_BLOCKED: 'AI triage is unavailable. Check your access and app state, then retry.',
   AI_TRIAGE_CONFIRMATION_CHANGED: 'The AI request changed. Review it again before sending.',
-  AI_PROVIDER_UNAVAILABLE: 'This AI provider is not available in this version.',
-  AI_AUTH: 'Invalid API Key. Please check your AI Settings.',
-  AI_CREDITS: 'API Key lacks sufficient funds or credits.',
+  AI_PROVIDER_UNAVAILABLE: 'This AI provider is unavailable. Choose a supported provider in settings.',
+  AI_AUTH: 'The API key is invalid. Check the key in AI settings.',
+  AI_CREDITS: 'There are not enough credits for this request. Check your AI account balance.',
   AI_FORBIDDEN: 'The AI account does not have access to this request. Check its permissions.',
   AI_MODEL_UNAVAILABLE: 'The AI model is unavailable. Check the configured model and account access.',
-  AI_RATE_LIMIT: 'API rate limit or free tier quota exceeded.',
-  AI_SERVER: 'AI Provider is currently experiencing server issues.',
+  AI_RATE_LIMIT: 'The AI request limit was reached. Check your quota or try again later.',
+  AI_SERVER: 'The AI provider is having trouble. Try again later.',
   AI_CONNECTION: 'Could not connect to the AI provider. Check the endpoint and connection.',
   AI_KEY_NOT_CONFIGURED: 'AI API key is not configured. Add one in Settings > AI Processing.',
   AI_NOT_CONFIGURED: 'AI triage is not configured. Add a Gemini API key in Settings.',
-  AI_BASE_URL_REQUIRED: 'AI Base URL is required.',
-  AI_BASE_URL_INVALID: 'AI Base URL must use HTTPS. HTTP is allowed only for localhost or a loopback IP address.',
-  AI_BASE_URL_CREDENTIALS: 'AI Base URL must not contain credentials. Use the API Key field instead.',
-  AI_BASE_URL_QUERY: 'AI Base URL must not contain a query string or fragment.',
-  AI_MODEL_REQUIRED: 'AI Model ID is required.',
-  AI_SECURE_STORAGE_UNAVAILABLE: 'Secure key storage is not available on this Windows profile.',
-  AI_REPLACEMENT_KEY_EMPTY: 'Replacement API key cannot be empty.',
-  AI_IMAGE_ENCODING: 'Image payload failed to encode. Select a valid local image and retry.',
-  AI_ATTACHMENT_INVALID: 'AI attachment ID is invalid.',
-  AI_ATTACHMENT_UNAVAILABLE: 'The selected AI attachment is unavailable.',
-  AI_ATTACHMENT_MISSING: 'The selected AI attachment file is missing.',
-  AI_EMPTY_RESPONSE: 'AI provider returned an empty or invalid success response.',
-  AI_NATIVE_CONNECTION: 'Could not connect to Ollama at http://localhost:11434. Is the daemon running?',
+  AI_BASE_URL_REQUIRED: 'Enter the base URL for your AI provider.',
+  AI_BASE_URL_INVALID: 'The provider URL must use HTTPS. Use HTTP only for localhost or a loopback address.',
+  AI_BASE_URL_CREDENTIALS: 'Remove credentials from the URL and enter the API key in its own field.',
+  AI_BASE_URL_QUERY: 'Remove the query string or fragment from the AI provider URL.',
+  AI_MODEL_REQUIRED: 'Enter the model ID for your AI provider.',
+  AI_SECURE_STORAGE_UNAVAILABLE: 'Secure key storage is unavailable. Check your Windows profile and try again.',
+  AI_REPLACEMENT_KEY_EMPTY: 'Enter a replacement API key or keep the saved key.',
+  AI_IMAGE_ENCODING: 'The screenshot could not be prepared. Choose another image and try again.',
+  AI_ATTACHMENT_INVALID: 'Choose a screenshot attached to this report.',
+  AI_ATTACHMENT_UNAVAILABLE: 'This screenshot is unavailable. Choose another screenshot or send text only.',
+  AI_ATTACHMENT_MISSING: 'The screenshot file is missing. Attach it again or send text only.',
+  AI_EMPTY_RESPONSE: 'The AI provider returned an unreadable or empty response. Try again.',
+  AI_NATIVE_CONNECTION: 'Could not connect to Ollama. Check that it is running locally and try again.',
   AI_NATIVE_MODEL_INVALID: 'Invalid Ollama model name. Use only alphanumeric characters, hyphens, colons, underscores, and periods.',
   AI_NATIVE_MODEL_UNAVAILABLE: 'Ollama model is not available locally. Check the configured model.',
   AI_NATIVE_RESOURCE: 'Ollama hardware or runtime error. Check the local model and available resources.',
   AI_NATIVE_RESPONSE_INVALID: 'Ollama returned an invalid response. Check the configured model and retry.',
   AI_NATIVE_FAILED: 'Ollama triage failed. Check the local service and model, then retry.'
 } as const;
+
+export function isAiErrorMessage(value: string): boolean {
+  return Object.values<string>(aiErrorMessages).includes(value);
+}
 
 export type AiErrorCode = keyof typeof aiErrorMessages;
 

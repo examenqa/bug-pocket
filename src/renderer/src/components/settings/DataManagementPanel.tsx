@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useState } from 'react';
 import { ModalDialog } from '../shared/ModalDialog';
@@ -28,9 +29,9 @@ export function DataManagementPanel({
         showToast('Backup exported.');
         return;
       }
-      showToast(result.error || 'Backup export failed.', 'error');
+      showToast(friendlyError(result.error), 'error');
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Backup export failed.';
+      const message = friendlyError(caught);
       showToast(message, 'error');
     } finally {
       setExporting(false);
@@ -51,9 +52,9 @@ export function DataManagementPanel({
         showToast('Backup restored. Reloading...');
         return;
       }
-      showToast(result.error || 'Backup import failed.', 'error');
+      showToast(friendlyError(result.error), 'error');
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Backup import failed.';
+      const message = friendlyError(caught);
       showToast(message, 'error');
     } finally {
       if (!keepRestoreHandoff) {
@@ -74,7 +75,7 @@ export function DataManagementPanel({
       await refresh();
       showToast('Automated backup location saved.');
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Could not save automated backup location.';
+      const message = friendlyError(caught);
       showToast(message, 'error');
     } finally {
       setSavingLocation(false);
@@ -88,7 +89,7 @@ export function DataManagementPanel({
       await refresh();
       showToast('Automated backups disabled.');
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Could not clear automated backup location.';
+      const message = friendlyError(caught);
       showToast(message, 'error');
     } finally {
       setSavingLocation(false);

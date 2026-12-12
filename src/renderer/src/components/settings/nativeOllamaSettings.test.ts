@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../../shared/userErrors';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -76,7 +77,7 @@ function fixture(overrides: Record<string, unknown> = {}, update?: (enabled: boo
   }, { get(target, key) { assert.equal(key, 'updateAiTriageOptions', 'native Save cannot call BYOK, credential, daemon or inference operations'); return target[key as keyof typeof target]; } });
   const exports: { run?: () => Promise<void> } = {};
   runInNewContext(`${compiled}\nexports.run = saveNativeSettings;`, {
-    exports, Error, normalizeOllamaModelName, window: { bugPocket: bridge },
+    exports, Error, friendlyError, normalizeOllamaModelName, window: { bugPocket: bridge },
     enabled: true, modelName: 'unchanged-legacy model', mutationReady: true, loaded: true,
     ...refs, byokDrafts, keys,
     setEnabled: (value: boolean) => { state.enabled = value; },

@@ -1,8 +1,9 @@
+import { UserError } from '../../shared/userErrors';
 const hostedSupabaseHostSuffix = '.supabase.co';
 const localSupabaseHosts = new Set(['localhost', '127.0.0.1']);
 
 function invalidUrlError(): Error {
-  return new Error('Use a hosted https://<project>.supabase.co URL or local http://localhost/127.0.0.1 for Supabase.');
+  return new UserError('PROJECT_URL');
 }
 
 export function normalizeSupabaseProjectUrl(value: string): string {
@@ -41,14 +42,14 @@ export function normalizeSupabasePublishableKey(value: string): string {
   const key = value.trim();
   const lowered = key.toLowerCase();
   if (!key || key.length > 20_000 || lowered.includes('service_role') || lowered.includes('secret') || lowered.startsWith('sb_secret_')) {
-    throw new Error('Use a Supabase Publishable or legacy anon key. Secret and service_role keys are not allowed.');
+    throw new UserError('PROJECT_KEY_PRIVATE');
   }
 
   // Current publishable keys use this prefix. Rejecting every "sb_" key would
   // also reject legitimate publishable keys, so only the secret variant is blocked.
   const publishableKey = /^sb_publishable_[A-Za-z0-9_-]{8,}$/i.test(key);
   if (!publishableKey && !isLegacyAnonJwt(key)) {
-    throw new Error('Use a structurally valid Supabase Publishable or legacy anon key.');
+    throw new UserError('PROJECT_KEY_INVALID');
   }
 
   return key;

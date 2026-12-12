@@ -5,13 +5,13 @@ import { parseErrorForUI } from './errors';
 
 test('preserves fixed IPC field guidance without reflecting argument values', () => {
   const message = parseErrorForUI(new TypeError('Invalid IPC payload at arguments[0].environment: expected a short string.'));
-  assert.match(message, /Invalid IPC payload/);
+  assert.match(message, /Check the environment and try again/);
   assert.match(message, /environment/);
   assert.doesNotMatch(message, /AI Provider is currently/);
 });
 
 test('recognizes actual Electron IPC rejection prefix for the AI contract', () => {
-  assert.match(parseErrorForUI(new Error("Error invoking remote method 'ai:triageBug': TypeError: Invalid IPC payload at arguments[0].attachment_id: expected a non-empty string.")), /Invalid IPC payload for attachment/);
+  assert.match(parseErrorForUI(new Error("Error invoking remote method 'ai:triageBug': TypeError: Invalid IPC payload at arguments[0].attachment_id: expected a non-empty string.")), /Check the attachment and try again/);
 });
 
 test('maps only owned public error codes to fixed provider guidance', () => {
@@ -47,7 +47,7 @@ test('untrusted response text, legacy envelopes and causes never become UI text 
 test('unknown IPC fields and expectations provide fixed contract guidance only', () => {
   const secret = 'SYNTHETIC_UNTRUSTED_FIELD';
   const result = parseErrorForUI(new Error(`Invalid IPC payload at arguments[0].${secret}: expected ${secret}.`));
-  assert.match(result, /application contract/);
+  assert.match(result, /Check the information you entered/);
   assert.doesNotMatch(result, new RegExp(secret));
   assert.equal(parseErrorForUI(new Error(`Validation failed: ${secret}`)), getAiErrorMessage('AI_FAILED'));
 });

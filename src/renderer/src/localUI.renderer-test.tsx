@@ -46,7 +46,10 @@ export async function verifyLocalUI() {
     currentWorkspaceId: 'saved', currentWorkspaceCanWrite: false, cloudSyncActive: false,
     applications: [{ id: 1, name: 'Shop', is_synced: 1 }], issuePlatforms: [{ id: 1, value: 'Jira' }],
     shortcuts: [{ action: 'quick_capture', accelerator: 'Alt+P', is_enabled: 1, label: 'Quick Capture' }],
-    modules: [], entryTypes: [], statuses: [], scenarioStatuses: [], severities: [],
+    modules: [
+      { id: 11, application_id: 1, name: 'General' },
+      { id: 12, application_id: null, name: 'Unassigned' }
+    ], entryTypes: [], statuses: [], scenarioStatuses: [], severities: [],
     environments: [], devices: [], browsers: [], userRoles: [], presets: [{ id: 42, name: 'Ex' }],
     reportTemplates: [{ id: 1, name: 'Full Bug Report', template_text: 'Custom template' }],
     jiraWorkspaceUrl: 'https://example.atlassian.net'
@@ -235,6 +238,19 @@ export async function verifyLocalUI() {
     if (Number(discarded) !== 2 || nextNote.value || document.querySelector('dialog:modal')) {
       throw new Error('Clicking Cancel must discard immediately just like Esc');
     }
+    await open('/settings?card=modules', '.module-option-row .danger');
+    const moduleButtons = host.querySelectorAll<HTMLButtonElement>('.module-option-row .danger');
+    if (!moduleButtons[0]?.disabled || moduleButtons[0].title !== 'An application needs at least one module. Add another before deleting this one.' ||
+        moduleButtons[1]?.disabled) throw new Error('Only the last assigned module must be protected and explain why');
+    await act(async () => moduleButtons[0].click());
+    if (document.querySelector('dialog:modal')) throw new Error('Disabled delete opened a dialog');
+    settings.modules.push({ ...settings.modules[0], id: 13, name: 'Orders' });
+    await open('/settings/general?card=modules', '.module-option-row .danger:enabled');
+    if (host.querySelector('.module-option-row .danger:disabled')) throw new Error('Adding a second module must allow deletion');
+    window.bugPocket.deleteModule = async () => { throw new Error('Unexpected failure at C:/private/data.sqlite'); };
+    await click('.module-option-row .danger', '.confirm-dialog');
+    await click('.confirm-submit', '.toast.error');
+    if (host.querySelector('.toast.error')?.textContent !== 'Something went wrong. Try again.') throw new Error('Unexpected error leaked details');
     await open('/settings?card=applications', '.option-row button[title="Edit option"]:enabled');
     await click('.shortcut-reset-button', '.confirm-dialog');
     await click('.confirm-actions button', '.shortcut-reset-button');

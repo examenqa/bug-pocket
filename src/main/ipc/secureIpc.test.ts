@@ -1,3 +1,5 @@
+import { withFriendlyErrors } from './friendlyErrors';
+import { friendlyError, messages, UserError } from '../../shared/userErrors';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { IpcMainInvokeEvent } from 'electron';
@@ -53,4 +55,25 @@ test('FFmpeg Help channels take no paths or other renderer-supplied arguments', 
     assert.doesNotThrow(() => validators[channel]([]));
     assert.throws(() => validators[channel](['C:/unrelated']), TypeError);
   }
+});
+
+test('desktop IPC returns only public guidance and logs the original unexpected error', async () => {
+  const logged: unknown[] = [];
+  let invoke!: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
+  const ipc = withFriendlyErrors({ handle(_channel, listener) { invoke = listener; } }, error => logged.push(error));
+  const registrar = createSecureIpcRegistrar(ipc, createIpcArgumentValidators(), () => true);
+  const unexpected = new Error('Database failed at C:/private/data.sqlite');
+  registrar.handle('settings:deleteModule', (_event, id) => {
+    if (id === 1) throw new UserError('LAST_MODULE');
+    return Promise.reject(unexpected);
+  });
+  const sender = {} as IpcMainInvokeEvent;
+  const expected = (code: string, message: string) => ({ bugPocketFailure: { code, message } });
+  assert.deepEqual(await invoke(sender, 1), expected('LAST_MODULE', messages.LAST_MODULE));
+  assert.deepEqual(await invoke(sender, null), expected('INVALID_INPUT', messages.INVALID_INPUT));
+  assert.equal(logged.length, 0);
+  assert.deepEqual(await invoke(sender, 2), expected('UNEXPECTED', 'Something went wrong. Try again.'));
+  assert.deepEqual(logged, [unexpected]);
+  assert.equal(friendlyError(new Error("Error invoking remote method 'settings:deleteModule': Error: An application must keep at least one module.")), messages.LAST_MODULE);
+  assert.equal(friendlyError(new Error("Error invoking remote method 'settings:deleteModule': Error: private")), messages.UNEXPECTED);
 });

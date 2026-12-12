@@ -1,3 +1,4 @@
+import { friendlyError } from '../../shared/userErrors';
 import Database from 'better-sqlite3';
 import {
   copyFileSync,
@@ -109,7 +110,8 @@ export function cleanupSqliteSidecars(userDataPath: string): void {
 async function createBackupArchiveInternal(
   filePath: string,
   source: BackupArchiveSource,
-  tempDirectory: string
+  tempDirectory: string,
+  describeFailure: (error: unknown) => string
 ): Promise<BackupExportResult> {
   const tempDatabasePaths: string[] = [];
   try {
@@ -210,7 +212,7 @@ async function createBackupArchiveInternal(
       const fail = (error: Error): void => finish({
         success: false,
         filePath,
-        error: error.message || 'Backup export failed.'
+        error: describeFailure(error)
       });
 
       output.on('close', () => finish({ success: true, filePath, bytesWritten: archive.pointer() }));
@@ -239,7 +241,7 @@ async function createBackupArchiveInternal(
     return {
       success: false,
       filePath,
-      error: error instanceof Error ? error.message : 'Backup export failed.'
+      error: describeFailure(error)
     };
   } finally {
     tempDatabasePaths.forEach((tempPath) => rmSync(tempPath, { force: true }));
@@ -249,9 +251,10 @@ async function createBackupArchiveInternal(
 export function createBackupArchive(
   filePath: string,
   source: BackupArchiveSource,
-  tempDirectory: string
+  tempDirectory: string,
+  describeFailure: (error: unknown) => string = friendlyError
 ): Promise<BackupExportResult> {
-  return operationBarrier.acquire(() => createBackupArchiveInternal(filePath, source, tempDirectory));
+  return operationBarrier.acquire(() => createBackupArchiveInternal(filePath, source, tempDirectory, describeFailure));
 }
 
 function validateManifestFileName(value: unknown, label: string): string {

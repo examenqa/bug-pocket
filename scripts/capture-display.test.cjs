@@ -53,7 +53,7 @@ async function exerciseCursorCapture(invoke, invokeFrom) {
   await invoke('screenshot:start', undefined, null);
   assert.ok(dashboardVisible, 'capture failure restores the dashboard');
   assert.equal(dashboard.getOpacity(), dashboardOpacity, 'capture failure restores opacity');
-  assert.match(errors[0][0], /display under the pointer is unavailable/);
+  assert.equal(errors[0][0], 'The display is unavailable. Move the pointer to a visible display and try again.');
   assert.equal(await invoke('screenshot:getSource'), null);
   includeTarget = true;
   await invoke('screenshot:start', undefined, null);
@@ -72,7 +72,7 @@ async function exerciseCursorCapture(invoke, invokeFrom) {
   dashboard.hide = () => {};
   await invoke('screenshot:start', undefined, null);
   assert.equal(requests, 2, 'a missing hide event must time out without capturing');
-  assert.match(errors.at(-1)[0], /did not hide in time/);
+  assert.equal(errors.at(-1)[0], 'Bug Pocket could not hide its windows. Try capturing again.');
   assert.ok(dashboardVisible, 'a hide timeout leaves the dashboard available');
   assert.equal(dashboard.getOpacity(), dashboardOpacity, 'a hide timeout restores opacity');
   dashboard.hide = hideDashboard;

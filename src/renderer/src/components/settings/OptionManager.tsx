@@ -1,3 +1,4 @@
+import { friendlyError, UserError } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
@@ -81,7 +82,7 @@ export function OptionManager<TId extends TaxonomyId>({
     try {
       await action();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not update setting.');
+      setError(friendlyError(caught));
     }
   };
 
@@ -261,7 +262,7 @@ export function OptionManager<TId extends TaxonomyId>({
                       confirmLabel="Merge" success="Options merged"
                       onConfirm={async () => {
                         const target = items.find((candidate) => candidate.id === mergeTargetId);
-                        if (!target || !onMerge) throw new Error('Choose a target option.');
+                        if (!target || !onMerge) throw new UserError('MERGE_TARGET');
                         await onMerge(item.id, target.id, item, target);
                         setMergingId(null);
                       }}

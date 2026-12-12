@@ -1,3 +1,5 @@
+import { friendlyError } from '../../../../shared/userErrors';
+import { useToast } from '../shared/ToastContext';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useState } from 'react';
 
@@ -10,6 +12,7 @@ export function JiraWorkspacePanel({
   mutationReady: boolean;
   refresh: () => Promise<void>;
 }) {
+  const showToast = useToast();
   const [draft, setDraft] = useState(value ?? '');
   const [status, setStatus] = useState('');
 
@@ -25,6 +28,8 @@ export function JiraWorkspacePanel({
     window.setTimeout(() => setStatus(''), 1800);
   };
 
+  const saveUrl = () => save().catch(error => showToast(friendlyError(error), 'error'));
+
   return (
     <div className="panel jira-workspace-panel">
       <div className="panel-heading">
@@ -37,14 +42,14 @@ export function JiraWorkspacePanel({
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => { if (draft.trim()) void save(); }}
+          onBlur={() => { if (draft.trim()) void saveUrl(); }}
           placeholder="https://your-site.atlassian.net"
           disabled={!mutationReady}
         />
         {value && !draft.trim() ? (
           <ConfirmButton disabled={!mutationReady} question="Clear the saved Jira site URL?"
             confirmLabel="Clear URL" success="Jira site URL cleared" onConfirm={save}>Clear URL</ConfirmButton>
-        ) : <button onClick={() => void save()} disabled={!mutationReady}>Save</button>}
+        ) : <button onClick={() => void saveUrl()} disabled={!mutationReady}>Save</button>}
       </div>
       {status && <p className="settings-save-note">{status}</p>}
     </div>

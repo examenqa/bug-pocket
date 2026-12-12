@@ -1,4 +1,5 @@
 import { Dispatch, MutableRefObject, SetStateAction, useEffect, useRef, useState } from 'react';
+import { messages } from '../../../shared/userErrors';
 import type { ToastAction } from '../components/shared/ToastBanner';
 import type { AiOriginal, AiTriageBugPayload, AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
 import { parseAiErrorCode } from '../../../shared/aiError';
@@ -125,13 +126,13 @@ export function useAiTriage({
     let reviewedSend: { bug: BugDetails; review: AiConfirmation } | undefined;
     try {
       const monitor = readinessMonitor.current;
-      if (!monitor) throw new Error('Could not read AI configuration. Please retry.');
+      if (!monitor) throw new Error(messages.AI_CONFIG);
       const [target, configuration] = await Promise.all([
         window.bugPocket.getAiTriageTarget(),
         monitor.refresh()
       ]);
       if (confirmationCheck.current !== check) return;
-      if (!monitor.isCurrent(configuration)) throw new Error('Could not read current AI configuration. Please retry.');
+      if (!monitor.isCurrent(configuration)) throw new Error(messages.AI_CONFIG);
       if (!target || !aiConfigurationReady(configuration)) {
         cancelAiConfirmation();
         showToast('Configure a Gemini API key in Settings.', 'error');
@@ -141,7 +142,7 @@ export function useAiTriage({
         const beforeRefresh = bugRef.current;
         const storedBug = await window.bugPocket.getBug(beforeRefresh.id);
         if (confirmationCheck.current !== check) return;
-        if (!monitor.isCurrent(configuration)) throw new Error('Could not read current AI configuration. Please retry.');
+        if (!monitor.isCurrent(configuration)) throw new Error(messages.AI_CONFIG);
         const latestBug = bugRef.current;
         if (latestBug?.id === beforeRefresh.id && target.workspaceId === currentView.current.settings.currentWorkspaceId) {
           if (!storedBug || storedBug.id !== beforeRefresh.id) {
@@ -273,7 +274,7 @@ export function useAiTriage({
       if (result.status === 'timed_out') {
         setAiStatus(restingStatus);
         setAiAnnouncement(operation + ' timed out.');
-        showToast(result.message, 'error');
+        showToast(messages.AI_TIMEOUT, 'error');
         return;
       }
       if (result.status === 'failed' && parseAiErrorCode(result.message) === 'AI_TRIAGE_CONFIRMATION_CHANGED') {

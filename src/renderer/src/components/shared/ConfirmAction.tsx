@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../../shared/userErrors';
 import { useId, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
@@ -26,10 +27,7 @@ export function ConfirmDialog({ question, details, confirmLabel, phrase, success
       await onConfirm();
       if (success) showToast(success);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      showToast(message.includes('active preset')
-        ? 'This item is used by an active preset. Update or delete the preset first.'
-        : message, 'error');
+      showToast(friendlyError(error), 'error');
     } finally {
       onClose();
     }

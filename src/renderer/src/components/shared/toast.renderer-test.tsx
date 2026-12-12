@@ -24,8 +24,23 @@ export async function verifyToasts() {
       notify('Saved');
       notify('word '.repeat(15), 'info');
       notify('Check settings', 'warning');
-      notify('Cannot save', 'error');
+      notify('Enter a module name.', 'error');
     });
+    await act(async () => {
+      notify("Error invoking remote method 'settings:deleteModule': Error: An application must keep at least one module.", 'error');
+      notify('Unexpected failure in settings:deleteModule', 'warning');
+      notify('bugs:update', 'info');
+      notify('private database path', 'error');
+      notify('get-ai-config');
+      notify('sync-status', 'warning');
+      notify(JSON.stringify({ userMessage: 'backup:restore', rawDetails: 'private' }), 'error');
+    });
+    if (host.textContent?.includes('Error invoking remote method') ||
+        /settings:deleteModule|bugs:update|get-ai-config|sync-status|backup:restore|private/.test(host.textContent ?? '') ||
+        !host.textContent?.includes('Add another before deleting this one.')) throw new Error('Unsafe notification text');
+    for (const button of host.querySelectorAll<HTMLButtonElement>('.toast-close')) {
+      if (button.parentElement?.textContent?.match(/^(Something went wrong|An application needs)/)) await act(async () => button.click());
+    }
     await clock.advance(5000);
     expect('success');
     expect('info');

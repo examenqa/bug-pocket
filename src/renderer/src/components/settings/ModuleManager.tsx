@@ -1,3 +1,4 @@
+import { friendlyError, messages } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react';
@@ -56,8 +57,8 @@ export function ModuleManager({
     try {
       await action();
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Could not update modules.';
-      if (message.includes('active preset')) showToast('Cannot delete because it is currently used by an active preset. Please update or delete the preset first.', 'error');
+      const message = friendlyError(caught);
+      if (message === messages.PRESET_IN_USE) showToast(message, 'error');
       setError(message);
     }
   };
@@ -94,7 +95,7 @@ export function ModuleManager({
     setEditContext(nextContext);
   };
 
-  const renderModuleRow = (module: Module, applicationId?: TaxonomyId) => (
+  const renderModuleRow = (module: Module, applicationId?: TaxonomyId, lastModule = false) => (
     <div className="option-row module-option-row" key={module.id}>
       {editingId === module.id ? (
         <div className="option-edit-stack">
@@ -125,7 +126,9 @@ export function ModuleManager({
         <>
           <span className="option-name" title={module.name}>{module.name}</span>
           {!readOnly && <button className="icon-button" disabled={!mutationReady} title="Edit module" onClick={() => startEdit(module)}><Pencil size={15} /></button>}
-          {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady} title="Remove module"
+          {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady || lastModule}
+            aria-label={`Remove module '${module.name}'`}
+            title={lastModule ? messages.LAST_MODULE : 'Remove module'}
             question={`Remove module '${module.name}'?`} confirmLabel="Remove module" success="Module removed"
             onConfirm={async () => { await window.bugPocket.deleteModule(module.id); await refresh(); }}><Trash2 size={15} /></ConfirmButton>}
         </>
@@ -170,7 +173,7 @@ export function ModuleManager({
               <section className="module-group" key={application.id}>
                 <h3>{application.name}</h3>
                 <div className="option-list">
-                  {applicationModules.map((module) => renderModuleRow(module, application.id))}
+                  {applicationModules.map((module) => renderModuleRow(module, application.id, applicationModules.length === 1))}
                   {!applicationModules.length && <p className="muted">No modules for this application yet.</p>}
                 </div>
               </section>

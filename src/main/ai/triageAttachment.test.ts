@@ -17,7 +17,7 @@ triageAttachmentTest('AI triage rejects arbitrary renderer path text as an attac
 
   triageAttachmentAssert.throws(
     () => resolveVerifiedTriageAttachmentPath(database, { attachment_id: '../../../Windows/System32/config/SAM' }),
-    /attachment ID is invalid/i
+    { message: 'Choose a screenshot attached to this report.' }
   );
   triageAttachmentAssert.equal(databaseRead, false);
 });

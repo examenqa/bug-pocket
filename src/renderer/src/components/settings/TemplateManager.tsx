@@ -1,3 +1,5 @@
+import { friendlyError } from '../../../../shared/userErrors';
+import { useToast } from '../shared/ToastContext';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
@@ -34,6 +36,7 @@ export function TemplateManager({
   templates: ReportTemplate[];
   refresh: () => Promise<void>;
 }) {
+  const showToast = useToast();
   const [selectedId, setSelectedId] = useState<number | null>(templates[0]?.id ?? null);
   const selected = useMemo(() => templates.find((template) => template.id === selectedId) ?? templates[0], [templates, selectedId]);
   const [name, setName] = useState(selected?.name ?? '');
@@ -78,7 +81,14 @@ export function TemplateManager({
       </div>
       <textarea ref={textareaRef} value={templateText} onChange={(event) => setTemplateText(event.target.value)} />
       <div className="template-action-row">
-        <button className="primary" onClick={async () => { await window.bugPocket.saveTemplate(selected?.id ?? null, name, templateText); await refresh(); }}><Save size={16} /> Save Template</button>
+        <button className="primary" onClick={async () => {
+          try {
+            await window.bugPocket.saveTemplate(selected?.id ?? null, name, templateText);
+            await refresh();
+          } catch (error) {
+            showToast(friendlyError(error), 'error');
+          }
+        }}><Save size={16} /> Save Template</button>
         <ConfirmButton onConfirm={resetToDefault} disabled={!defaultReportTemplates[selectedTemplateName]}
           question={`Reset template '${selectedTemplateName}' to its default?`} details="This replaces the text in the editor."
           confirmLabel="Reset template" success="Template reset in the editor">Reset to Default</ConfirmButton>

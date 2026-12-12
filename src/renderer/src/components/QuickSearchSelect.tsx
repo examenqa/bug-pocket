@@ -1,13 +1,9 @@
+import { friendlyError } from '../../../shared/userErrors';
 import { Plus } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CSSProperties, KeyboardEvent } from 'react';
 
-function quickPanelErrorMessage(caught: unknown): string {
-  if (caught instanceof Error && caught.message) return caught.message;
-  if (typeof caught === 'string' && caught.trim()) return caught;
-  return 'Could not create this item.';
-}
 export type QuickSelectValue = string | number | null;
 
 interface QuickSelectOption {
@@ -105,7 +101,7 @@ export const QuickSearchSelect = forwardRef<HTMLInputElement, QuickSearchSelectP
         setOpen(false);
         inputRef.current?.focus();
       } catch (caught) {
-        setCreateError(quickPanelErrorMessage(caught));
+        setCreateError(friendlyError(caught));
         setOpen(true);
         inputRef.current?.focus();
       } finally {

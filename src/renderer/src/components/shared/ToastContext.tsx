@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../../shared/userErrors';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ToastVariant } from '../../../../shared/types';
 import { ToastBanner, type ToastAction } from './ToastBanner';
@@ -18,7 +19,9 @@ export function ToastProvider({ children, suppressToast = false }: { children: R
     setToasts(current => [...current, toast]);
   }, [suppressToast]);
 
-  useEffect(() => window.bugPocket.onToast(showToast), [showToast]);
+  useEffect(() => window.bugPocket.onToast((message, variant) => {
+    showToast(variant === 'error' ? friendlyError(message) : message, variant);
+  }), [showToast]);
 
   const banner = (toast: typeof toasts[number]) => <ToastBanner key={toast.id} {...toast} onClose={closeToast} />;
   return (

@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Keyboard, RefreshCw } from 'lucide-react';
@@ -34,8 +35,12 @@ export function ShortcutSettingsPanel({
 
   const updateShortcut = async (shortcut: ShortcutSetting, accelerator: string, enabled = true): Promise<void> => {
     setError('');
-    await window.bugPocket.updateShortcut(shortcut.action, accelerator, enabled);
-    await refresh();
+    try {
+      await window.bugPocket.updateShortcut(shortcut.action, accelerator, enabled);
+      await refresh();
+    } catch (error) {
+      setError(friendlyError(error));
+    }
   };
 
   const resetShortcuts = async (): Promise<void> => {

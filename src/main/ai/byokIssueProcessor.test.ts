@@ -44,7 +44,7 @@ test('incomplete configuration cannot replace persisted credentials or settings'
       assert.throws(() => saveByokAiConfig(database, {
         provider: 'Gemini', ...fields, customSystemPrompt: 'new-prompt',
         apiKeyOperation: { action: 'replace', value: 'replacement-secret' }
-      }), /required|not configured/i);
+      }), { message: fields.baseUrl.trim() ? 'Enter the model ID for your AI provider.' : 'Enter the base URL for your AI provider.' });
       assert.deepEqual(snapshot(), before, 'invalid configuration must not mutate saved settings or ciphertext');
     }
   } finally {

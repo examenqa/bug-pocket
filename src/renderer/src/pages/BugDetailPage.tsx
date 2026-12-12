@@ -1,3 +1,4 @@
+import { friendlyError } from '../../../shared/userErrors';
 import { screenshotLabel } from '../../../shared/attachmentNames';
 import { ConfirmButton } from '../components/shared/ConfirmAction';
 import { ModalDialog } from '../components/shared/ModalDialog';
@@ -223,7 +224,7 @@ export function BugDetailsView({
       await window.bugPocket.copyReportImage(bug.id, settings.currentWorkspaceId);
       showDetailsToast('Image copied.');
     } catch (error) {
-      showDetailsToast(error instanceof Error ? error.message : 'Unable to copy the screenshot.', 'error');
+      showDetailsToast(friendlyError(error), 'error');
     }
   };
   const openIssuePlatform = async (platform: IssuePlatformLink): Promise<void> => {
@@ -234,7 +235,7 @@ export function BugDetailsView({
         workspaceId: settings.currentWorkspaceId,
         showToast: showDetailsToast
       }, window.bugPocket);
-    } catch (error) { showDetailsToast(error instanceof Error ? error.message : String(error), 'error'); }
+    } catch (error) { showDetailsToast(friendlyError(error), 'error'); }
   };
   const openTicketUrl = async (): Promise<void> => {
     const url = bug.issue_url.trim();

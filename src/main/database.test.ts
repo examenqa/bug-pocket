@@ -90,7 +90,7 @@ test('presets require a module from the chosen application and the last active m
       db.deletePreset(preset.id);
       const second = db.addModule('Payments', app.id);
       db.deleteModule(general.id);
-      assert.throws(() => db.deleteModule(second.id), /at least one module/);
+      assert.throws(() => db.deleteModule(second.id), { code: 'LAST_MODULE', message: 'An application needs at least one module. Add another before deleting this one.' });
       assert.ok(db.getSettings().modules.some(module => module.id === second.id));
     }
   } finally {
@@ -358,7 +358,7 @@ test('Supabase settings accept only trusted project URLs and publishable keys', 
     });
     assert.equal(database.updateSupabaseInviteEmail(' Invited.User@Example.com '), 'invited.user@example.com');
     assert.equal(database.getSupabaseInviteEmail(), 'invited.user@example.com');
-    assert.throws(() => database.updateSupabaseInviteEmail('not-an-email'), /valid invitee email/i);
+    assert.throws(() => database.updateSupabaseInviteEmail('not-an-email'), { code: 'INVITE_EMAIL', message: 'Enter a valid email address for the person you want to invite.' });
   } finally {
     database.close();
     rmSync(dataDir, { recursive: true, force: true });
@@ -522,7 +522,7 @@ test('allocates provisional local issue keys and canonical workspace keys', () =
     assert.equal(localApplication.issue_prefix, 'APP');
     assert.throws(
       () => database.addApplication('Another Portal', 'Duplicate prefix fixture', 'APP'),
-      /prefix APP is already in use/i
+      { code: 'PREFIX_TAKEN', message: 'Another application uses this prefix. Choose a different prefix.' }
     );
 
     const firstLocalBug = quickBug(localApplication.id, 'First local issue');

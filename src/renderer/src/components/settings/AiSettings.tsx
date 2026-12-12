@@ -1,3 +1,5 @@
+import { AiPublicError } from '../../../../shared/aiError';
+import { friendlyError } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useRef, useState } from 'react';
 import type { AiByokConfig, AiConfigSaveInput, AiProvider } from '../../../../shared/types';
@@ -117,11 +119,14 @@ export function NativeOllamaSettings({ mutationReady, refresh }: AiSettingsProps
     let replacement = '';
     try {
       if (modelEdited.current) {
-        if (!modelName.trim()) throw new Error('Native Ollama model name is required.');
+        if (!modelName.trim()) {
+          setError('Enter an Ollama model name.');
+          return;
+        }
         replacement = normalizeOllamaModelName(modelName);
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Invalid native Ollama model name.');
+      setError(friendlyError(caught));
       return;
     }
     savingRef.current = true;
@@ -230,8 +235,8 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
     try {
       const cleanedBaseUrl = baseUrl.trim().replace(/\/+$/, '');
       const cleanedModelId = modelId.trim();
-      if (!clearApiKey && !cleanedBaseUrl) throw new Error('Base URL is required.');
-      if (!clearApiKey && !cleanedModelId) throw new Error('Model ID is required.');
+      if (!clearApiKey && !cleanedBaseUrl) throw new AiPublicError('AI_BASE_URL_REQUIRED');
+      if (!clearApiKey && !cleanedModelId) throw new AiPublicError('AI_MODEL_REQUIRED');
       const replacementKey = apiKey.trim();
       const apiKeyOperation: AiConfigSaveInput['apiKeyOperation'] = clearApiKey
         ? { action: 'clear' }
@@ -261,7 +266,7 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
       window.setTimeout(() => setStatus(''), 1800);
     } catch (caught) {
       if (clearApiKey) throw caught;
-      setError(caught instanceof Error ? caught.message : 'Unable to save AI settings.');
+      setError(friendlyError(caught));
     } finally {
       setSaving(false);
     }

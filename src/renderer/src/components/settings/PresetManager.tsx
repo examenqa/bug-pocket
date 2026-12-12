@@ -1,3 +1,4 @@
+import { friendlyError, messages } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react';
@@ -104,9 +105,9 @@ export function PresetManager({
       await refresh();
       reset();
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Could not save preset.';
+      const message = friendlyError(caught);
       setError(message);
-      if (message.includes('3 Quick Capture presets')) showToast(message, 'error');
+      if (message === messages.PRESET_LIMIT) showToast(message, 'error');
     }
   };
 
