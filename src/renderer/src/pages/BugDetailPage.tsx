@@ -1,7 +1,7 @@
 import { ConfirmButton } from '../components/shared/ConfirmAction';
 import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, Clipboard, Download, Gauge, Save, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Camera, Check, Copy, ChevronLeft, ChevronRight, Clipboard, Download, Gauge, Save, Trash2, X } from 'lucide-react';
 import type { AttachmentDownloadResult, BugDetails, CaptureStatus, SettingsData, TaxonomyId } from '../../../shared/types';
 import { Badge } from '../components/shared/Badge';
 import { PillDropdown } from '../components/shared/PillDropdown';
@@ -39,6 +39,11 @@ export function BugDetailsView({
 }) {
   const [bug, setBug] = useState<BugDetails | null>(null);
   const [copied, setCopied] = useState('');
+  const [backRequested, setBackRequested] = useState(false);
+  const cancelBack = useRef<HTMLButtonElement>(null);
+  const [idCopied, setIdCopied] = useState(false);
+  const copyTimer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
   const [isAiReportOpen, setIsAiReportOpen] = useState(false);
   const confirmationOpener = useRef<HTMLButtonElement | null>(null);
   const [lastEditedField, setLastEditedField] = useState<keyof BugDetails | null>(null);
@@ -46,12 +51,14 @@ export function BugDetailsView({
   const saveBugCallback = useCallback((bugToSave: BugDetails) => window.bugPocket.updateBug(bugToSave.id, buildBugUpdateInput(bugToSave)) as Promise<BugDetails>, []);
   const {
     flushSync,
+    hasUnsavedChanges,
+    isSaving,
     bugRef,
     saveState,
     setSaveState,
     markDirty,
     resetSavedBaseline
-  } = useAutoSave({ bug, setBug, saveCallback: saveBugCallback, showToast: showDetailsToast });
+  } = useAutoSave({ bug, setBug, saveCallback: saveBugCallback, showToast: showDetailsToast, pauseAutoSave: backRequested });
 
   const developerReadOnly = !settings.currentWorkspaceCanWrite;
   const {
@@ -91,13 +98,21 @@ export function BugDetailsView({
     showToast: showDetailsToast
   });
 
+  // Wait for already-started writes. Only edits still pending can be discarded.
+  useEffect(() => {
+    if (backRequested && !hasUnsavedChanges && !isSaving) onBack();
+  }, [backRequested, hasUnsavedChanges, isSaving, onBack]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !document.querySelector('dialog:modal')) onBack();
+      if (event.defaultPrevented || event.key !== 'ArrowLeft' || !event.altKey ||
+          event.ctrlKey || event.shiftKey || event.metaKey) return;
+      event.preventDefault();
+      if (!event.repeat && !document.querySelector('dialog:modal')) setBackRequested(true);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onBack]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,7 +174,21 @@ export function BugDetailsView({
     if (developerReadOnly) return;
     try { await flushSync(); showDetailsToast('Details saved successfully.'); } catch { /* Save owner reports the failure. */ }
   };
-  const backToDashboard = (): void => { onBack(); };
+  const reportId = bug.issue_key || `BUG-${bug.id}`;
+  const copyId = async (): Promise<void> => {
+    try {
+      await window.bugPocket.copyText(reportId);
+      window.clearTimeout(copyTimer.current);
+      setIdCopied(true);
+      copyTimer.current = window.setTimeout(() => setIdCopied(false), 1500);
+    } catch {
+      showDetailsToast('Could not copy the report ID.', 'error');
+    }
+  };
+  const saveAndLeave = async (): Promise<void> => {
+    try { await flushSync(); }
+    catch { setBackRequested(false); } // Keep the draft visible with the save error.
+  };
   const fieldSaveStatus = (key: keyof BugDetails): React.ReactNode => {
     if (lastEditedField !== key || (saveState !== 'saving' && saveState !== 'saved')) return null;
     return (
@@ -247,10 +276,35 @@ export function BugDetailsView({
 
   return (
     <section className="details-route-view page details">
-      <header className="page-header">
-        <div>
-          <button className="text-button" onClick={() => void backToDashboard()}>Back to dashboard</button>
-          <span className="issue-key detail-issue-key">{bug.issue_key || `BUG-${bug.id}`}</span>
+      {backRequested && hasUnsavedChanges && (
+        <ModalDialog className="backup-restore-dialog leave-report-dialog" aria-labelledby="leave-report-title"
+          initialFocus={cancelBack} onDismiss={() => setBackRequested(false)}>
+          <h2 id="leave-report-title">Save changes to {reportId}?</h2>
+          <p>{isSaving ? 'Saving changes…' : 'Discarding will lose your unsaved changes.'}</p>
+          <div className="confirm-actions">
+            <button type="button" ref={cancelBack} onClick={() => setBackRequested(false)}>Cancel</button>
+            <button type="button" className="danger" disabled={isSaving} onClick={() => {
+              resetSavedBaseline(null);
+              showDetailsToast('Unsaved changes discarded.', 'info');
+            }}>Discard</button>
+            <button type="button" className="primary" disabled={isSaving} onClick={() => void saveAndLeave()}>Save</button>
+          </div>
+        </ModalDialog>
+      )}
+      <header className="page-header report-header">
+        <div className="report-navigation">
+          <button type="button" className="back-to-dashboard" onClick={() => setBackRequested(true)}
+            title="Back to dashboard (Alt+Left)" aria-keyshortcuts="Alt+ArrowLeft">
+            <ArrowLeft size={17} aria-hidden="true" /> Back to dashboard
+          </button>
+          <button type="button" className="issue-key detail-issue-key" title="Copy ID" aria-label={`Copy ID ${reportId}`}
+            onClick={() => void copyId()}>
+            {reportId}
+            {idCopied ? <Check size={15} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            <span role="status" aria-live="polite">{idCopied ? 'Copied' : ''}</span>
+          </button>
+        </div>
+        <div className="report-heading">
           <h1>{entryDisplay.title}</h1>
           {entryDisplay.preview && <p className="detail-title-preview">{entryDisplay.preview}</p>}
           <p>{bug.entry_type || 'Bug'} / {bug.environment || 'No environment'} / {bug.user_role || 'No role'} / {bug.device || 'No device'} / {bug.browser || 'No browser'} / Created {formatDate(bug.created_at)} / Updated {formatDate(bug.updated_at)}</p>
@@ -259,7 +313,7 @@ export function BugDetailsView({
           {developerReadOnly && <span className="read-only-access-badge">Read-only access</span>}
           {!developerReadOnly && bug.entry_type === 'Scenario' && <button onClick={convertScenarioToBug}>Convert to Bug</button>}
           {!developerReadOnly && (
-            <ConfirmButton className="danger delete-report-button" question={`Delete report '${bug.issue_key || `BUG-${bug.id}`}'?`}
+            <ConfirmButton className="danger delete-report-button" question={`Delete report '${reportId}'?`}
               confirmLabel="Delete report" onConfirm={deleteReport}><Trash2 size={16} strokeWidth={2.5} /> Delete Report</ConfirmButton>
           )}
           {!developerReadOnly && <button className="primary save-detail-button" onClick={save}><Save size={17} strokeWidth={2.5} /> Save Details</button>}
@@ -350,7 +404,7 @@ export function BugDetailsView({
                     <span className="attachment-actions">
                       <button className="icon-button" title="Download screenshot" onClick={() => void downloadAttachment(attachment.id)}><Download size={15} /></button>
                       {!developerReadOnly && <ConfirmButton className="icon-button danger" title="Remove attachment"
-                        question={`Remove Screenshot ${index + 1} from ${bug.issue_key || `BUG-${bug.id}`}?`}
+                        question={`Remove Screenshot ${index + 1} from ${reportId}?`}
                         confirmLabel="Remove screenshot" success="Screenshot removed" onConfirm={() => removeAttachment(attachment.id)}>
                         <Trash2 size={15} /></ConfirmButton>}
                     </span>

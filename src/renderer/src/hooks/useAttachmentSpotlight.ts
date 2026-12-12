@@ -127,6 +127,7 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
   useEffect(() => {
     if (!spotlight) return;
     const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.altKey || event.defaultPrevented) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         setSpotlight(null);

@@ -5921,8 +5921,67 @@ dialog[aria-modal="true"] :focus-visible {
   background: #eef4fb;
 }
 
+.page-header.report-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 18px;
+}
+
+.report-navigation {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report-heading {
+  overflow-wrap: anywhere;
+}
+
+.report-header .header-actions {
+  align-self: start;
+  max-width: 302px;
+}
+
+.report-navigation button {
+  display: inline-flex;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--pocket-blue-dark);
+  box-shadow: none;
+}
+
+.report-navigation button:hover {
+  background-color: #d9ebff;
+  border-color: #a8cff7;
+}
+
+.report-navigation button:focus-visible {
+  outline: 2px solid var(--pocket-blue);
+  outline-offset: 2px;
+}
+
+.detail-issue-key span:empty {
+  display: none;
+}
+
+.leave-report-dialog {
+  display: block;
+}
+
+@media (max-width: 1040px) {
+  .page-header.report-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .report-header .header-actions {
+    justify-self: end;
+  }
+}
+
 .detail-issue-key {
-  margin-top: 8px;
   padding: 3px 7px;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-sm);

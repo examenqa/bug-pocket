@@ -5,6 +5,7 @@ import { drainDraft, registerDraftFlush } from '../utils/draftLifecycle';
 import { useDebounce } from './useDebounce';
 
 interface UseAutoSaveOptions {
+  pauseAutoSave?: boolean;
   bug: BugDetails | null;
   setBug: Dispatch<SetStateAction<BugDetails | null>>;
   saveCallback: (bug: BugDetails) => Promise<BugDetails>;
@@ -16,7 +17,8 @@ interface TriggerSaveOptions {
   bugOverride?: BugDetails | null;
 }
 
-export function useAutoSave({ bug, setBug, saveCallback, showToast }: UseAutoSaveOptions) {
+export function useAutoSave({ bug, setBug, saveCallback, showToast, pauseAutoSave = false }: UseAutoSaveOptions) {
+  const [isSaving, setIsSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [saveState, setSaveState] = useState<DetailsSaveState>('idle');
   const bugRef = useRef<BugDetails | null>(bug);
@@ -39,7 +41,7 @@ export function useAutoSave({ bug, setBug, saveCallback, showToast }: UseAutoSav
   }, []);
 
   const formPayloadKey = useMemo(() => (bug ? serializeBugUpdateInput(buildBugUpdateInput(bug)) : ''), [bug]);
-  const debouncedFormPayloadKey = useDebounce(formPayloadKey, 1500);
+  const debouncedFormPayloadKey = useDebounce(pauseAutoSave ? '' : formPayloadKey, 1500);
 
   const markSavedSoon = useCallback((): void => {
     setSaveState('saved');
@@ -83,6 +85,7 @@ export function useAutoSave({ bug, setBug, saveCallback, showToast }: UseAutoSav
       return currentBug;
     }
 
+    setIsSaving(true);
     setSaveState('saving');
     const savePromise = (async (): Promise<BugDetails | null> => {
       try {
@@ -116,6 +119,7 @@ export function useAutoSave({ bug, setBug, saveCallback, showToast }: UseAutoSav
         throw caught;
       } finally {
         saveInFlightRef.current = null;
+        setIsSaving(false);
       }
     })();
     saveInFlightRef.current = savePromise;
@@ -128,7 +132,7 @@ export function useAutoSave({ bug, setBug, saveCallback, showToast }: UseAutoSav
   }, [triggerSave]);
 
   useEffect(() => {
-    if (!bugRef.current || !isDirtyRef.current || !debouncedFormPayloadKey) return;
+    if (pauseAutoSave || !bugRef.current || !isDirtyRef.current || !debouncedFormPayloadKey) return;
     if (debouncedFormPayloadKey !== formPayloadKey) return;
     if (debouncedFormPayloadKey === lastSavedPayloadRef.current) {
       isDirtyRef.current = false;
@@ -138,14 +142,15 @@ export function useAutoSave({ bug, setBug, saveCallback, showToast }: UseAutoSav
       return;
     }
     void triggerSave().catch(() => { /* The retained draft and toast expose the error. */ });
-  }, [debouncedFormPayloadKey, formPayloadKey, triggerSave]);
+  }, [debouncedFormPayloadKey, formPayloadKey, triggerSave, pauseAutoSave]);
 
   useEffect(() => registerDraftFlush(flushSync), [flushSync]);
 
   return {
     triggerSave,
     flushSync,
-    isSaving: saveState === 'saving',
+    isSaving,
+    hasUnsavedChanges: isDirty && (isSaving || formPayloadKey !== lastSavedPayloadRef.current),
     isDirty,
     isDirtyRef,
     bugRef,

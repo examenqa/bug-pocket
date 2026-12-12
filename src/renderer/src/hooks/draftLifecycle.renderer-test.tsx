@@ -103,7 +103,7 @@ async function run(): Promise<void> {
       owner.bugRef.current = next; setReport(next); owner.markDirty();
     });
   }
-  for (const [name, route] of [['Escape/dashboard', '/dashboard'], ['sidebar', '/settings/general'], ['another report', '/bugs/2']]) {
+  for (const [name, route] of [['dashboard route', '/dashboard'], ['sidebar', '/settings/general'], ['another report', '/bugs/2']]) {
     await reset();
     const writes: string[] = [];
     const gate = deferred<BugDetails>();
@@ -198,7 +198,7 @@ async function run(): Promise<void> {
   await verifyToasts();
   passed.push('Fake-clock toast duration, cap, overlap, hover and focus pause, priority and dismissal');
   await verifyLocalUI();
-  passed.push('Local UI, retired settings routes, tooltips and backup dialogs');
+  passed.push('Local UI, report Back and ID copy, destructive confirmations and backup dialogs');
   window.phase1Result = { passed };
 }
 window.startLifecycleTests = () => {
