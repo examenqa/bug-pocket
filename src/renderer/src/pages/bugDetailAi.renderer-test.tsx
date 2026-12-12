@@ -1,4 +1,5 @@
 import React, { act } from 'react';
+import { installFakeClock } from '../utils/fakeClock.renderer-test';
 import { createRoot } from 'react-dom/client';
 import type { AiRequestResult } from '../../../shared/aiRequest';
 import type { AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
@@ -27,12 +28,13 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
   let backNavigations = 0;
   const onBack = () => { backNavigations++; };
   let targetRead = Promise.resolve(target);
+  const dispatched: string[] = [];
   const pending: Array<(value: AiRequestResult<string>) => void> = [];
   window.bugPocket = {
     ...originalBridge, onToast: () => () => {}, onScreenshotCaptured: () => () => {},
     setDetailsDirty: async () => {}, getBug: async () => bug, getSettings: async () => settings,
     getAiTriageTarget: () => targetRead, getAttachmentPreview: async id => id === screenshot.id ? preview : '',
-    triageBug: async () => new Promise(resolve => pending.push(resolve)),
+    triageBug: async (_payload, id) => { dispatched.push(id); return new Promise(resolve => pending.push(resolve)); },
     updateBug: async (_id, input) => ({ ...bug, ...input, ai_triaged: Number(!!input.ai_triaged), reported: Number(input.reported) })
   };
   function button(label: string) {
@@ -43,18 +45,9 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
   function check(condition: unknown, message: string): asserts condition {
     if (!condition) throw new Error(message);
   }
-  const originalInterval = window.setInterval;
-  const originalNow = Object.getOwnPropertyDescriptor(performance, 'now');
-  let now = 0;
-  let tick: (() => void) | undefined;
-  window.setInterval = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
-    if (typeof handler === 'function' && delay === 1000) {
-      tick = () => handler(...args);
-      return 0;
-    }
-    return originalInterval(handler, delay, ...args);
-  }) as typeof window.setInterval;
-  Object.defineProperty(performance, 'now', { configurable: true, value: () => now });
+  let clock: ReturnType<typeof installFakeClock> | undefined;
+  const aborted: string[] = [];
+  window.bugPocket.cancelAiRequest = async id => { aborted.push(id); };
   async function dismiss(label: string, mode: 'Escape' | 'Cancel') {
     let finishPreflight!: (result: AiTriageTarget) => void;
     targetRead = new Promise(resolve => { finishPreflight = resolve; });
@@ -137,19 +130,32 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     const live = container.querySelector('.ai-triage-panel [role="status"][aria-live="polite"]');
     check(live, 'AI status must be mounted before dispatch');
     const triageOpener = button('AI Triage');
+    clock = installFakeClock();
     await act(async () => triageOpener.click());
     await act(async () => button('Send text only').click());
-    check(document.activeElement === triageOpener, 'Sending returns focus to the triage opener');
-    const timer = container.querySelector('[role="timer"][aria-live="off"]');
-    check(timer?.textContent === '0s elapsed' && live.textContent === 'AI triage started.', 'Triage starts with progress and a separate announcement');
+    const fields = Array.from(container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.ai-draft-field'));
+    const progress = container.querySelector('[role="progressbar"]');
+    const hint = container.querySelector('.ai-progress-hint');
+    check(button('Triaging…').disabled && document.activeElement === button('Cancel') &&
+      progress && !progress.hasAttribute('aria-valuenow') && !container.querySelector('[role="timer"]') &&
+      live.textContent === 'AI triage started.', 'Busy button, indeterminate progress, focus on Cancel and polite start');
+    check(fields.length === 5 && fields.every(f => f.readOnly) &&
+      !container.querySelector<HTMLTextAreaElement>('.detail-narrative-panel label:last-child textarea')?.readOnly, 'Only the five AI fields are locked');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const animation of [getComputedStyle(progress, '::after'), getComputedStyle(fields[0]), getComputedStyle(container.querySelector('.ai-request-spinner')!)]) {
+      check((animation.animationName === 'none') === reduced, 'Progress motion must respect system preferences');
+    }
     const editor = container.querySelector<HTMLElement>('textarea.report-preview')!;
     editor.focus();
-    now = 3200;
-    await act(async () => tick?.());
-    check(String(timer.textContent) === '3s elapsed' && live.textContent === 'AI triage started.', 'Elapsed time advances without changing the announcement');
+    await clock.advance(9999);
+    check(!hint?.textContent, 'No premature delay message');
+    await clock.advance(1);
+    check(String(hint?.textContent) === 'Still working. Triage with a screenshot can take up to a minute.', 'Show the delay message at ten seconds');
     await act(async () => pending[0]({ status: 'completed', value: '{"title":"Generated report"}' }));
-    check(String(live.textContent) === 'AI triage finished.' && !timer.isConnected && document.activeElement === editor, 'Completion clears progress and preserves editor focus');
-    passed.push('AI triage shows elapsed seconds and announces completion without moving focus');
+    check(String(live.textContent) === 'AI triage finished.' && !progress.isConnected && fields.every(f => !f.readOnly) && document.activeElement === editor, 'Completion clears progress and preserves editor focus');
+    passed.push('AI triage locks only owned fields, displays progress and the 10s hint, and unlocks on completion');
+    clock.restore();
+    clock = undefined;
     await act(async () => button('Refine AI Draft').click());
     const correction = container.querySelector<HTMLTextAreaElement>('.ai-refinement-box textarea')!;
     await act(async () => {
@@ -162,26 +168,26 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     const refinementOpener = button('Submit Correction');
     await act(async () => refinementOpener.click());
     await act(async () => button('Send text only').click());
-    check(document.activeElement === refinementOpener, 'Sending returns focus to the refinement opener');
-    check(String(live.textContent) === 'AI refinement started.' && !button('Cancel AI').disabled, 'Refinement exposes progress and Cancel');
-    await act(async () => button('Cancel AI').click());
-    check(String(live.textContent) === 'AI request cancelled.' && !container.querySelector('[role="timer"]'), 'Cancellation clears progress');
+    check(button('Triaging…').disabled && document.activeElement === button('Cancel'), 'Refinement focuses the actionable Cancel control');
+    check(String(live.textContent) === 'AI refinement started.' && !button('Cancel').disabled, 'Refinement exposes progress and Cancel');
+    await act(async () => button('Cancel').click());
+    check(String(live.textContent) === 'AI request cancelled.' && aborted.at(-1) === dispatched[1] && !!dispatched[1] && !container.querySelector('[role="progressbar"]') && fields.every(f => !f.readOnly), 'Cancellation aborts the request and unlocks the editor');
     await act(async () => button('Submit Correction').click());
     await act(async () => button('Send text only').click());
     await act(async () => pending[1]({ status: 'completed', value: '{"title":"stale"}' }));
     check(String(live.textContent) === 'AI refinement started.', 'An older completion cannot clear newer progress');
     editor.focus();
+    const before = fields.map(f => f.value);
     await act(async () => pending[2]({ status: 'failed', message: '{"code":"AI_SERVER"}' }));
     check(String(live.textContent) === 'AI refinement failed.' && !container.querySelector('[role="timer"]') && document.activeElement === editor, 'Failure clears progress and preserves focus');
+    check(fields.every((f, i) => !f.readOnly && f.value === before[i]) && container.querySelector('.toast.error'), 'Failure preserves fields, unlocks and shows the error');
     passed.push('AI refinement reports start, cancellation and failure, ignoring stale results');
     bug.ai_triaged = 1;
     await act(async () => root.render(<ToastProvider><BugDetailsView key="reopened" bugId={1} settings={settings} onBack={onBack} /></ToastProvider>));
     check(!button('Refine AI Draft').disabled, 'A reopened triaged report offers refinement without a repeat send');
     passed.push('Reopening a triaged report restores the refinement control');
   } finally {
-    window.setInterval = originalInterval;
-    if (originalNow) Object.defineProperty(performance, 'now', originalNow);
-    else Reflect.deleteProperty(performance, 'now');
+    clock?.restore();
     await act(async () => root.unmount());
     container.remove();
     window.bugPocket = originalBridge;

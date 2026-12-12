@@ -2730,6 +2730,7 @@ kbd {
 }
 
 .detail-narrative-panel {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -3028,14 +3029,47 @@ figcaption span {
 }
 
 .ai-request-progress {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr auto;
   gap: 8px;
-  font-variant-numeric: tabular-nums;
 }
 
-.ai-request-progress button {
-  margin-left: auto;
+.ai-request-progress .ai-triage-button:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+
+.ai-progress-hint {
+  color: var(--pocket-blue-dark);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ai-progress-hint:empty {
+  position: absolute;
+}
+
+.ai-progress-track {
+  position: absolute;
+  inset: 0 12px auto;
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #d7eaff;
+}
+
+.ai-progress-track::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--pocket-blue);
+}
+
+.detail-narrative-panel .ai-draft-field[readonly] {
+  background-color: #edf6ff;
+  border-color: #a8cef6;
+  cursor: progress;
 }
 
 .ai-request-spinner {
@@ -3048,6 +3082,24 @@ figcaption span {
 
 @media (prefers-reduced-motion: no-preference) {
   .ai-request-spinner { animation: ai-request-spin 1s linear infinite; }
+  .ai-progress-track::after {
+    width: 36%;
+    animation: ai-progress-slide 1.65s ease-in-out infinite alternate;
+  }
+  .detail-narrative-panel .ai-draft-field[readonly] {
+    background-image: linear-gradient(105deg, transparent 35%, #ffffffc9 50%, transparent 65%);
+    background-size: 250% 100%;
+    animation: ai-field-shimmer 2s linear infinite;
+  }
+}
+
+@keyframes ai-progress-slide {
+  to { transform: translateX(178%); }
+}
+
+@keyframes ai-field-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
 }
 
 @keyframes ai-request-spin {

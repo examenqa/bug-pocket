@@ -367,7 +367,8 @@ export function BugDetailsView({
       </div>
       <div className="detail-grid">
         <fieldset className="panel form-panel detail-narrative-panel read-only-fieldset" disabled={developerReadOnly} aria-label="Bug details">
-          <label className="field-with-status">Title<input value={detailTitleValue} onChange={(event) => updateField('title', event.target.value)} placeholder={entryDisplay.title} />{fieldSaveStatus('title')}</label>
+          {triaging && <div className="ai-progress-track" role="progressbar" aria-label="AI triage in progress" />}
+          <label className="field-with-status">Title<input className="ai-draft-field" readOnly={triaging} value={detailTitleValue} onChange={(event) => updateField('title', event.target.value)} placeholder={entryDisplay.title} />{fieldSaveStatus('title')}</label>
           <div className="detail-config-grid">
             <div className="field-with-status">
               <OptionSelect label="Entry Type" value={bug.entry_type || 'Bug'} options={settings.entryTypes} onChange={(value) => { updateField('entry_type', value); updateField('status', 'Draft', { trackStatus: false }); }} />
@@ -380,10 +381,10 @@ export function BugDetailsView({
             <div className="field-with-status"><ReferenceSelect label="Browser" value={bug.browser_id} options={settings.browsers} onChange={(value) => updateField('browser_id', value)} />{fieldSaveStatus('browser_id')}</div>
             <div className="field-with-status"><ReferenceSelect label="User Role" value={bug.user_role_id} options={settings.userRoles} onChange={(value) => updateField('user_role_id', value)} />{fieldSaveStatus('user_role_id')}</div>
           </div>
-          <label className="field-with-status">Bug Note<textarea value={bug.note} onChange={(event) => updateField('note', event.target.value)} />{fieldSaveStatus('note')}</label>
-          <label className="field-with-status">Steps to Reproduce<textarea value={bug.steps_to_reproduce} onChange={(event) => updateField('steps_to_reproduce', event.target.value)} onBlur={(event) => { const formatted = formatStepsAsNumberedList(event.target.value); if (formatted && formatted !== event.target.value) updateField('steps_to_reproduce', formatted); }} placeholder="Add steps to reproduce." />{fieldSaveStatus('steps_to_reproduce')}</label>
-          <label className="field-with-status">Expected Result<textarea value={bug.expected_result} onChange={(event) => updateField('expected_result', event.target.value)} placeholder="Add the expected behavior." />{fieldSaveStatus('expected_result')}</label>
-          <label className="field-with-status">Actual Result<textarea value={bug.actual_result} onChange={(event) => updateField('actual_result', event.target.value)} placeholder="Defaults to the bug note if blank." />{fieldSaveStatus('actual_result')}</label>
+          <label className="field-with-status">Bug Note<textarea className="ai-draft-field" readOnly={triaging} value={bug.note} onChange={(event) => updateField('note', event.target.value)} />{fieldSaveStatus('note')}</label>
+          <label className="field-with-status">Steps to Reproduce<textarea className="ai-draft-field" readOnly={triaging} value={bug.steps_to_reproduce} onChange={(event) => updateField('steps_to_reproduce', event.target.value)} onBlur={(event) => { if (triaging) return; const formatted = formatStepsAsNumberedList(event.target.value); if (formatted && formatted !== event.target.value) updateField('steps_to_reproduce', formatted); }} placeholder="Add steps to reproduce." />{fieldSaveStatus('steps_to_reproduce')}</label>
+          <label className="field-with-status">Expected Result<textarea className="ai-draft-field" readOnly={triaging} value={bug.expected_result} onChange={(event) => updateField('expected_result', event.target.value)} placeholder="Add the expected behavior." />{fieldSaveStatus('expected_result')}</label>
+          <label className="field-with-status">Actual Result<textarea className="ai-draft-field" readOnly={triaging} value={bug.actual_result} onChange={(event) => updateField('actual_result', event.target.value)} placeholder="Defaults to the bug note if blank." />{fieldSaveStatus('actual_result')}</label>
           <label className="field-with-status">Other Details<textarea value={bug.other_details} onChange={(event) => updateField('other_details', event.target.value)} />{fieldSaveStatus('other_details')}</label>
         </fieldset>
         <aside className="panel detail-routing-panel">
@@ -435,20 +436,19 @@ export function BugDetailsView({
               {!developerReadOnly && (
                 <div className="ai-triage-panel">
                   <span className="ai-request-announcement" role="status" aria-live="polite" aria-atomic="true">{aiAnnouncement}</span>
-                  {triaging && <AiRequestProgress onCancel={cancelAi} />}
-                  {aiStatus !== 'completed' && !(triaging && showAiRefinement) ? (
-                    <button className="ai-triage-button" disabled={aiTriageDisabled && !triaging} aria-disabled={aiTriageDisabled} onClick={event => openAiConfirmation(event.currentTarget)}>
-                      <Gauge size={16} /> {triaging ? 'Triaging...' : 'AI Triage'}
+                  {triaging ? <AiRequestProgress onCancel={cancelAi} /> : aiStatus !== 'completed' ? (
+                    <button className="ai-triage-button" disabled={aiTriageDisabled} onClick={event => openAiConfirmation(event.currentTarget)}>
+                      <Gauge size={16} /> AI Triage
                     </button>
                   ) : (
                     <>
                       <button className="ai-triage-button secondary" disabled={aiTriageDisabled} onClick={() => setShowAiRefinement((visible) => !visible)}>
-                        <Gauge size={16} /> {triaging ? 'Refining...' : 'Refine AI Draft'}
+                        <Gauge size={16} /> Refine AI Draft
                       </button>
                       {showAiRefinement && (
                         <div className="ai-refinement-box">
                           <textarea aria-label="Correction for AI refinement" value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
-                          <button disabled={(aiTriageDisabled && !triaging) || !aiRefinementNote.trim()} aria-disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={event => openAiConfirmation(event.currentTarget, aiRefinementNote)}>Submit Correction</button>
+                          <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={event => openAiConfirmation(event.currentTarget, aiRefinementNote)}>Submit Correction</button>
                         </div>
                       )}
                     </>
