@@ -1,4 +1,8 @@
-# Bug Pocket mark provenance — 25 November 2026
+# Bug Pocket icon sources
+
+The five [SVGs](../assets/brand) were supplied directly in the EXA-206 follow-up on 12 December 2026. See the [icon review](evidence/icons/README.md) for current outputs. The following record concerns the previous artwork.
+
+## Bug Pocket mark provenance — 25 November 2026
 
 Vali supplied this source statement in the release-preparation chat on 25 November 2026: “You(ChatGPT) suggested the name and again you created the logo based on my instructions”. This is the owner's account of the origin, recorded as such. The repository does not contain the original generation chat, prompt, output receipt, generation date or account/plan record. Git commits establish custody and later resizing, not independent authorship or ownership.
 

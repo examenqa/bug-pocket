@@ -57,7 +57,7 @@ function fixture(t) {
   const existing = {
     'resources/store-startup/bug_pocket_store_startup.node': Buffer.from([0, 1, 2]),
     'resources/app.asar.unpacked/node_modules/better-sqlite3/build/Release/better_sqlite3.node': Buffer.from([3, 4, 5]),
-    'resources/assets/icon.png': Buffer.from([6, 7, 8]),
+    'resources/icons/icon.ico': Buffer.from([6, 7, 8]),
     'resources/app.asar': Buffer.from('synthetic preload/application sentinel'),
     'ffmpeg.dll': Buffer.from('synthetic media sentinel'),
     'dxcompiler.dll': Buffer.from('synthetic DXCompiler sentinel')

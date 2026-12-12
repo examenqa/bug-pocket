@@ -1,7 +1,7 @@
 // Store-only configuration for the pinned electron-builder 26.18.1.
 // Do not load this file or run the builder in the regular account.
 // package.json's default NSIS configuration and version remain unchanged.
-const { closeSync, existsSync, openSync, readSync, statSync } = require('node:fs');
+const { existsSync, statSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 const metadata = require('./package.json');
 const base = metadata.build;
@@ -13,12 +13,7 @@ const windowsRequirements = {
   maxVersionTested: '10.0.26300.0'
 };
 
-const requiredArtwork = [
-  ['StoreLogo.png', 50, 50],
-  ['Square150x150Logo.png', 150, 150],
-  ['Square44x44Logo.png', 44, 44],
-  ['Wide310x150Logo.png', 310, 150]
-];
+const { verifyIconInputs } = require('./scripts/icon-assets.cjs');
 
 function requireStoreInputs() {
   const missing = [];
@@ -29,26 +24,7 @@ function requireStoreInputs() {
     }
   }
 
-  for (const [name, width, height] of requiredArtwork) {
-    let descriptor;
-    try {
-      descriptor = openSync(join(__dirname, 'build', 'appx', name), 'r');
-      const header = Buffer.alloc(24);
-      const count = readSync(descriptor, header, 0, header.length, 0);
-      const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-      if (count !== header.length ||
-          !header.subarray(0, 8).equals(pngSignature) ||
-          header.toString('ascii', 12, 16) !== 'IHDR' ||
-          header.readUInt32BE(16) !== width ||
-          header.readUInt32BE(20) !== height) {
-        missing.push(`${name} (${width}x${height} PNG)`);
-      }
-    } catch {
-      missing.push(`${name} (${width}x${height} PNG)`);
-    } finally {
-      if (descriptor !== undefined) closeSync(descriptor);
-    }
-  }
+  verifyIconInputs();
 
   if (!existsSync(join(__dirname, 'build', 'appx-startup.xml'))) {
     missing.push('build/appx-startup.xml');

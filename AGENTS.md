@@ -297,9 +297,9 @@ Quick Capture fields remain:
 Important packaging constraints:
 
 - `asarUnpack` must include `**/*.node` and `node_modules/better-sqlite3/**/*`.
-- `extraResources` copies `assets/` into packaged resources.
+- `extraResources` copies the three generated ICOs from `build/` into packaged `resources/icons/`.
 - Main-process assets use `getAssetPath()` and `process.resourcesPath` when packaged.
-- Windows icon source is `build/icon.ico`.
+- `npm run icons` renders `build/icon.ico`, the tray variants and Store artwork from `assets/brand/`. See `docs/evidence/icons/README.md`.
 - `afterPack` runs `scripts/patch-windows-icon.cjs` because executable resource editing is handled explicitly.
 - `scripts/fix-preload.js` is required after electron-vite build. Do not remove it without verifying development, start, and packaged preload paths.
 - Close running Bug Pocket processes before rebuilding `release-build`.

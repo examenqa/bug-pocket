@@ -214,6 +214,7 @@ if (require.main === module) {
       const receipt = verifyStagedStoreFfmpegSource({
         root: path.resolve(__dirname, '..'), appOutDir: path.resolve(candidate)
       });
+      require('./icon-assets.cjs').verifyStagedIcons(path.resolve(candidate));
       console.log(JSON.stringify(receipt));
     } catch (error) {
       console.error(error.message);

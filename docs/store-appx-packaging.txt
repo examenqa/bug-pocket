@@ -1,3 +1,9 @@
+Bug Pocket artwork update for EXA-206, 12 December 2026
+
+See docs/evidence/icons/README.md for the current icons, their locations and
+the pending manifest and MakePri checks. The earlier favicon conversion and
+asset hashes below describe past candidates.
+
 Bug Pocket — 5 December 2026 Store candidate
 
 Electron 45.6.1 keeps module ABI 150. The Windows x64 candidate build script
