@@ -273,7 +273,7 @@ Closing the main window normally minimizes Bug Pocket to the system tray. Applic
 
 Important renderer files:
 
-- `DashboardPage.tsx`: state tabs, filters, bug list, count metric, and attachment spotlight.
+- `DashboardPage.tsx`: state tabs, filters, bug counts, and whole-row report navigation.
 - `BugDetailPage.tsx`: editable report, attachment actions, report preview, export actions, and AI triage.
 - `useAutoSave.ts`: details debounce, dirty comparison, in-flight state, and flush handshake.
 - `SettingsPage.tsx`: route-based settings content.

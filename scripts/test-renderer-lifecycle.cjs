@@ -26,9 +26,17 @@ try {
           const { done, value } = await contents.executeJavaScript('window.dashboardKeyboardSteps.next()');
           if (done) break;
           if (typeof value !== 'string') {
-            const mouse = { ...value, button: 'left', clickCount: 1 };
-            await contents.debugger.sendCommand('Input.dispatchMouseEvent', { ...mouse, type: 'mousePressed' });
-            await contents.debugger.sendCommand('Input.dispatchMouseEvent', { ...mouse, type: 'mouseReleased' });
+            const { x, y, action } = value;
+            const sendMouse = event => contents.debugger.sendCommand('Input.dispatchMouseEvent', { x, y, ...event });
+            await sendMouse({ type: 'mouseMoved' });
+            if (action === 'hover') continue;
+            const mouse = { button: 'left', clickCount: 1 };
+            await sendMouse({ ...mouse, type: 'mousePressed', buttons: 1 });
+            if (action === 'drag') {
+              await sendMouse({ type: 'mouseMoved', button: 'left', buttons: 1, x: x + 10 });
+              await sendMouse({ type: 'mouseMoved', button: 'left', buttons: 1, x: x + 100 });
+            }
+            await sendMouse({ ...mouse, type: 'mouseReleased', x: action === 'drag' ? x + 100 : x });
             continue;
           }
           const code = value;
@@ -38,7 +46,7 @@ try {
           await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...input, type: 'keyDown', text });
           await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...input, type: 'keyUp' });
         }
-        console.log('PASS Dashboard keyboard activation, independent controls and pointer clicks');
+        console.log('PASS Dashboard row keyboard navigation, accessible labels, pointer clicks and text selection');
         app.exit(0); return;
       }
       await contents.executeJavaScript('window.startLifecycleTests()');

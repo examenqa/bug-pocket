@@ -1,11 +1,10 @@
 import React from 'react';
-import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { SettingsData } from '../../../shared/types';
 import { Dashboard } from './DashboardPage';
 import '../styles.css';
 
-type TestInput = 'Tab' | 'Enter' | 'Space' | { x: number; y: number };
+type TestInput = 'Tab' | 'Enter' | 'Space' | { x: number; y: number; action?: 'hover' | 'drag' };
 
 declare global {
   interface Window {
@@ -36,69 +35,82 @@ function clickPosition(element: Element) {
 // Each yield lets Chromium deliver native input before the next assertion.
 async function* checkDashboard(): AsyncGenerator<TestInput> {
   const opened: number[] = [];
-  const previewed: number[] = [];
   const bug = {
-    id: 42, issue_key: '', title: 'Keyboard sample', note: '', status: 'Draft',
-    severity: 'Medium', created_at: '2026-11-20T12:00:00Z', attachment_count: 1
+    id: 3, issue_key: 'ARR-3', title: 'Checkout total', note: 'The cart shows the full price.',
+    status: 'Draft', severity: 'High', created_at: '2026-11-20T12:00:00Z', attachment_count: 1
+  };
+  const other = {
+    ...bug, id: 42, issue_key: '', severity: 'Medium', attachment_count: 0,
+    title: 'Delivery preferences are lost when returning to the previous step in the checkout form'
   };
   const settings = {
     currentWorkspaceCanWrite: false, shortcuts: [], applications: [], modules: [],
     environments: [], entryTypes: [], severities: []
   } as unknown as SettingsData;
   window.bugPocket = {
-    listBugs: async () => [bug],
-    getBugStatusCounts: async () => ({ total: 1, draft: 1, reported: 0, discarded: 0 }),
-    onBugsChanged: () => () => {},
-    getAttachmentLineage: async () => [],
-    getAttachmentPreview: async () => document.createElement('canvas').toDataURL('image/png'),
-    getBug: async (id: number) => {
-      previewed.push(id);
-      return { ...bug, attachments: [{ id: 7, file_name: 'sample.png' }] };
-    }
+    listBugs: async () => [bug, other],
+    getBugStatusCounts: async () => ({ total: 2, draft: 2, reported: 0, discarded: 0 }),
+    onBugsChanged: () => () => {}
   } as unknown as typeof window.bugPocket;
   const container = document.body.appendChild(document.createElement('div'));
   const root = createRoot(container);
   try {
     root.render(<Dashboard settings={settings} onSelect={id => opened.push(id)} />);
-    const preview = await waitForElement(container, 'button[aria-label="Preview 1 attachment"]');
-    const row = preview.closest('tr');
-    const open = row?.querySelector('button[aria-label="Open report BUG-42: Keyboard sample"]');
-    check(row && open instanceof HTMLButtonElement && preview instanceof HTMLButtonElement, 'Missing native report or preview button');
-    check(open.type === 'button' && !open.disabled && open.tabIndex === 0, 'Report button must be tabbable');
-    check(!row.matches('[role=button], [tabindex]') && !row.querySelector('button button'), 'Row controls must be independent');
+    const row = await waitForElement(container, 'tbody tr');
+    const nextRow = row.nextElementSibling;
+    check(nextRow, 'Expected two dashboard entries');
+    const open = row.querySelector('button');
+    const next = nextRow.querySelector('button');
+    check(open && next, 'Each row needs a native title button');
+    for (const button of [open, next]) {
+      const entry = button.closest('tr')!;
+      const stops = [...entry.querySelectorAll<HTMLElement>('*')].filter(item => item.tabIndex >= 0);
+      check(!entry.matches('[role=button], [tabindex]'), 'The table row must be passive');
+      check(stops.length === 1 && stops[0] === button && button.type === 'button' && !button.disabled,
+        'Only the report title should be tabbable, even with attachments');
+    }
+    check(row.querySelector('span.issue-key')?.textContent === 'ARR-3' && open.textContent === bug.title,
+      'Show the ID alone in a plain chip and the title in the button');
+    check(open.ariaLabel === 'Open report ARR-3: Checkout total. Severity High', 'Missing report name or severity');
+    check(next.ariaLabel === `Open report BUG-42: ${other.title}. Severity Medium`, 'Preserve fallback ID and full title');
+    check(next.scrollWidth > next.clientWidth && getComputedStyle(next).textOverflow === 'ellipsis',
+      'Long titles should truncate visually');
+    const severity = row.querySelector('.severity-pill');
+    check(severity && severity.matches('[aria-hidden="true"]:not([tabindex])[data-tooltip="Severity: High"]'),
+      'The severity gauge must be decorative with a hover tooltip');
 
     container.querySelector<HTMLButtonElement>('.filter-toggle')!.focus();
     yield 'Tab';
-    check(document.activeElement === open, 'Tab must reach the report button');
+    check(document.activeElement === open && open.matches(':focus-visible'), 'Tab must reach the title');
+    check(getComputedStyle(row).outlineStyle !== 'none', 'Keyboard focus must outline the row');
     yield 'Enter';
-    check(opened.join() === '42', 'Enter must open the report once');
-    yield 'Space';
-    check(opened.join() === '42,42', 'Space must open the report once');
-
-    const metadata = row.querySelectorAll<HTMLElement>('[data-tooltip]');
-    check(metadata.length === 2 && metadata[0].dataset.tooltip === 'Severity: Medium' &&
-      metadata[1].matches('time'), 'Expected only severity and creation time');
-    for (const item of metadata) {
-      yield 'Tab';
-      check(document.activeElement === item, 'Tab must reach each metadata tooltip');
-      yield 'Enter';
-      yield clickPosition(item);
-    }
+    check(opened.join() === '3', 'Enter must open the first report once');
     yield 'Tab';
-    check(document.activeElement === preview, 'Tab must reach the separate attachment button');
+    check(document.activeElement === next, 'Tab must move directly to the next report title');
     yield 'Space';
-    const dialog = await waitForElement(document.body, 'dialog:modal[aria-label="Screenshot preview"]');
-    await waitForElement(dialog, 'img[alt="sample.png"]');
-    check(container.inert && dialog.contains(document.activeElement), 'Preview must isolate the dashboard and take focus');
-    check(previewed.join() === '42', 'Space must open the attachment preview once');
-    check(opened.join() === '42,42', 'Metadata and preview must leave report selection alone');
+    check(opened.join() === '3,42', 'Space must open the second report once');
 
-    flushSync(() => dialog.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]')!.click());
-    check(!container.inert && !dialog.isConnected && document.activeElement === preview, 'Closing must restore the dashboard and attachment button focus');
-    yield clickPosition(row.querySelector('.context-cell strong')!);
-    check(opened.join() === '42,42,42', 'Clicking a plain row cell must open the report once');
-    yield clickPosition(open);
-    check(opened.join() === '42,42,42,42', 'Clicking the report button must open the report once');
+    yield { ...clickPosition(severity), action: 'hover' };
+    check(severity.matches(':hover') && getComputedStyle(severity, '::after').content.includes('Severity: High'),
+      'The stretched button must leave the severity tooltip visible on hover');
+    for (const selector of ['.issue-key', '.entry-title', '.badge', '.table-note', '.context-cell strong',
+      '.state-pill', '.severity-pill', 'time', '.attachment-count']) {
+      const before = opened.length;
+      yield clickPosition(row.querySelector(selector)!);
+      check(opened.length === before + 1 && opened[before] === bug.id, `Clicking ${selector} must open the report once`);
+    }
+    const empty = nextRow.querySelector('.attachment-cell')!;
+    const point = clickPosition(empty);
+    check(document.elementFromPoint(point.x, point.y) === next, 'The title button must cover empty cell space');
+    yield point;
+    check(opened.at(-1) === other.id, 'The stretched button must open its own report');
+
+    const note = row.querySelector('.table-note')!;
+    const { y } = clickPosition(note);
+    const before = opened.length;
+    yield { action: 'drag', x: note.getBoundingClientRect().left + 1, y };
+    check(window.getSelection()?.toString().startsWith('The cart') && opened.length === before,
+      'Dragging should select description text without navigating');
   } finally {
     root.unmount();
     container.remove();

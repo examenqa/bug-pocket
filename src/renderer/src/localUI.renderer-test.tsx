@@ -78,7 +78,7 @@ export async function verifyLocalUI() {
   }
 
   try {
-    await open('/dashboard', '.state-stack .severity-pill[aria-label="Severity: High"]');
+    await open('/dashboard', 'button[aria-label="Open report BUG-1: Checkout. Severity High"]');
     if (document.querySelectorAll('.state-stack svg').length !== 1) throw new Error('Expected only the severity icon');
     await click('.filter-toggle', '.filter-panel-shell.open');
     if (getActiveFilterChips({ syncStatus: 'Sync Pending' }, settings).length) throw new Error('Unexpected sync chip');

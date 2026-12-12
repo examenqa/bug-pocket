@@ -1,15 +1,11 @@
-import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useEffect, useState } from 'react';
-import type { Attachment } from '../../../shared/types';
-import { Camera, ChevronLeft, ChevronRight, Filter, Gauge, Plus, Search, X } from 'lucide-react';
+import { Camera, Filter, Gauge, Plus, Search, X } from 'lucide-react';
 import type { Bug, BugFilters, BugStatusCounts, SettingsData } from '../../../shared/types';
 import { Badge } from '../components/shared/Badge';
 import { Select } from '../components/shared/Select';
-import { ScreenshotAnnotator } from '../components/ScreenshotAnnotator';
 import { formatDate } from '../services/reports';
 import { getEntryDisplay, formatTableDate, severityClass, statusPillClass, shortcutDisplay } from '../utils/display';
 import { getActiveFilterChips, getModulesForApplication } from '../utils/filters';
-import { loadAttachmentLineage, SpotlightState } from '../utils/spotlight';
 import { resolveTaxonomyId } from '../utils/taxonomyIds';
 
 export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSelect: (id: number) => void }) {
@@ -17,7 +13,6 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
   const [filters, setFilters] = useState<BugFilters>({ reported: 'all' });
   const [statusCounts, setStatusCounts] = useState<BugStatusCounts>({ total: 0, draft: 0, reported: 0, discarded: 0 });
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [spotlight, setSpotlight] = useState<SpotlightState | null>(null);
 
   useEffect(() => {
     const refresh = async (): Promise<void> => {
@@ -37,94 +32,7 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
   const quickPanelShortcut = shortcutDisplay(settings.shortcuts.find((shortcut) => shortcut.action === 'quick_capture'), 'Ctrl+Alt+P');
   const globalScreenshotShortcut = shortcutDisplay(settings.shortcuts.find((shortcut) => shortcut.action === 'global_screenshot'), 'Ctrl+Alt+S');
   const clearFilters = (): void => setFilters({ reported: 'all', search: filters.search ?? '' });
-  const currentSpotlightAttachment = spotlight?.attachments[spotlight.index] ?? null;
-  const currentSpotlightPreview = currentSpotlightAttachment ? spotlight?.previews[currentSpotlightAttachment.id] ?? '' : '';
   const developerReadOnly = !settings.currentWorkspaceCanWrite;
-
-  const loadSpotlightPreview = async (attachment: Attachment): Promise<void> => {
-    setSpotlight((current) => (current ? { ...current, loading: true, error: '' } : current));
-    const [dataUrl, lineageData] = await Promise.all([
-      window.bugPocket.getAttachmentPreview(attachment.id) as Promise<string>,
-      loadAttachmentLineage(attachment.id)
-    ]);
-    setSpotlight((current) => {
-      if (!current) return current;
-      return {
-        ...current,
-        previews: { ...current.previews, [attachment.id]: dataUrl },
-        lineage: lineageData.lineage,
-        lineagePreviews: { ...current.lineagePreviews, ...lineageData.lineagePreviews },
-        loading: false,
-        error: dataUrl ? '' : 'Preview unavailable.'
-      };
-    });
-  };
-
-  const openAttachmentSpotlight = async (bug: Bug): Promise<void> => {
-    if (!bug.attachment_count) return;
-    setSpotlight({ bugId: bug.id, bugTitle: bug.title, attachments: [], index: 0, previews: {}, lineage: [], lineagePreviews: {}, loading: true, error: '' });
-    const details = await window.bugPocket.getBug(bug.id);
-    if (!details?.attachments.length) {
-      setSpotlight({ bugId: bug.id, bugTitle: bug.title, attachments: [], index: 0, previews: {}, lineage: [], lineagePreviews: {}, loading: false, error: 'No attachments found.' });
-      return;
-    }
-    setSpotlight({ bugId: bug.id, bugTitle: bug.title, attachments: details.attachments, index: 0, previews: {}, lineage: [], lineagePreviews: {}, loading: true, error: '' });
-    await loadSpotlightPreview(details.attachments[0]);
-  };
-
-  const showSpotlightIndex = (nextIndex: number): void => {
-    if (!spotlight?.attachments.length) return;
-    const boundedIndex = Math.max(0, Math.min(nextIndex, spotlight.attachments.length - 1));
-    const attachment = spotlight.attachments[boundedIndex];
-    setSpotlight((current) => (current ? { ...current, index: boundedIndex, loading: !current.previews[attachment.id], error: '' } : current));
-    void loadSpotlightPreview(attachment);
-  };
-
-  const saveSpotlightAnnotation = async (dataUrl: string): Promise<void> => {
-    if (developerReadOnly || !spotlight || !currentSpotlightAttachment) return;
-    const created = (await window.bugPocket.saveAnnotatedAttachment(currentSpotlightAttachment.id, dataUrl)) as Attachment;
-    const attachments = [created, ...spotlight.attachments.filter((attachment) => attachment.id !== currentSpotlightAttachment.id)];
-    const lineageData = await loadAttachmentLineage(created.id);
-    setSpotlight((current) => {
-      if (!current) return current;
-      return {
-        ...current,
-        attachments,
-        index: 0,
-        previews: { ...current.previews, [created.id]: dataUrl },
-        lineage: lineageData.lineage,
-        lineagePreviews: { ...current.lineagePreviews, ...lineageData.lineagePreviews, [created.id]: dataUrl },
-        loading: false,
-        error: ''
-      };
-    });
-  };
-
-  const selectSpotlightVersion = async (attachment: Attachment): Promise<void> => {
-    if (!spotlight) return;
-    const nextIndex = spotlight.attachments.findIndex((item) => item.id === attachment.id);
-    if (nextIndex >= 0) { showSpotlightIndex(nextIndex); return; }
-    setSpotlight((current) => current ? {
-      ...current,
-      attachments: [attachment as Attachment, ...current.attachments],
-      index: 0,
-      previews: { ...current.previews, ...current.lineagePreviews },
-      loading: !current.lineagePreviews[attachment.id],
-      error: ''
-    } : current);
-    if (!spotlight.lineagePreviews[attachment.id]) await loadSpotlightPreview(attachment);
-  };
-
-  useEffect(() => {
-    if (!spotlight) return;
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setSpotlight(null);
-      if (event.key === 'ArrowLeft') showSpotlightIndex(spotlight.index - 1);
-      if (event.key === 'ArrowRight') showSpotlightIndex(spotlight.index + 1);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [spotlight]);
 
   return (
     <section className="page">
@@ -234,29 +142,24 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
             {bugs.map((bug) => {
               const entryDisplay = getEntryDisplay(bug);
               const issueKey = bug.issue_key || `BUG-${bug.id}`;
+              const reportButtonId = `open-report-${bug.id}`;
               return (
-                <tr
-                  key={bug.id}
-                  onClick={(event) => {
-                    if (event.target instanceof Element && !event.target.closest('button, [tabindex]')) {
-                      onSelect(bug.id);
-                    }
-                  }}
-                >
+                <tr key={bug.id} className="entry-row">
                   <td className="entry-cell">
-                    <button
-                      type="button"
-                      className="issue-key"
-                      aria-label={`Open report ${issueKey}: ${entryDisplay.title}`}
-                      onClick={() => onSelect(bug.id)}
-                    >
-                      Open report {issueKey}
-                    </button>
+                    <span className="issue-key">{issueKey}</span>
                     <div className="entry-heading">
-                      <strong>{entryDisplay.title}</strong>
+                      <button
+                        id={reportButtonId}
+                        type="button"
+                        className="entry-title"
+                        aria-label={`Open report ${issueKey}: ${entryDisplay.title}. Severity ${bug.severity}`}
+                        onClick={() => onSelect(bug.id)}
+                      >
+                        {entryDisplay.title}
+                      </button>
                       <Badge>{bug.entry_type || 'Bug'}</Badge>
                     </div>
-                    {entryDisplay.preview && <p className="table-note">{entryDisplay.preview}</p>}
+                    {entryDisplay.preview && <label className="table-note" htmlFor={reportButtonId}>{entryDisplay.preview}</label>}
                   </td>
                   <td className="context-cell">
                     <strong>{bug.application_name || '-'}</strong>
@@ -266,21 +169,26 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
                   <td>
                     <div className="state-stack">
                       <span className={`state-pill ${statusPillClass(bug.status)}`}>{bug.status}</span>
-                      <span className={`state-icon-pill severity-pill severity-${severityClass(bug.severity)}`} title={`Severity: ${bug.severity}`} data-tooltip={`Severity: ${bug.severity}`} aria-label={`Severity: ${bug.severity}`} tabIndex={0}>
+                      <label
+                        htmlFor={reportButtonId}
+                        className={`state-icon-pill severity-pill severity-${severityClass(bug.severity)}`}
+                        data-tooltip={`Severity: ${bug.severity}`}
+                        aria-hidden="true"
+                      >
                         <Gauge size={14} />
-                      </span>
+                      </label>
                     </div>
                   </td>
                   <td>
-                    <time className="table-tooltip" data-tooltip={`Created: ${formatDate(bug.created_at)}`} tabIndex={0} dateTime={bug.created_at}>
-                      {formatTableDate(bug.created_at)}
-                    </time>
+                    <label className="table-tooltip" htmlFor={reportButtonId} data-tooltip={`Created: ${formatDate(bug.created_at)}`}>
+                      <time dateTime={bug.created_at}>{formatTableDate(bug.created_at)}</time>
+                    </label>
                   </td>
                   <td className="attachment-cell">
                     {bug.attachment_count ? (
-                      <button type="button" className="attachment-count attachment-button" aria-label={`Preview ${bug.attachment_count} attachment${bug.attachment_count === 1 ? '' : 's'}`} onClick={() => void openAttachmentSpotlight(bug)}>
-                        <Camera size={15} /> {bug.attachment_count}
-                      </button>
+                      <span className="attachment-count">
+                        <Camera size={15} aria-hidden="true" /> {bug.attachment_count}
+                      </span>
                     ) : (
                       <span className="muted">-</span>
                     )}
@@ -294,40 +202,6 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
           </tbody>
         </table>
       </div>
-      {spotlight && (
-        <ModalDialog className="spotlight-panel" aria-label="Screenshot preview" onDismiss={() => setSpotlight(null)} dismissOnBackdrop>
-            <header className="spotlight-header">
-              <div>
-                <h2>{spotlight.bugTitle}</h2>
-                <p>{currentSpotlightAttachment ? `${currentSpotlightAttachment.file_name} (${spotlight.index + 1} of ${spotlight.attachments.length})` : 'Attachment preview'}</p>
-              </div>
-              <button className="icon-button" aria-label="Close preview" onClick={() => setSpotlight(null)}><X size={18} /></button>
-            </header>
-            <div className="spotlight-stage">
-              {spotlight.loading && <div className="spotlight-message">Loading preview...</div>}
-              {!spotlight.loading && spotlight.error && <div className="spotlight-message">{spotlight.error}</div>}
-              {!spotlight.loading && currentSpotlightPreview && currentSpotlightAttachment && (developerReadOnly ? (
-                <img className="spotlight-readonly-image" src={currentSpotlightPreview} alt={currentSpotlightAttachment.file_name} />
-              ) : (
-                <ScreenshotAnnotator
-                  activeAttachmentId={currentSpotlightAttachment.id}
-                  imageDataUrl={currentSpotlightPreview}
-                  fileName={currentSpotlightAttachment.file_name}
-                  versionHistory={spotlight.lineage}
-                  versionPreviews={spotlight.lineagePreviews}
-                  onSelectVersion={(attachment) => void selectSpotlightVersion(attachment)}
-                  onSave={saveSpotlightAnnotation}
-                />
-              ))}
-            </div>
-            {spotlight.attachments.length > 1 && (
-              <div className="spotlight-controls">
-                <button disabled={spotlight.index === 0} onClick={() => showSpotlightIndex(spotlight.index - 1)}><ChevronLeft size={16} /> Previous</button>
-                <button disabled={spotlight.index === spotlight.attachments.length - 1} onClick={() => showSpotlightIndex(spotlight.index + 1)}>Next <ChevronRight size={16} /></button>
-              </div>
-            )}
-        </ModalDialog>
-      )}
     </section>
   );
 }

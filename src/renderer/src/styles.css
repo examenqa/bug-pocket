@@ -1426,16 +1426,19 @@ th {
   border-bottom: 1px solid var(--line-strong);
 }
 
-tbody tr {
+.entry-row {
+  position: relative;
   cursor: pointer;
-  transition: background 140ms ease, box-shadow 140ms ease;
+  transition: background-color 140ms ease;
 }
 
-tbody tr:hover {
-  background:
-    linear-gradient(90deg, rgba(90, 185, 0, 0.12), transparent 120px),
-    #f4fbff;
-  box-shadow: inset 3px 0 0 rgba(90, 185, 0, 0.72);
+.entry-row:hover {
+  background-color: var(--pocket-blue-soft);
+}
+
+.entry-row:has(.entry-title:focus-visible) {
+  outline: 2px solid var(--pocket-blue);
+  outline-offset: -2px;
 }
 
 td strong {
@@ -1471,10 +1474,27 @@ td span {
   min-width: 0;
 }
 
-.dashboard-table .entry-heading strong {
-  min-width: 0;
-  max-width: none;
+button.entry-title {
+  all: unset;
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.entry-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* Native labels keep text selection and tooltip hover above the stretched
+   button while forwarding a click to the same report action. */
+.entry-row label {
+  position: relative;
+  cursor: inherit;
 }
 
 .dashboard-table .entry-heading .badge {
@@ -1483,6 +1503,8 @@ td span {
 
 .table-note {
   display: -webkit-box;
+  user-select: text;
+  font-weight: 400;
   margin-top: 5px;
   max-width: 100%;
   overflow: hidden;
@@ -1553,19 +1575,15 @@ td span {
 
 .state-icon-pill {
   justify-content: center;
-  position: relative;
   width: 26px;
   height: 22px;
   padding: 0;
-  outline: none;
 }
 
 .table-tooltip {
-  position: relative;
   display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  outline: none;
+  font: inherit;
+  color: inherit;
 }
 
 .state-icon-pill::after,
@@ -1611,19 +1629,10 @@ td span {
 
 .state-icon-pill:hover::after,
 .state-icon-pill:hover::before,
-.state-icon-pill:focus-visible::after,
-.state-icon-pill:focus-visible::before,
 .table-tooltip:hover::after,
-.table-tooltip:hover::before,
-.table-tooltip:focus-visible::after,
-.table-tooltip:focus-visible::before {
+.table-tooltip:hover::before {
   opacity: 1;
   transform: translate(-50%, 0);
-}
-
-.state-icon-pill:focus-visible,
-.table-tooltip:focus-visible {
-  box-shadow: 0 0 0 2px rgba(11, 99, 206, 0.2);
 }
 
 .severity-pill.severity-low {
@@ -1673,18 +1682,6 @@ td span {
 .attachment-count {
   justify-content: center;
   color: var(--pocket-blue-dark);
-}
-
-.attachment-button {
-  min-height: 24px;
-  border: 0;
-  cursor: zoom-in;
-}
-
-.attachment-button:hover,
-.attachment-button:focus-visible {
-  background: var(--pocket-blue-soft);
-  box-shadow: 0 0 0 2px rgba(11, 99, 206, 0.12);
 }
 
 .spotlight-panel::backdrop {
@@ -5951,9 +5948,13 @@ dialog[aria-modal="true"] :focus-visible {
   letter-spacing: 0;
 }
 
-button.issue-key {
-  min-height: 24px;
-  padding: 0 6px;
+.entry-cell .issue-key {
+  display: block;
+  width: fit-content;
+  margin: 0 0 3px;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  background: #eef4fb;
 }
 
 .detail-issue-key {
