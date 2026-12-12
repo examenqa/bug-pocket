@@ -1,9 +1,10 @@
 import { Dispatch, MutableRefObject, SetStateAction, useEffect, useRef, useState } from 'react';
-import type { AiTriageBugPayload, AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
+import type { ToastAction } from '../components/shared/ToastBanner';
+import type { AiOriginal, AiTriageBugPayload, AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
 import { parseAiErrorCode } from '../../../shared/aiError';
 import { abortable } from '../../../shared/aiRequest';
 import { sameAiTriageTarget } from '../../../shared/aiTriageTarget';
-import { LatestAiRequest, aiPatch, mergeAiPatch, type AiField, type AiFieldVersions } from '../utils/aiDraft';
+import { AI_FIELDS, LatestAiRequest, aiPatch, mergeAiPatch, originalFields, type AiField, type AiFieldVersions } from '../utils/aiDraft';
 import { parseErrorForUI } from '../utils/errors';
 import { getEntryDisplay } from '../utils/display';
 import type { AiTriageStatus } from '../utils/bugUpdate';
@@ -16,7 +17,7 @@ interface UseAiTriageOptions {
   developerReadOnly: boolean;
   setBug: Dispatch<SetStateAction<BugDetails | null>>;
   markDirty(): void;
-  showToast(message: string, variant?: 'success' | 'info' | 'error'): void;
+  showToast(message: string, variant?: 'success' | 'info' | 'error', action?: ToastAction): void;
 }
 
 interface AiConfirmation {
@@ -52,6 +53,7 @@ export function useAiTriage({
   currentView.current = { settings, developerReadOnly };
   const requestBusy = useRef<false | 'triage' | 'refinement'>(false);
   const requests = useRef(new LatestAiRequest(id => { void window.bugPocket.cancelAiRequest(id).catch(() => {}); }));
+  const undo = useRef<AbortController>();
   const fieldVersions = useRef<AiFieldVersions>({});
 
   const cancelAi = (): void => {
@@ -79,6 +81,7 @@ export function useAiTriage({
       confirmationCheck.current = null;
       confirmation.current = null;
       requests.current.cancel();
+      undo.current?.abort();
       requestBusy.current = false;
     };
   }, [bug?.id, settings.currentWorkspaceId]);
@@ -216,6 +219,26 @@ export function useAiTriage({
     await sendAiRequest(reviewedSend.bug, reviewedSend.review, includeFirstScreenshot === true);
   };
 
+  const restoreFields = (original: AiOriginal, fields: readonly AiField[], restoreStatus: boolean): void => {
+    const current = bugRef.current;
+    if (!current || current.id !== bug?.id || currentView.current.developerReadOnly || requestBusy.current) return;
+    undo.current?.abort();
+    const next = { ...current };
+    for (const field of fields) {
+      next[field] = original[field];
+      noteUserEdit(field);
+    }
+    if (restoreStatus) {
+      next.ai_triaged = original.ai_triaged;
+      setAiStatus(original.ai_triaged ? 'completed' : 'idle');
+      setShowAiRefinement(false);
+      setAiRefinementNote('');
+    }
+    bugRef.current = next;
+    setBug(next);
+    markDirty();
+  };
+
   const sendAiRequest = async (currentBug: BugDetails, review: AiConfirmation, includeFirstScreenshot: boolean): Promise<void> => {
     const screenshot = includeFirstScreenshot ? review.attachment : null;
     if (screenshot && !screenshot.content_hash) {
@@ -226,6 +249,7 @@ export function useAiTriage({
     const restingStatus = refining ? 'completed' : 'idle';
     const operation = refining ? 'AI refinement' : 'AI triage';
     requestBusy.current = refining ? 'refinement' : 'triage';
+    undo.current?.abort();
     const request = requests.current.start();
     const signal = request.controller.signal;
     const versionsAtStart = { ...fieldVersions.current };
@@ -263,19 +287,34 @@ export function useAiTriage({
       const triageText = result.value.trim();
       if (!triageText) throw new Error('AI triage returned an empty response.');
       const patch = aiPatch(triageText, currentBug);
-      setBug(current => {
-        if (!current || current.id !== currentBug.id || !requests.current.isCurrent(request)) return current;
-        const merged = mergeAiPatch(currentBug, current, patch, versionsAtStart, fieldVersions.current);
-        const draft = merged.bug.ai_triaged === 1 ? merged.bug : { ...merged.bug, ai_triaged: 1 };
-        bugRef.current = draft;
-        if (merged.changed || current.ai_triaged !== 1) markDirty();
-        return draft;
-      });
-      setAiStatus('completed');
+      const current = bugRef.current;
+      if (!current || current.id !== currentBug.id || currentView.current.developerReadOnly) {
+        setAiStatus(restingStatus);
+        setAiAnnouncement('AI request cancelled.');
+        return;
+      }
+      const merged = mergeAiPatch(currentBug, current, patch, versionsAtStart, fieldVersions.current);
+      const changed = AI_FIELDS.filter(field => current[field] !== merged.bug[field]);
       setAiAnnouncement(operation + ' finished.');
+      if (!changed.length) {
+        setAiStatus(restingStatus);
+        showToast('AI made no changes.', 'info');
+        return;
+      }
+      const before = originalFields(current);
+      const draft = { ...merged.bug, ai_triaged: 1, ai_original: current.ai_original ?? before };
+      bugRef.current = draft;
+      setBug(draft);
+      markDirty();
+      setAiStatus('completed');
       setShowAiRefinement(false);
       setAiRefinementNote('');
-      showToast('AI suggestions merged. Fields you edited during generation were kept. Review before saving.');
+      // Undo belongs to this run and this report only. The durable original survives it.
+      undo.current = new AbortController();
+      showToast(operation + ' complete.', 'success', {
+        label: 'Undo', signal: undo.current.signal,
+        run: () => restoreFields(before, changed, true)
+      });
     } catch (caught) {
       if (!requests.current.isCurrent(request)) return;
       setAiStatus(restingStatus);
@@ -288,6 +327,8 @@ export function useAiTriage({
 
   return {
     cancelAi,
+    restoreOriginal: (original: AiOriginal, noteOnly: boolean) =>
+      restoreFields(original, noteOnly ? ['note'] : AI_FIELDS, !noteOnly),
     cancelAiConfirmation,
     confirmAiSend: (includeFirstScreenshot: boolean, displayedVersion = confirmation.current?.version) => {
       const active = confirmation.current;

@@ -120,7 +120,13 @@ export interface Bug {
   attachment_count?: number;
 }
 
+export interface AiOriginal extends Pick<Bug, 'title' | 'note' | 'steps_to_reproduce' | 'expected_result' | 'actual_result'> {
+  captured_at: string;
+  ai_triaged: number;
+}
+
 export interface BugDetails extends Bug {
+  ai_original?: AiOriginal;
   attachments: Attachment[];
   ai_triaged?: number;
 }
@@ -183,6 +189,7 @@ export interface QuickBugInput {
 }
 
 export interface BugUpdateInput {
+  ai_original?: AiOriginal;
   ai_triaged?: boolean;
   entry_type: string;
   application_id: TaxonomyId | null;

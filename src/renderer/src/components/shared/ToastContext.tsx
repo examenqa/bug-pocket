@@ -1,20 +1,20 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ToastVariant } from '../../../../shared/types';
-import { ToastBanner } from './ToastBanner';
+import { ToastBanner, type ToastAction } from './ToastBanner';
 
 interface ToastContextValue {
-  showToast: (message: string, variant?: ToastVariant) => void;
+  showToast: (message: string, variant?: ToastVariant, action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children, suppressToast = false }: { children: React.ReactNode; suppressToast?: boolean }) {
-  const [toasts, setToasts] = useState<Array<{ id: number; message: string; variant: ToastVariant }>>([]);
+  const [toasts, setToasts] = useState<Array<{ id: number; message: string; variant: ToastVariant; action?: ToastAction }>>([]);
   const nextId = useRef(0);
   const closeToast = useCallback((id: number) => setToasts(current => current.filter(toast => toast.id !== id)), []);
-  const showToast = useCallback((message: string, variant: ToastVariant = 'success'): void => {
+  const showToast = useCallback((message: string, variant: ToastVariant = 'success', action?: ToastAction): void => {
     if (suppressToast) return;
-    const toast = { id: ++nextId.current, message, variant };
+    const toast = { id: ++nextId.current, message, variant, action };
     setToasts(current => [...current, toast]);
   }, [suppressToast]);
 

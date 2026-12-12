@@ -112,3 +112,15 @@ test('clipboard failure leaves the tracker available and never reports a success
   });
   assert.deepEqual(events, [['Unable to copy the screenshot.', 'error'], 'opened']);
 });
+
+test('the pre-AI snapshot stays out of copied text and Jira and Linear prefills', () => {
+  const report = { ...bug, ai_original: {
+    captured_at: '2026-12-12T11:00:00.000Z', ai_triaged: 0, title: 'Private draft', note: 'Private note',
+    steps_to_reproduce: 'Private steps', actual_result: 'Private actual', expected_result: 'Private expected'
+  } };
+  const text = generateReport(report);
+  assert.doesNotMatch(text, /Private/);
+  for (const platform of ['Jira', 'Linear'] as const) {
+    assert.doesNotMatch(buildIssueDeepLink(platform, report, text, options)!, /Private/);
+  }
+});

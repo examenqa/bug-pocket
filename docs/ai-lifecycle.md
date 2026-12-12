@@ -39,3 +39,21 @@ Removing a provider key works even when endpoint or model fields are empty or
 invalid. Removal changes only that provider's credentials and clears the legacy
 single-key fallback atomically; endpoint, model, prompt and other providers' keys
 remain saved. A clear operation does not save edits made to those configuration fields.
+
+## Original report and per-run Undo
+
+While a request runs, the five narrative fields are read-only. Confirmation still
+precedes dispatch. Cancelling aborts the request and discards late responses.
+The progress hint appears after ten seconds. Reduced motion keeps the indicators static.
+
+The first result that changes a narrative field captures all five pre-edit values,
+the triage flag and an ISO timestamp. Schema 5 adds bug_ai_originals in each database.
+The original is saved in the same transaction as the report. A duplicate report key
+leaves the original unchanged. Undo restores the fields changed in that run. Revert
+restores all five and the original flag. Neither operation erases the first snapshot.
+A report deletion trigger also works in workspace databases with foreign keys off.
+
+Schema 4 reports have no recoverable original. Their first subsequent change,
+including a refinement, becomes the baseline. Backups copy the whole database.
+The synthetic legacy backup in src/main/fixtures was exported by tag v1.1.1 in
+an isolated directory. Report exports and tracker links use only current fields.

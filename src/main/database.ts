@@ -17,6 +17,7 @@ import type {
   AttachmentDownloadQueueItem,
   Bug,
   BugDetails,
+  AiOriginal,
   BugFilters,
   BugStatusCounts,
   BugUpdateInput,
@@ -76,7 +77,7 @@ const defaultShortcuts: Array<Pick<ShortcutSetting, 'action' | 'label' | 'accele
   { action: 'global_screenshot', label: 'Global Screenshot', accelerator: 'CommandOrControl+Alt+S', is_enabled: 1, sort_order: 2 }
 ];
 const MAX_CAPTURE_PRESETS = 3;
-const DATABASE_SCHEMA_VERSION = 4;
+const DATABASE_SCHEMA_VERSION = 5;
 
 const quickReportTemplate = `🚨 *[{{severity}}] {{title}}*
 *Context:* {{application}} > {{module}} | {{environment}} | {{user_role}}
@@ -426,6 +427,7 @@ export class BugPocketDatabase {
           'capture_draft',
           'attachment_download_queue',
           'attachments',
+          'bug_ai_originals',
           'bugs',
           'modules',
           'applications',
@@ -626,6 +628,20 @@ export class BugPocketDatabase {
           WHERE trim(steps_to_reproduce) != '' AND trim(expected_result) != '' AND trim(actual_result) != '';
         `))();
       }
+      // Keep originals local to each database and out of report lists and sync payloads.
+      // Workspace databases run with foreign keys off, so use a delete trigger for both.
+      connection.exec(`
+        CREATE TABLE IF NOT EXISTS bug_ai_originals (
+          bug_id INTEGER PRIMARY KEY REFERENCES bugs(id) ON DELETE CASCADE,
+          captured_at TEXT NOT NULL, ai_triaged INTEGER NOT NULL CHECK (ai_triaged IN (0, 1)),
+          title TEXT NOT NULL, note TEXT NOT NULL, steps_to_reproduce TEXT NOT NULL,
+          expected_result TEXT NOT NULL, actual_result TEXT NOT NULL
+        );
+        CREATE TRIGGER IF NOT EXISTS remove_bug_ai_original AFTER DELETE ON bugs
+        BEGIN
+          DELETE FROM bug_ai_originals WHERE bug_id = OLD.id;
+        END;
+      `);
       installSyncIdentity(connection);
       connection.exec('CREATE TABLE IF NOT EXISTS capture_draft(id INTEGER PRIMARY KEY CHECK(id=1),draft_id TEXT NOT NULL)');
       if (version < DATABASE_SCHEMA_VERSION) {
@@ -3696,7 +3712,11 @@ Attachments:
       }
       attachment.capture_source = original.source_type;
     }
-    return { ...bug, attachments };
+    const original = dataDb.prepare(`
+      SELECT captured_at, ai_triaged, title, note, steps_to_reproduce, expected_result, actual_result
+      FROM bug_ai_originals WHERE bug_id = ?
+    `).get(id) as AiOriginal | undefined;
+    return { ...bug, attachments, ...(original && { ai_original: original }) };
   }
 
   getAttachment(id: number): Attachment | null {
@@ -3842,7 +3862,7 @@ Attachments:
           UPDATE bugs SET entry_type = ?, application_id = ?, module_id = ?, title = ?, note = ?, other_details = ?,
             steps_to_reproduce = ?, expected_result = ?, actual_result = ?, environment_id = ?, device_id = ?, browser_id = ?, user_role_id = ?,
             status = ?, severity = ?, reported = ?, issue_platform = ?, issue_id = ?, issue_url = ?,
-            tags = ?, sync_status = ?, updated_at = ?, ai_triaged = MAX(ai_triaged, ?)
+            tags = ?, sync_status = ?, updated_at = ?, ai_triaged = COALESCE(?, ai_triaged)
           WHERE id = ?
         `
         )
@@ -3869,9 +3889,19 @@ Attachments:
           input.tags,
           this.pendingSyncStatusForBug(applicationId),
           stamp,
-          input.ai_triaged === true ? 1 : 0,
+          input.ai_triaged === undefined ? null : Number(input.ai_triaged),
           id
         );
+      // The AI draft and its first pre-edit values must commit or roll back together.
+      if (input.ai_original) {
+        dataDb.prepare(`
+          INSERT INTO bug_ai_originals
+            (bug_id, captured_at, ai_triaged, title, note, steps_to_reproduce, expected_result, actual_result)
+          SELECT id, @captured_at, @ai_triaged, @title, @note, @steps_to_reproduce, @expected_result, @actual_result
+          FROM bugs WHERE id = @id
+          ON CONFLICT(bug_id) DO NOTHING
+        `).run({ ...input.ai_original, id });
+      }
       this.enqueueBugSyncEvent(id, 'UPDATE');
     });
     tx();

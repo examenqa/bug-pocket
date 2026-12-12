@@ -1,3 +1,5 @@
+import { createIpcArgumentValidators } from './ipc/secureIpc';
+import { buildBugUpdateInput } from '../renderer/src/utils/bugUpdate';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync, createWriteStream, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -321,10 +323,92 @@ test('schema 3 migration preserves historical unattached rows and does not mark 
     native(db).exec('ALTER TABLE attachments DROP COLUMN pending_capture_until; DROP TABLE attachment_gc; PRAGMA user_version = 3;');
     db.close();
     db = new BugPocketDatabase(dir);
-    assert.equal(native(db).pragma('user_version', { simple: true }), 4);
+    assert.equal(native(db).pragma('user_version', { simple: true }), 5);
     assert.ok(db.getAttachment(id));
     assert.equal(db.listPendingCaptures().length, 0);
     db.cleanupExpiredCaptures('2999-01-01T00:00:00.000Z');
     assert.ok(db.getAttachment(id));
   } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Generated with v1.1.1 (f678b92) createQuickBug, updateBug and createBackupArchive
+// in an empty temporary profile. Contains one synthetic already-triaged report.
+const legacyBackup = join(process.cwd(), 'src/main/fixtures/v1.1.1.bugpocket');
+
+test('migrates a copy of the 1.1.1 database without changing reports or inventing an original', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug-pocket-v4-copy-'));
+  const copy = join(root, 'copy');
+  mkdirSync(copy);
+  try {
+    await extractBackupArchive(legacyBackup, copy);
+    const file = join(copy, 'local.sqlite');
+    const legacy = new Database(file, { readonly: true });
+    const previous = legacy.prepare('SELECT * FROM bugs').all();
+    assert.equal(legacy.pragma('user_version', { simple: true }), 4);
+    assert.equal(legacy.prepare('SELECT COUNT(*) FROM sqlite_master WHERE name=?').pluck().get('bug_ai_originals'), 0);
+    legacy.close();
+    assert.equal(previous.length, 1);
+    const db = new BugPocketDatabase(copy);
+    try {
+      assert.equal(native(db).pragma('user_version', { simple: true }), 5);
+      assert.deepEqual(native(db).prepare('SELECT * FROM bugs').all(), previous);
+      assert.equal(db.getBug(1)?.ai_original, undefined);
+      assert.equal(db.getBug(1)?.ai_triaged, 1);
+    } finally { db.close(); }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('imports a v1.1.1 backup, snapshots a first refinement once, round-trips local and workspace originals and clears them', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug-pocket-ai-backup-'));
+  const live = join(root, 'live');
+  let db = new BugPocketDatabase(live);
+  const restore = (file: string) => restoreBackupArchive(file, live, {
+    beforeCommit: () => db.close(),
+    afterCommit: () => { db = new BugPocketDatabase(live, { restoring: true }); db.applyAfterRestorePatch(); },
+    beforeRollback: () => db.close()
+  });
+  const original = {
+    captured_at: '2026-12-12T10:20:00.000Z', ai_triaged: 1, title: 'Legacy checkout',
+    note: 'Legacy checkout note', steps_to_reproduce: '1. Open checkout',
+    expected_result: 'Payment sent', actual_result: 'Payment blocked'
+  };
+  try {
+    await restore(legacyBackup);
+    const report = db.getBug(1)!;
+    assert.equal(report.note, original.note);
+    assert.equal(report.ai_original, undefined);
+    const first = { ...report, ai_original: original, ai_triaged: true, reported: false, note: 'Generated note' };
+    const validated = buildBugUpdateInput({ ...report, ai_original: original });
+    const validate = createIpcArgumentValidators()['bugs:update'];
+    validate([1, validated]);
+    for (const bad of [{ captured_at: 'yesterday' }, { extra: true }, { ai_triaged: 2 }, { title: 7 }]) {
+      assert.throws(() => validate([1, { ...validated, ai_original: { ...original, ...bad } }]), TypeError);
+    }
+    native(db).exec("CREATE TRIGGER reject_original BEFORE INSERT ON bug_ai_originals BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+    assert.throws(() => db.updateBug(1, first), /blocked/);
+    assert.equal(db.getBug(1)?.note, original.note, 'snapshot and report are atomic');
+    native(db).exec('DROP TRIGGER reject_original');
+    assert.deepEqual(db.updateBug(1, first).ai_original, original);
+    const newer = { ...original, note: 'Generated note', captured_at: '2026-12-12T11:40:00.000Z' };
+    assert.deepEqual(db.updateBug(1, { ...first, ai_original: newer, note: 'Refined' }).ai_original, original);
+    db.connectToWorkspace('qa');
+    const work = db.createQuickBug(input('Separate workspace note'));
+    const localToWorkspace = { ...original, note: work.note, ai_triaged: 0 };
+    db.updateBug(work.id, { ...work, reported: false, ai_original: localToWorkspace, ai_triaged: true, note: 'Workspace result' });
+    const backup = join(root, 'with-originals.bugpocket');
+    const exported = await createBackupArchive(backup, db, root);
+    assert.ok(exported.success, exported.error);
+    await db.factoryReset();
+    assert.equal(native(db).prepare('SELECT COUNT(*) FROM bug_ai_originals').pluck().get(), 0);
+    await restore(backup);
+    assert.deepEqual(db.getBug(work.id)?.ai_original, localToWorkspace);
+    db.deleteBug(work.id);
+    assert.equal(native(db).prepare('SELECT COUNT(*) FROM bug_ai_originals').pluck().get(), 0);
+    db.connectToWorkspace('');
+    assert.equal(db.getBug(1)?.note, 'Refined');
+    assert.deepEqual(db.getBug(1)?.ai_original, original);
+    const reverted = db.updateBug(1, { ...first, ...original, ai_triaged: false });
+    assert.equal(reverted.ai_triaged, 0);
+    assert.deepEqual(reverted.ai_original, original);
+  } finally { db.close(); rmSync(root, { recursive: true, force: true }); }
 });

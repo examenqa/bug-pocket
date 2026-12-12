@@ -75,6 +75,7 @@ export function BugDetailsView({
   } = useAttachmentSpotlight({ bugId, bug, setBug });
   const {
     cancelAi,
+    restoreOriginal,
     cancelAiConfirmation,
     confirmAiSend,
     noteUserEdit,
@@ -177,6 +178,16 @@ export function BugDetailsView({
   };
   const spotlightName = currentSpotlightAttachment && spotlight
     ? screenshotLabel(currentSpotlightAttachment, spotlight.index + 1) : 'Attachment preview';
+  const original = bug.ai_original;
+  const copyOriginal = async (): Promise<void> => {
+    if (!original) return;
+    try {
+      await window.bugPocket.copyText(original.note);
+      showDetailsToast('Original note copied.');
+    } catch {
+      showDetailsToast('Could not copy the original note. Try again.', 'error');
+    }
+  };
   const reportId = bug.issue_key || `BUG-${bug.id}`;
   const copyId = async (): Promise<void> => {
     try {
@@ -382,6 +393,19 @@ export function BugDetailsView({
             <div className="field-with-status"><ReferenceSelect label="User Role" value={bug.user_role_id} options={settings.userRoles} onChange={(value) => updateField('user_role_id', value)} />{fieldSaveStatus('user_role_id')}</div>
           </div>
           <label className="field-with-status">Bug Note<textarea className="ai-draft-field" readOnly={triaging} value={bug.note} onChange={(event) => updateField('note', event.target.value)} />{fieldSaveStatus('note')}</label>
+          {original && (
+            <details className="ai-original" key={bug.id}>
+              <summary>Original note (before AI)</summary>
+              <time dateTime={original.captured_at}>{formatDate(original.captured_at)}</time>
+              <p>{original.note}</p>
+              <div className="ai-original-actions">
+                <button type="button" onClick={() => void copyOriginal()}><Copy size={15} /> Copy</button>
+                {!developerReadOnly && <ConfirmButton disabled={triaging} question="Restore the original Bug Note?"
+                  details="This replaces only the current Bug Note." confirmLabel="Restore original"
+                  success="Original note restored." onConfirm={() => restoreOriginal(original, true)}>Restore original</ConfirmButton>}
+              </div>
+            </details>
+          )}
           <label className="field-with-status">Steps to Reproduce<textarea className="ai-draft-field" readOnly={triaging} value={bug.steps_to_reproduce} onChange={(event) => updateField('steps_to_reproduce', event.target.value)} onBlur={(event) => { if (triaging) return; const formatted = formatStepsAsNumberedList(event.target.value); if (formatted && formatted !== event.target.value) updateField('steps_to_reproduce', formatted); }} placeholder="Add steps to reproduce." />{fieldSaveStatus('steps_to_reproduce')}</label>
           <label className="field-with-status">Expected Result<textarea className="ai-draft-field" readOnly={triaging} value={bug.expected_result} onChange={(event) => updateField('expected_result', event.target.value)} placeholder="Add the expected behavior." />{fieldSaveStatus('expected_result')}</label>
           <label className="field-with-status">Actual Result<textarea className="ai-draft-field" readOnly={triaging} value={bug.actual_result} onChange={(event) => updateField('actual_result', event.target.value)} placeholder="Defaults to the bug note if blank." />{fieldSaveStatus('actual_result')}</label>
@@ -453,6 +477,10 @@ export function BugDetailsView({
                       )}
                     </>
                   )}
+                  {original && <ConfirmButton className="ai-revert" disabled={triaging}
+                    question="Revert AI changes?" confirmLabel="Revert AI changes"
+                    details="This replaces the title, Bug Note, steps, expected result and actual result with their values before the first AI edit. Later edits to these fields will be lost."
+                    success="Original report fields restored." onConfirm={() => restoreOriginal(original, false)}>Revert AI changes</ConfirmButton>}
                 </div>
               )}
               <button type="button" onClick={() => void copy('Full Bug Report')}>{copied === 'Full Bug Report' ? <Check size={16} /> : <Clipboard size={16} />} Copy report</button>

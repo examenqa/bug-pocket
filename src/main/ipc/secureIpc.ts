@@ -232,6 +232,18 @@ const bugUpdateInput = plainObject({
   tags: stringValue(10_000)
 }, {
   ai_triaged: booleanValue,
+  ai_original: plainObject({
+    captured_at: (value, path) => {
+      if (typeof value !== 'string' || value.length !== 24 || !Number.isFinite(Date.parse(value)) ||
+          new Date(value).toISOString() !== value) fail(path, 'an ISO timestamp');
+    },
+    ai_triaged: (value, path) => { if (value !== 0 && value !== 1) fail(path, 'a triage flag'); },
+    title: stringValue(1_000),
+    note: stringValue(maxTextLength),
+    steps_to_reproduce: stringValue(maxTextLength),
+    expected_result: stringValue(maxTextLength),
+    actual_result: stringValue(maxTextLength)
+  }),
   environment_id: optionalNullableShortId
 });
 

@@ -9,7 +9,7 @@ import { AiPublicError, getAiErrorMessage, parseAiErrorCode, serializeAiError } 
 import { sameAiTriageTarget } from '../../../shared/aiTriageTarget';
 import type { AiTriageApproval, AiTriageTarget, Attachment, BugDetails, SettingsData } from '../../../shared/types';
 import { AiReadinessMonitor, aiConfigurationReady } from '../utils/aiReadiness';
-import { LatestAiRequest, aiPatch, mergeAiPatch } from '../utils/aiDraft';
+import { AI_FIELDS, LatestAiRequest, aiPatch, mergeAiPatch, originalFields } from '../utils/aiDraft';
 import { parseErrorForUI } from '../utils/errors';
 import { getEntryDisplay } from '../utils/display';
 import type { useAiTriage } from './useAiTriage';
@@ -93,7 +93,7 @@ function harness(options: { readOnly?: boolean } = {}) {
     useRef: (value: unknown) => ({ current: value }),
     useEffect: (effect: () => void | (() => void)) => { effects.push(effect); },
     window: { bugPocket: bridge },
-    AiReadinessMonitor, aiConfigurationReady, abortable, LatestAiRequest, aiPatch, mergeAiPatch,
+    AiReadinessMonitor, aiConfigurationReady, abortable, AI_FIELDS, LatestAiRequest, aiPatch, mergeAiPatch, originalFields,
     parseAiErrorCode, parseErrorForUI, getEntryDisplay, sameAiTriageTarget
   });
   const api = useHook({
@@ -443,6 +443,8 @@ test('deferred inference retains manual target and unrelated field edits through
   assert.equal(h.bugRef.current?.title, 'manual title');
   assert.equal(h.bugRef.current?.device, 'manual device');
   assert.equal(h.bugRef.current?.note, 'AI note');
+  assert.equal(h.bugRef.current?.ai_original?.title, 'manual title');
+  assert.equal(h.bugRef.current?.ai_original?.note, 'tester note');
   assert.equal(h.counts().merges, 1);
   assert.equal(h.counts().dirty, 1);
   h.unmount();

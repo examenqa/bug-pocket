@@ -2,7 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { ToastVariant } from '../../../../shared/types';
 
+export interface ToastAction {
+  label: string;
+  run(): void;
+  signal: AbortSignal;
+}
+
 interface ToastBannerProps {
+  action?: ToastAction;
   message: string;
   id: number;
   variant: ToastVariant;
@@ -29,12 +36,20 @@ function parseToastMessage(message: string, variant: ToastVariant): ParsedToastM
   }
 }
 
-export function ToastBanner({ id, message, variant, onClose }: ToastBannerProps) {
+export function ToastBanner({ id, message, variant, action, onClose }: ToastBannerProps) {
   const parsedMessage = parseToastMessage(message, variant);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const words = parsedMessage.userMessage.match(/\S+/g)?.length ?? 0;
   const remaining = useRef(Math.min(10000, 5000 + Math.round(words * 1000 / 15)));
+
+  useEffect(() => {
+    if (!action) return;
+    const close = () => onClose(id);
+    if (action.signal.aborted) close();
+    else action.signal.addEventListener('abort', close);
+    return () => action.signal.removeEventListener('abort', close);
+  }, [id, action, onClose]);
 
   // Every notification has its own keyed lifetime. Pause only for the time
   // spent interacting, even if pointer and keyboard focus overlap.
@@ -62,6 +77,10 @@ export function ToastBanner({ id, message, variant, onClose }: ToastBannerProps)
         <X size={16} />
       </button>
       <span className="toast-message">{parsedMessage.userMessage}</span>
+      {action && <button type="button" className="toast-action" onClick={() => {
+        if (!action.signal.aborted) action.run();
+        onClose(id);
+      }}>{action.label}</button>}
       {parsedMessage.rawDetails && (
         <details className="toast-details">
           <summary>Technical Details</summary>

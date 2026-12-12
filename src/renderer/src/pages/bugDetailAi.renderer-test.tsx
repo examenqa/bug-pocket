@@ -28,10 +28,11 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
   let backNavigations = 0;
   const onBack = () => { backNavigations++; };
   let targetRead = Promise.resolve(target);
+  const copies: string[] = [];
   const dispatched: string[] = [];
   const pending: Array<(value: AiRequestResult<string>) => void> = [];
   window.bugPocket = {
-    ...originalBridge, onToast: () => () => {}, onScreenshotCaptured: () => () => {},
+    ...originalBridge, copyText: async text => { copies.push(text); }, onToast: () => () => {}, onScreenshotCaptured: () => () => {},
     setDetailsDirty: async () => {}, getBug: async () => bug, getSettings: async () => settings,
     getAiTriageTarget: () => targetRead, getAttachmentPreview: async id => id === screenshot.id ? preview : '',
     triageBug: async (_payload, id) => { dispatched.push(id); return new Promise(resolve => pending.push(resolve)); },
@@ -151,7 +152,7 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     check(!hint?.textContent, 'No premature delay message');
     await clock.advance(1);
     check(String(hint?.textContent) === 'Still working. Triage with a screenshot can take up to a minute.', 'Show the delay message at ten seconds');
-    await act(async () => pending[0]({ status: 'completed', value: '{"title":"Generated report"}' }));
+    await act(async () => pending[0]({ status: 'completed', value: '{"title":"Generated report","bugNote":"Generated note","stepsToReproduce":"First step","expectedResult":"First expected","actualResult":"First actual"}' }));
     check(String(live.textContent) === 'AI triage finished.' && !progress.isConnected && fields.every(f => !f.readOnly) && document.activeElement === editor, 'Completion clears progress and preserves editor focus');
     passed.push('AI triage locks only owned fields, displays progress and the 10s hint, and unlocks on completion');
     clock.restore();
@@ -182,6 +183,37 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     check(String(live.textContent) === 'AI refinement failed.' && !container.querySelector('[role="timer"]') && document.activeElement === editor, 'Failure clears progress and preserves focus');
     check(fields.every((f, i) => !f.readOnly && f.value === before[i]) && container.querySelector('.toast.error'), 'Failure preserves fields, unlocks and shows the error');
     passed.push('AI refinement reports start, cancellation and failure, ignoring stale results');
+    const original = container.querySelector<HTMLDetailsElement>('.ai-original')!;
+    check(!original.open && original.querySelector('p')?.textContent === bug.note && !!original.querySelector('time')?.dateTime,
+      'The original note is timestamped and collapsed by default');
+    await act(async () => original.querySelector('summary')!.click());
+    await act(async () => button('Copy').click());
+    check(copies.at(-1) === bug.note, 'Copy returns the original note');
+    await act(async () => button('Copy report').click());
+    check(!copies.at(-1)?.includes(bug.note) && copies.at(-1)?.includes('Generated note'), 'Report copy excludes the original');
+    const afterFirst = fields.map(field => field.value);
+    await act(async () => button('Submit Correction').click());
+    await act(async () => button('Send text only').click());
+    const refined = { title: 'Refined', bugNote: 'Refined note', stepsToReproduce: 'Check delivery', expectedResult: 'Discount applied', actualResult: 'Full price' };
+    await act(async () => pending[3]({ status: 'completed', value: JSON.stringify(refined) }));
+    check(fields.every((field, i) => field.value !== afterFirst[i]), 'Refinement updates all five fields');
+    check(original.querySelector('p')?.textContent === bug.note, 'Second triage keeps first snapshot');
+    await act(async () => button('Undo').click());
+    check(fields.every((field, i) => field.value === afterFirst[i]) && !button('Refine AI Draft').disabled,
+      'Undo restores the run, including all five fields and the previous triage state');
+    await act(async () => button('Restore original').click());
+    check(document.activeElement === button('Cancel'), 'Restore focuses Cancel first');
+    await act(async () => button('Cancel').click());
+    check(fields[1].value === afterFirst[1], 'Cancelling note restoration is safe');
+    await act(async () => button('Restore original').click());
+    await act(async () => document.querySelector<HTMLButtonElement>('.confirm-submit')!.click());
+    check(fields.every((f, i) => f.value === (i === 1 ? bug.note : afterFirst[i])), 'Restore changes only Bug Note');
+    await act(async () => button('Revert AI changes').click());
+    check(document.activeElement === button('Cancel'), 'Revert requests confirmation');
+    await act(async () => document.querySelector<HTMLButtonElement>('.confirm-submit')!.click());
+    check(JSON.stringify(fields.map(f => f.value)) === JSON.stringify([bug.title, bug.note, '', '', '']) &&
+      !button('AI Triage').disabled, 'Revert restores the whole snapshot, including empty fields and original status');
+    passed.push('Original note copy and restore, per-run Undo, full revert and immutable first snapshot');
     bug.ai_triaged = 1;
     await act(async () => root.render(<ToastProvider><BugDetailsView key="reopened" bugId={1} settings={settings} onBack={onBack} /></ToastProvider>));
     check(!button('Refine AI Draft').disabled, 'A reopened triaged report offers refinement without a repeat send');
