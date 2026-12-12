@@ -17,17 +17,17 @@ export function DataManagementPanel({
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
-  const [destructiveAction, setDestructiveAction] = useState<'workspace' | 'factory' | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [resetting, setResetting] = useState(false);
 
-  const exportWorkspaceBackup = async (): Promise<void> => {
+  const exportBackup = async (): Promise<void> => {
     setExporting(true);
     try {
       const result = (await window.bugPocket.exportBackup()) as BackupExportResult;
       if (result.canceled) return;
       if (result.success) {
-        showToast('Workspace backup exported.');
+        showToast('Backup exported.');
         return;
       }
       showToast(result.error || 'Backup export failed.', 'error');
@@ -39,7 +39,7 @@ export function DataManagementPanel({
     }
   };
 
-  const importWorkspaceBackup = async (): Promise<void> => {
+  const importBackup = async (): Promise<void> => {
     const confirmed = window.confirm('Warning: This will overwrite your current database and attachments. The application will restart. Proceed?');
     if (!confirmed) return;
     let keepRestoreHandoff = false;
@@ -52,7 +52,7 @@ export function DataManagementPanel({
       if (result.success) {
         keepRestoreHandoff = true;
         window.sessionStorage.setItem(restoreSuccessKey, '1');
-        showToast('Workspace backup restored. Reloading...');
+        showToast('Backup restored. Reloading...');
         return;
       }
       showToast(result.error || 'Backup import failed.', 'error');
@@ -108,24 +108,8 @@ export function DataManagementPanel({
       const message = caught instanceof Error ? caught.message : 'Could not clear local data.';
       showToast(message, 'error');
       setResetting(false);
-      setDestructiveAction(null);
+      setConfirmingReset(false);
       setResetConfirmText('');
-    }
-  };
-
-  const clearCurrentWorkspace = async (): Promise<void> => {
-    setResetting(true);
-    try {
-      await window.bugPocket.clearCurrentWorkspace();
-      await refresh();
-      showToast('Current workspace data cleared. Other workspaces were not changed.');
-      setDestructiveAction(null);
-      setResetConfirmText('');
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Could not clear the current workspace.';
-      showToast(message, 'error');
-    } finally {
-      setResetting(false);
     }
   };
 
@@ -145,13 +129,13 @@ export function DataManagementPanel({
             <p className="settings-helper">Choose a one-time destination for a complete `.bugpocket` backup.</p>
           </div>
           <div className="backup-transfer-actions">
-            <button className="primary backup-export-button" disabled={exporting || importing} onClick={() => void exportWorkspaceBackup()}>
+            <button className="primary backup-export-button" disabled={exporting || importing} onClick={() => void exportBackup()}>
               <Download size={16} />
-              {exporting ? 'Zipping...' : 'Export Workspace Backup'}
+              {exporting ? 'Zipping...' : 'Export Backup'}
             </button>
-            <button className="backup-import-button" disabled={exporting || importing} onClick={() => void importWorkspaceBackup()}>
+            <button className="backup-import-button" disabled={exporting || importing} onClick={() => void importBackup()}>
               <Upload size={16} />
-              {importing ? 'Restoring...' : 'Import Workspace Backup'}
+              {importing ? 'Restoring...' : 'Import Backup'}
             </button>
           </div>
         </div>
@@ -180,53 +164,38 @@ export function DataManagementPanel({
         </div>
         <div className="data-management-row factory-reset-row">
           <div className="data-management-copy">
-            <strong>Clear Current Workspace</strong>
-            <p className="settings-helper">Delete only the connected workspace database. Shared screenshots used by another workspace or local mode are preserved.</p>
-          </div>
-          <button
-            className="danger factory-reset-button"
-            disabled={exporting || importing || resetting || !settings.currentWorkspaceId}
-            onClick={() => { setResetConfirmText(''); setDestructiveAction('workspace'); }}
-          >
-            <Trash2 size={16} />
-            {settings.currentWorkspaceId ? 'Clear Current Workspace' : 'No Workspace Connected'}
-          </button>
-        </div>
-        <div className="data-management-row factory-reset-row">
-          <div className="data-management-copy">
             <strong>Factory Reset</strong>
-            <p className="settings-helper">Delete every workspace database, local capture, screenshot, and taxonomy value while keeping settings, shortcuts, AI keys, templates, and preset slots.</p>
+            <p className="settings-helper">Delete every capture, screenshot and list value. Bug Pocket keeps your settings, shortcuts, AI keys, templates and preset slots.</p>
           </div>
-          <button className="danger factory-reset-button" disabled={exporting || importing || resetting} onClick={() => { setResetConfirmText(''); setDestructiveAction('factory'); }}>
+          <button className="danger factory-reset-button" disabled={exporting || importing || resetting} onClick={() => { setResetConfirmText(''); setConfirmingReset(true); }}>
             <Trash2 size={16} />
             Clear All Local Data
           </button>
         </div>
       </div>
     </div>
-    {destructiveAction && (
+    {confirmingReset && (
       <ModalDialog className="backup-restore-dialog factory-reset-dialog" role="alertdialog"
-        onDismiss={resetting ? undefined : () => { setDestructiveAction(null); setResetConfirmText(''); }} aria-label={destructiveAction === 'factory' ? 'Confirm factory reset' : 'Confirm workspace deletion'}>
+        onDismiss={resetting ? undefined : () => { setConfirmingReset(false); setResetConfirmText(''); }} aria-label="Confirm factory reset">
           <Trash2 className="factory-reset-icon" size={28} />
           <div>
-            <h2>{destructiveAction === 'factory' ? 'Clear all local data?' : 'Clear the current workspace?'}</h2>
+            <h2>Clear all local data?</h2>
             <p>
-              {destructiveAction === 'factory'
-                ? 'This permanently deletes every workspace database, local capture, screenshot, and taxonomy value. It bypasses the trash and cannot be undone. Settings, hotkeys, AI keys, templates, and preset slots remain.'
-                : 'This permanently deletes only the currently connected workspace database. Screenshots still referenced by another workspace or local mode remain intact.'}
+              This permanently deletes every capture, screenshot and list value. It bypasses the trash and cannot be undone.
+              Settings, shortcuts, AI keys, templates and preset slots remain.
             </p>
             <label className="factory-reset-phrase">
               <span>Type CLEAR to confirm</span>
               <input value={resetConfirmText} onChange={(event) => setResetConfirmText(event.target.value)} disabled={resetting} />
             </label>
             <div className="factory-reset-actions">
-              <button disabled={resetting} onClick={() => { setDestructiveAction(null); setResetConfirmText(''); }}>Cancel</button>
+              <button disabled={resetting} onClick={() => { setConfirmingReset(false); setResetConfirmText(''); }}>Cancel</button>
               <button
                 className="danger factory-reset-confirm"
                 disabled={resetting || resetConfirmText.trim() !== 'CLEAR'}
-                onClick={() => void (destructiveAction === 'factory' ? factoryResetLocalData() : clearCurrentWorkspace())}
+                onClick={() => void factoryResetLocalData()}
               >
-                {resetting ? 'Clearing...' : destructiveAction === 'factory' ? 'Clear All Local Data' : 'Clear Current Workspace'}
+                {resetting ? 'Clearing...' : 'Clear All Local Data'}
               </button>
             </div>
           </div>
@@ -234,10 +203,10 @@ export function DataManagementPanel({
     )}
 
     {importing && (
-      <ModalDialog className="backup-restore-dialog" role="alertdialog" aria-label="Restoring workspace backup">
+      <ModalDialog className="backup-restore-dialog" role="alertdialog" aria-label="Restoring backup">
           <RefreshCw className="backup-restore-spinner" size={28} />
           <div>
-            <h2>Restoring workspace backup</h2>
+            <h2>Restoring backup</h2>
             <p>Bug Pocket is replacing the local database and attachments. The app will reload automatically when it is done.</p>
           </div>
       </ModalDialog>

@@ -76,7 +76,8 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
     check(opened.join() === '42,42', 'Space must open the report once');
 
     const metadata = row.querySelectorAll<HTMLElement>('[data-tooltip]');
-    check(metadata.length === 3, 'Expected severity, sync and creation time');
+    check(metadata.length === 2 && metadata[0].dataset.tooltip === 'Severity: Medium' &&
+      metadata[1].matches('time'), 'Expected only severity and creation time');
     for (const item of metadata) {
       yield 'Tab';
       check(document.activeElement === item, 'Tab must reach each metadata tooltip');

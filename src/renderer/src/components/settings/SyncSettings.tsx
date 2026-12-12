@@ -17,6 +17,7 @@ const defaultTeamRoles: SyncRolePermission[] = [
   { role: 'Developer', canRead: true, canWrite: false }
 ];
 
+// EXA-151: Retained for compatibility, but deliberately not imported by any app route.
 export function SyncSettings({ settings, mutationReady, refresh, showToast }: SyncSettingsProps) {
   const developerReadOnly = !settings.currentWorkspaceCanWrite;
   const boundInviteEmail = settings.supabaseInviteEmail?.trim().toLowerCase() ?? '';

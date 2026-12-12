@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { CLOUD_SYNC_ENABLED } from '../../../../shared/features';
 import type { TaxonomyId } from '../../../../shared/types';
 import { getSettingsPreviewItems } from './settingsUtils';
 
@@ -53,8 +54,9 @@ export function OptionManager<TId extends TaxonomyId>({
   addCodeLabel,
   addCodeRequired = false,
   readOnly = false,
-  readOnlyMessage = 'Taxonomy is managed by workspace admins.'
+  readOnlyMessage = 'This list is read-only.'
 }: OptionManagerProps<TId>) {
+  const syncToggle = CLOUD_SYNC_ENABLED && !readOnly ? onToggleSync : undefined;
   const [value, setValue] = useState('');
   const [addContext, setAddContext] = useState('');
   const [addCode, setAddCode] = useState('');
@@ -206,7 +208,7 @@ export function OptionManager<TId extends TaxonomyId>({
           )}
           <div className="option-list">
             {items.map((item) => (
-              <div className={[onMerge ? 'has-merge' : '', onToggleSync ? 'has-sync-toggle' : '', 'option-row'].filter(Boolean).join(' ')} key={item.id}>
+              <div className={[onMerge ? 'has-merge' : '', syncToggle ? 'has-sync-toggle' : '', 'option-row'].filter(Boolean).join(' ')} key={item.id}>
                 {editingId === item.id ? (
                   <div className="option-edit-stack">
                     <div className={item.issuePrefix !== undefined ? 'option-edit-row has-code' : 'option-edit-row'}>
@@ -270,13 +272,13 @@ export function OptionManager<TId extends TaxonomyId>({
                   <>
                     <span className="option-name" title={item.label}>{item.label}</span>
                     {item.issuePrefix && <span className="chip option-prefix-chip">{item.issuePrefix}</span>}
-                    {onToggleSync && !readOnly && (
+                    {syncToggle && (
                       <label className="option-sync-toggle" title="Allow this application's records to enter the future sync queue">
                         <input
                           type="checkbox"
                           checked={item.isSynced ?? true}
                           disabled={!mutationReady}
-                          onChange={(event) => run(async () => onToggleSync(item.id, event.target.checked, item))}
+                          onChange={(event) => run(async () => syncToggle(item.id, event.target.checked, item))}
                         />
                         Sync
                       </label>

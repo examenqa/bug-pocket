@@ -1509,13 +1509,10 @@ td span {
 }
 
 .state-stack {
-  display: grid;
-  grid-template-columns: minmax(82px, 1fr) 28px 28px;
-  gap: 6px;
+  display: flex;
   align-items: center;
-  justify-items: center;
-  margin-inline: auto;
-  max-width: 164px;
+  justify-content: center;
+  gap: 6px;
 }
 
 .state-stack .badge,

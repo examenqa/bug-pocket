@@ -1,0 +1,116 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+import { getActiveFilterChips } from './utils/filters';
+import { restorePendingKey, restoreSettingsSegmentKey, restoreSuccessKey } from './utils/settingsKeys';
+import type { SettingsData } from '../../shared/types';
+
+// Scan rendered copy (including portalled dialogs), not CSS classes or data model keys.
+function checkLocalUI(expected: string) {
+  if (!document.querySelector(expected)) throw new Error(location.hash + ' did not render ' + expected);
+  const strings: string[] = [];
+  const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (nodes.nextNode()) strings.push(nodes.currentNode.textContent ?? '');
+  for (const element of document.body.querySelectorAll('*')) {
+    for (const attribute of ['title', 'aria-label', 'aria-description', 'data-tooltip', 'placeholder', 'alt']) {
+      const value = element.getAttribute(attribute);
+      if (value) strings.push(value);
+    }
+  }
+  strings.push(document.body.innerText);
+  const forbidden = /\b(cloud|sync(?:ed|ing|hronization)?|supabase|teams?|workspaces?|local[ -](?:mode|only)|join team|create account|log in)\b/i;
+  const found = strings.find(text => forbidden.test(text));
+  if (found) throw new Error(location.hash + ' exposed retired UI: ' + found.trim());
+}
+
+export async function verifyLocalUI() {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const originalBridge = window.bugPocket;
+  const originalURL = location.href;
+  const originalConfirm = window.confirm;
+  // A saved profile can still contain identifiers and non-local statuses after EXA-151.
+  const settings = {
+    currentWorkspaceId: 'saved', currentWorkspaceCanWrite: false, cloudSyncActive: false,
+    applications: [{ id: 1, name: 'Shop', is_synced: 1 }], issuePlatforms: [{ id: 1, value: 'Jira' }],
+    shortcuts: [], modules: [], entryTypes: [], statuses: [], scenarioStatuses: [], severities: [],
+    environments: [], devices: [], browsers: [], userRoles: [], presets: [], reportTemplates: []
+  } as unknown as SettingsData;
+  const bug = {
+    id: 1, title: 'Checkout', note: 'Verify totals', entry_type: 'Bug', status: 'Draft', severity: 'High',
+    created_at: '2026-11-20', updated_at: '2026-11-20', issue_id: '', issue_url: '', steps_to_reproduce: '',
+    sync_status: 'Sync Pending', attachment_count: 1,
+    attachments: [{ id: 7, file_name: 'receipt.png', source_type: 'Screenshot', sync_status: 'Synced' }]
+  };
+  const subscribe = () => () => {};
+  let finishImport!: () => void;
+  const noop = async () => {};
+  window.bugPocket = {
+    updateApplication: noop, updateApplicationContext: noop, deleteApplication: noop,
+    updateModule: noop, updateModuleContext: noop, deleteModule: noop, mergeReference: noop,
+    updateEnvironment: noop, deleteEnvironment: noop, updateDevice: noop, deleteDevice: noop,
+    updateBrowser: noop, deleteBrowser: noop, updateUserRole: noop, deleteUserRole: noop,
+    updateConfigOption: noop, deleteConfigOption: noop, createPreset: noop, updatePreset: noop,
+    deletePreset: noop, updateJiraWorkspaceUrl: noop,
+    setDetailsDirty: noop, onDetailsFlushRequest: subscribe, onDetailsResume: subscribe,
+    onToast: subscribe, onNavigate: subscribe, onSettingsChanged: subscribe,
+    onShortcutsChanged: subscribe, onBugsChanged: subscribe, onAppShutdownStarted: subscribe,
+    onOpenQuickCapture: subscribe, onScreenshotCaptured: subscribe, onQuickScreenshotReviewReady: subscribe,
+    getCaptureContext: async () => null, getPendingQuickScreenshot: async () => '',
+    hasFfmpegSource: async () => false, getSettings: async () => settings,
+    getAiConfig: async () => ({ hasApiKey: false, configuredProviders: {} }),
+    getBug: async () => bug, listBugs: async () => [bug], getAttachmentPreview: async () => '',
+    getBugStatusCounts: async () => ({ total: 1, draft: 1, reported: 0, discarded: 0 }),
+    exportBackup: async () => ({ success: true }),
+    importBackup: () => new Promise(resolve => { finishImport = () => resolve({ success: true }); })
+  } as unknown as typeof originalBridge;
+
+  async function open(route: string, expected: string) {
+    history.replaceState(null, '', '#' + route);
+    await act(async () => root.render(<App key={route} />));
+    checkLocalUI(expected);
+  }
+  async function click(selector: string, expected: string) {
+    const button = document.querySelector<HTMLButtonElement>(selector);
+    if (!button || button.disabled) throw new Error('Missing or disabled ' + selector);
+    await act(async () => button.click());
+    checkLocalUI(expected);
+  }
+
+  try {
+    await open('/dashboard', '.state-stack .severity-pill[aria-label="Severity: High"]');
+    if (document.querySelectorAll('.state-stack svg').length !== 1) throw new Error('Expected only the severity icon');
+    await click('.filter-toggle', '.filter-panel-shell.open');
+    if (getActiveFilterChips({ syncStatus: 'Sync Pending' }, settings).length) throw new Error('Unexpected sync chip');
+    await click('.support-nav', '#help-backup-note');
+    await open('/bugs/1', '.screenshots figcaption');
+    await open('/capture', '.quick-read-only-notice');
+    await open('/settings/general?card=applications', '.settings-option-body');
+    settings.currentWorkspaceCanWrite = true;
+    await open('/settings?card=applications', '.option-row button[title="Edit option"]:enabled');
+    for (const route of ['sync', 'workspace', 'sync?card=cloud-sync', 'general?card=sync']) {
+      await open('/settings/' + route, '#settings-system-heading');
+    }
+    await open('/settings/presets', '#settings-presets-heading');
+    await open('/settings/ai', '.ai-processing-panel');
+    await open('/settings/output', '.jira-workspace-panel');
+    await click('.jira-workspace-panel button', '.settings-save-note');
+    await open('/settings/storage', '.data-management-panel');
+    if (document.querySelectorAll('.factory-reset-row').length !== 1) throw new Error('Expected only Factory Reset');
+    await click('.factory-reset-button', 'dialog[aria-label="Confirm factory reset"] .factory-reset-confirm:disabled');
+    await click('.factory-reset-actions button:first-child', '.backup-export-button');
+    await click('.backup-export-button', '.toast-message');
+    window.confirm = () => true;
+    await click('.backup-import-button', 'dialog[aria-label="Restoring backup"]');
+    await act(async () => finishImport());
+    checkLocalUI('.toast-message');
+    await open('/settings/storage?card=backup', '.settings-restore-success');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    window.bugPocket = originalBridge;
+    window.confirm = originalConfirm;
+    history.replaceState(null, '', originalURL);
+    for (const key of [restorePendingKey, restoreSettingsSegmentKey, restoreSuccessKey]) sessionStorage.removeItem(key);
+  }
+}

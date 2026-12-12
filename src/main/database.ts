@@ -498,7 +498,7 @@ export class BugPocketDatabase {
       const workspaceName = String(restoredManifest.databases.workspace_db ?? '').trim();
       if (workspaceId && workspaceName) {
         if (workspaceName !== `ws_${workspaceId}.sqlite` || !existsSync(this.workspaceDatabasePath(workspaceId))) {
-          throw new Error('Restored workspace database is missing or does not match its manifest.');
+          throw new Error('The additional database in the backup is missing or does not match its manifest.');
         }
         this.connectToWorkspace(workspaceId);
       } else if (!workspaceId && !workspaceName) {
@@ -552,12 +552,12 @@ export class BugPocketDatabase {
   assertCaptureContext(context: CaptureContext): void {
     const row = this.workspaceDataDb().prepare('SELECT draft_id FROM capture_draft WHERE id=1').get() as {draft_id:string} | undefined;
     if (context.workspaceId !== this.getCurrentWorkspaceId() || row?.draft_id !== context.draftId) {
-      throw new Error('This capture belongs to another workspace or an older draft. Return to its original workspace to continue.');
+      throw new Error('This capture belongs to another database or an older draft. Reopen Quick Capture to continue.');
     }
   }
 
   assertCaptureTransition(): void {
-    if (this.activeCapture) throw new Error('Save or cancel Quick Capture before changing workspace, account, or stored data.');
+    if (this.activeCapture) throw new Error('Save or cancel Quick Capture before changing stored data.');
   }
 
   finishCapture(context: CaptureContext): void {

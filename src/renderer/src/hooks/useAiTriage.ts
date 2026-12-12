@@ -157,7 +157,7 @@ export function useAiTriage({
       const currentBug = bugRef.current;
       if (!currentBug || readOnly || target.workspaceId !== currentSettings.currentWorkspaceId) {
         cancelAiConfirmation();
-        showToast('The report or workspace changed. Open its AI confirmation again.', 'info');
+        showToast('The report or your access changed. Confirm the AI request again.', 'info');
         return;
       }
 

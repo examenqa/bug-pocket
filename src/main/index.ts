@@ -39,7 +39,7 @@ import { runDestructiveMaintenance } from './destructiveLifecycle';
 import { sendFeedbackToExamenQa } from './support/feedbackService';
 import type { AiConfigSaveInput, AiIssueProcessPayload, AiTriageApproval, AiTriageBugPayload, AiTriageResult, AttachmentDownloadResult, BackupExportResult, BackupImportResult, CapturePresetInput, FeedbackPayload, ReferenceTable, SettingsData, ShortcutAction, ShortcutSetting, SyncAccountSetup, TaxonomyId } from '../shared/types';
 import { CLOUD_SYNC_ENABLED } from '../shared/features';
-import { DASHBOARD_ROUTE } from '../shared/navigation';
+import { DASHBOARD_ROUTE, settingsRouteForSection } from '../shared/navigation';
 
 const packagedSmokeUserData = process.env.BUG_POCKET_SMOKE_USER_DATA?.trim();
 const packagedSmokeTest = app.isPackaged && process.env.BUG_POCKET_PACKAGED_SMOKE_TEST === '1' && Boolean(packagedSmokeUserData);
@@ -191,7 +191,7 @@ async function waitForSafeStorageEncryption(timeoutMs = 10_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!safeStorage.isEncryptionAvailable()) {
     if (Date.now() >= deadline) {
-      throw new Error('Windows secure storage did not become available. Cloud authentication was not initialized.');
+      throw new Error('Windows secure storage did not become available.');
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
@@ -449,18 +449,6 @@ function openMainWindow(route = DASHBOARD_ROUTE): void {
   }
   mainWindow?.show();
   mainWindow?.focus();
-}
-
-function settingsRouteForSection(section?: string): string {
-  const safeSection = typeof section === 'string' && /^[a-z0-9_-]+$/i.test(section) ? section : '';
-  if (!safeSection) return '/settings/workspace';
-  if (safeSection === 'presets') return '/settings/presets?card=presets';
-  if (safeSection === 'ai-options') return '/settings/ai?card=ai-options';
-  if (safeSection === 'templates') return '/settings/output?card=templates';
-  if (['backup', 'data-management', 'storage'].includes(safeSection)) return `/settings/storage?card=${safeSection}`;
-  if (['cloud-sync', 'sync'].includes(safeSection)) return CLOUD_SYNC_ENABLED ? `/settings/sync?card=${safeSection}` : '/settings/workspace';
-  if (['issue-platforms', 'jira-workspace'].includes(safeSection)) return `/settings/output?card=${safeSection}`;
-  return `/settings/workspace?card=${safeSection}`;
 }
 
 function openSettings(section?: string): void {
@@ -1123,7 +1111,7 @@ function requireCapture(context: CaptureContext | null): void {
 
 function assertCaptureTransition(): void {
   db.assertCaptureTransition();
-  if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before changing workspace.');
+  if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new Error('Finish or cancel the screenshot before replacing stored data.');
 }
 
 function registerIpc(): void {
@@ -1309,7 +1297,7 @@ function registerIpc(): void {
   secureIpc.handle('attachments:lineage', (_event, id: number) => db.getAttachmentLineage(id));
   secureIpc.handle('clipboard:copy', (_event, text: string) => clipboard.writeText(text));
   secureIpc.handle('clipboard:copyReportImage', (_event, bugId: number, workspaceId: string | null) => {
-    if (db.getCurrentWorkspaceId() !== workspaceId) throw new Error('The workspace has changed. Reopen the report.');
+    if (db.getCurrentWorkspaceId() !== workspaceId) throw new Error('The active database has changed. Reopen the report.');
     const image = nativeImage.createFromPath(db.getReportImagePath(bugId));
     if (image.isEmpty()) throw new Error('The report screenshot could not be opened.');
     const png = new Blob([Uint8Array.from(image.toPNG())], { type: 'image/png' });
@@ -1472,7 +1460,7 @@ async function startApplication(): Promise<void> {
     if (shutdownInProgress || isQuitting) return;
     if (storeStartup && isStartupSecondInstance(additionalData)) return;
     if (!mainWindow) { pendingManualLaunch = true; return; }
-    openMainWindow(storeStartup && !db.hasStoreStartupChoice() ? '/settings/workspace' : DASHBOARD_ROUTE);
+    openMainWindow(storeStartup && !db.hasStoreStartupChoice() ? '/settings/general' : DASHBOARD_ROUTE);
   });
 
   app.whenReady().then(async () => {
@@ -1531,7 +1519,7 @@ async function startApplication(): Promise<void> {
     }, 60 * 60 * 1000);
     captureCleanup.unref();
     const showMain = pendingManualLaunch || shouldShowLaunchWindow(Boolean(storeStartup), launch, process.argv.includes(backgroundStartArg));
-    const initialRoute = storeStartup && !db.hasStoreStartupChoice() ? '/settings/workspace' : DASHBOARD_ROUTE;
+    const initialRoute = storeStartup && !db.hasStoreStartupChoice() ? '/settings/general' : DASHBOARD_ROUTE;
     createMainWindow(initialRoute, showMain);
     createQuickWindow();
     registerAppShortcuts();

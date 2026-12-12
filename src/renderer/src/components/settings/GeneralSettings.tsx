@@ -1,5 +1,4 @@
 import React from 'react';
-import { CLOUD_SYNC_ENABLED } from '../../../../shared/features';
 import type { SettingsData } from '../../../../shared/types';
 import { CapturePreferencesPanel } from './CapturePreferencesPanel';
 import { ModuleManager } from './ModuleManager';
@@ -32,7 +31,7 @@ export function GeneralSettings({
     }
   };
   const taxonomyReadOnly = !settings.currentWorkspaceCanWrite;
-  const taxonomyReadOnlyMessage = 'Your workspace role is read-only. Taxonomy is managed by workspace writers.';
+  const taxonomyReadOnlyMessage = 'Field lists are read-only.';
 
   return (
     <div className="settings-tab-stack">
@@ -49,7 +48,7 @@ export function GeneralSettings({
 
       <section className="settings-section-group" aria-labelledby="settings-taxonomy-heading">
         <div className="settings-section-heading">
-          <h2 id="settings-taxonomy-heading">Workspace Field Lists</h2>
+          <h2 id="settings-taxonomy-heading">Field Lists</h2>
           <p>Keep applications, modules, environments, devices, browsers, user roles, entry types, and severities tidy. New applications automatically get a General module for routing continuity.</p>
         </div>
         <div className="settings-grid taxonomy-grid">
@@ -58,7 +57,7 @@ export function GeneralSettings({
             open={openSettingsCard === 'applications'}
             onToggle={() => toggleSettingsCard('applications')}
             mutationReady={mutationReady}
-            items={settings.applications.map((item) => ({ id: item.id, label: item.name, issuePrefix: item.issue_prefix, contextDescription: item.context_description ?? '', isSynced: item.is_synced !== 0 }))}
+            items={settings.applications.map((item) => ({ id: item.id, label: item.name, issuePrefix: item.issue_prefix, contextDescription: item.context_description ?? '' }))}
             addPlaceholder="Application name"
             addButtonLabel="Add"
             addContextLabel="Application Description"
@@ -71,7 +70,6 @@ export function GeneralSettings({
             onUpdate={async (id, value, item) => { await window.bugPocket.updateApplication(id, value, item.contextDescription ?? '', item.issuePrefix ?? ''); await refresh(); }}
             onUpdateContext={async (id, contextDescription) => { await window.bugPocket.updateApplicationContext(id, contextDescription); await refresh(); }}
             onDelete={async (id) => runPresetLockedDelete(async () => { await window.bugPocket.deleteApplication(id); await refresh(); })}
-            onToggleSync={CLOUD_SYNC_ENABLED ? async (id, isSynced) => { await window.bugPocket.updateApplicationSync(id, isSynced); await refresh(); } : undefined}
           />
           <ModuleManager open={openSettingsCard === 'modules'} onToggle={() => toggleSettingsCard('modules')} applications={settings.applications} modules={settings.modules} mutationReady={mutationReady} refresh={refresh} showToast={showToast} readOnly={taxonomyReadOnly} readOnlyMessage={taxonomyReadOnlyMessage} />
           <OptionManager

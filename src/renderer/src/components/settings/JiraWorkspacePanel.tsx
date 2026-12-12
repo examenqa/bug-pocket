@@ -20,7 +20,7 @@ export function JiraWorkspacePanel({
     setStatus('');
     await window.bugPocket.updateJiraWorkspaceUrl(draft);
     await refresh();
-    setStatus(draft.trim() ? 'Jira workspace saved.' : 'Jira workspace cleared.');
+    setStatus(draft.trim() ? 'Jira site URL saved.' : 'Jira site URL cleared.');
     window.setTimeout(() => setStatus(''), 1800);
   };
 
@@ -28,7 +28,7 @@ export function JiraWorkspacePanel({
     <div className="panel jira-workspace-panel">
       <div className="panel-heading">
         <div>
-          <h2>Jira Workspace</h2>
+          <h2>Jira Site URL</h2>
           <p className="settings-helper">Used by Open Jira when an entry does not already have an Issue URL.</p>
         </div>
       </div>
@@ -37,7 +37,7 @@ export function JiraWorkspacePanel({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={() => void save()}
-          placeholder="https://your-team.atlassian.net"
+          placeholder="https://your-site.atlassian.net"
           disabled={!mutationReady}
         />
         <button onClick={() => void save()} disabled={!mutationReady}>Save</button>

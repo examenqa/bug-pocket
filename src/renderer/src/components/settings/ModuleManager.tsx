@@ -13,7 +13,7 @@ export function ModuleManager({
   refresh,
   showToast,
   readOnly = false,
-  readOnlyMessage = 'Taxonomy is managed by workspace admins.'
+  readOnlyMessage = 'This list is read-only.'
 }: {
   open: boolean;
   onToggle: () => void;

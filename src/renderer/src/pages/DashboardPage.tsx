@@ -1,13 +1,13 @@
 import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useEffect, useState } from 'react';
 import type { Attachment } from '../../../shared/types';
-import { Camera, ChevronLeft, ChevronRight, Filter, Gauge, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Filter, Gauge, Plus, Search, X } from 'lucide-react';
 import type { Bug, BugFilters, BugStatusCounts, SettingsData } from '../../../shared/types';
 import { Badge } from '../components/shared/Badge';
 import { Select } from '../components/shared/Select';
 import { ScreenshotAnnotator } from '../components/ScreenshotAnnotator';
 import { formatDate } from '../services/reports';
-import { getEntryDisplay, formatTableDate, severityClass, statusPillClass, syncClass, shortcutDisplay, isCloudSyncActive, effectiveSyncStatus } from '../utils/display';
+import { getEntryDisplay, formatTableDate, severityClass, statusPillClass, shortcutDisplay } from '../utils/display';
 import { getActiveFilterChips, getModulesForApplication } from '../utils/filters';
 import { loadAttachmentLineage, SpotlightState } from '../utils/spotlight';
 import { resolveTaxonomyId } from '../utils/taxonomyIds';
@@ -39,7 +39,6 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
   const clearFilters = (): void => setFilters({ reported: 'all', search: filters.search ?? '' });
   const currentSpotlightAttachment = spotlight?.attachments[spotlight.index] ?? null;
   const currentSpotlightPreview = currentSpotlightAttachment ? spotlight?.previews[currentSpotlightAttachment.id] ?? '' : '';
-  const cloudSyncActive = isCloudSyncActive(settings);
   const developerReadOnly = !settings.currentWorkspaceCanWrite;
 
   const loadSpotlightPreview = async (attachment: Attachment): Promise<void> => {
@@ -136,13 +135,13 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
         </div>
         <div className="dashboard-screenshot-actions">
           <div className="dashboard-action">
-            <button className="primary dashboard-screenshot-button" disabled={developerReadOnly} title={developerReadOnly ? 'Your workspace role is read-only' : 'Start global screenshot snip'} aria-label="Start global screenshot snip" onClick={() => void window.bugPocket.startScreenshotCapture()}>
+            <button className="primary dashboard-screenshot-button" disabled={developerReadOnly} title={developerReadOnly ? 'Read-only access' : 'Start global screenshot snip'} aria-label="Start global screenshot snip" onClick={() => void window.bugPocket.startScreenshotCapture()}>
               <Camera size={17} strokeWidth={2.6} /> Global Screenshot
             </button>
             <span className="dashboard-action-shortcut">{globalScreenshotShortcut}</span>
           </div>
           <div className="dashboard-action">
-            <button className="primary dashboard-screenshot-button" disabled={developerReadOnly} title={developerReadOnly ? 'Your workspace role is read-only' : 'Open Quick Capture panel'} aria-label="Open Quick Capture panel" onClick={() => void window.bugPocket.openQuickCapture()}>
+            <button className="primary dashboard-screenshot-button" disabled={developerReadOnly} title={developerReadOnly ? 'Read-only access' : 'Open Quick Capture panel'} aria-label="Open Quick Capture panel" onClick={() => void window.bugPocket.openQuickCapture()}>
               <Plus size={17} strokeWidth={3} /> Quick Panel
             </button>
             <span className="dashboard-action-shortcut">{quickPanelShortcut}</span>
@@ -235,7 +234,6 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
             {bugs.map((bug) => {
               const entryDisplay = getEntryDisplay(bug);
               const issueKey = bug.issue_key || `BUG-${bug.id}`;
-              const visibleSyncStatus = effectiveSyncStatus(bug.sync_status, cloudSyncActive);
               return (
                 <tr
                   key={bug.id}
@@ -270,9 +268,6 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
                       <span className={`state-pill ${statusPillClass(bug.status)}`}>{bug.status}</span>
                       <span className={`state-icon-pill severity-pill severity-${severityClass(bug.severity)}`} title={`Severity: ${bug.severity}`} data-tooltip={`Severity: ${bug.severity}`} aria-label={`Severity: ${bug.severity}`} tabIndex={0}>
                         <Gauge size={14} />
-                      </span>
-                      <span className={`state-icon-pill sync-pill sync-${syncClass(visibleSyncStatus)}`} title={`Sync: ${visibleSyncStatus}`} data-tooltip={`Sync: ${visibleSyncStatus}`} aria-label={`Sync: ${visibleSyncStatus}`} tabIndex={0}>
-                        <RefreshCw size={14} />
                       </span>
                     </div>
                   </td>

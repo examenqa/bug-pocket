@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Bot, ChevronDown, Cloud, CloudOff, Database, ExternalLink, FileText, HelpCircle, Home, Keyboard, RefreshCw, Settings as SettingsIcon, SlidersHorizontal } from 'lucide-react';
-import { CLOUD_SYNC_ENABLED } from '../../shared/features';
-import type { ScreenshotResult, SettingsData, SyncRuntimeStatus } from '../../shared/types';
+import { Bot, ChevronDown, Database, FileText, HelpCircle, Home, Keyboard, Settings as SettingsIcon, SlidersHorizontal } from 'lucide-react';
+import type { ScreenshotResult, SettingsData } from '../../shared/types';
 import { QuickCaptureDraft, QuickCaptureForm } from './components/QuickCaptureForm';
 import { useSettings } from './hooks/useSettings';
 import { useHashRoute } from './hooks/useHashRoute';
@@ -108,12 +107,11 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
 }
 
 const settingsNavItems = [
-  { route: '/settings/workspace', label: 'Workspace & Hotkeys', icon: Keyboard },
+  { route: '/settings/general', label: 'General & Hotkeys', icon: Keyboard },
   { route: '/settings/presets', label: 'Capture Presets', icon: SlidersHorizontal },
   { route: '/settings/ai', label: 'AI Processing', icon: Bot },
   { route: '/settings/output', label: 'Output & Templates', icon: FileText },
-  { route: '/settings/storage', label: 'Storage & Backups', icon: Database },
-  ...(CLOUD_SYNC_ENABLED ? [{ route: '/settings/sync', label: 'Cloud Sync', icon: Cloud }] : [])
+  { route: '/settings/storage', label: 'Storage & Backups', icon: Database }
 ];
 
 const howToGuideUrl = 'https://bugpocket.app/help';
@@ -176,46 +174,11 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
   const [supportAnchorRect, setSupportAnchorRect] = useState<DOMRect | null>(null);
   const supportButtonRef = useRef<HTMLButtonElement | null>(null);
   const [isSettingsExpanded, setIsSettingsExpanded] = useState(() => route.startsWith('/settings'));
-  const [syncRuntimeStatus, setSyncRuntimeStatus] = useState<SyncRuntimeStatus | null>(null);
-  const [retryingSync, setRetryingSync] = useState(false);
   const activeView = shellRoute.view === 'settings' ? 'settings' : 'dashboard';
-  const activeWorkspaceId = settings.currentWorkspaceId?.trim() ?? '';
-  const cloudWorkspaceActive = CLOUD_SYNC_ENABLED && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activeWorkspaceId);
-  const cloudProjectPaused = syncRuntimeStatus?.code === 'PROJECT_PAUSED';
-
 
   useEffect(() => {
     if (route.startsWith('/settings')) setIsSettingsExpanded(true);
   }, [route]);
-
-  useEffect(() => {
-    if (!CLOUD_SYNC_ENABLED) return;
-    let mounted = true;
-    const unsubscribe = window.bugPocket.onSyncStatus((status) => {
-      if (mounted) setSyncRuntimeStatus(status);
-    });
-    void window.bugPocket.getSyncRuntimeStatus()
-      .then((status) => {
-        if (mounted) setSyncRuntimeStatus(status);
-      })
-      .catch((error) => console.error('Unable to read the cloud sync status.', error));
-
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, []);
-
-  const retryPausedSync = async (): Promise<void> => {
-    setRetryingSync(true);
-    try {
-      setSyncRuntimeStatus(await window.bugPocket.syncNow());
-    } catch (error) {
-      console.error('Unable to retry cloud sync.', error);
-    } finally {
-      setRetryingSync(false);
-    }
-  };
 
   const closeBugDetails = (): void => {
     navigate('/dashboard');
@@ -240,7 +203,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
             aria-expanded={isSettingsExpanded}
             onClick={() => {
               setIsSettingsExpanded((expanded) => !expanded);
-              if (!route.startsWith('/settings')) navigate('/settings/workspace');
+              if (!route.startsWith('/settings')) navigate('/settings/general');
             }}
           >
             <SettingsIcon size={17} />
@@ -251,7 +214,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
             <div className="settings-subnav" aria-label="Settings sections">
               {settingsNavItems.map((item) => {
                 const Icon = item.icon;
-                const active = route.split('?')[0] === item.route || (item.route === '/settings/workspace' && route === '/settings');
+                const active = route.split('?')[0] === item.route || (item.route === '/settings/general' && route === '/settings');
                 return (
                   <button
                     key={item.route}
@@ -267,10 +230,6 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
           )}
         </div>
         <div className="sidebar-support-area">
-          <div className={cloudProjectPaused ? 'workspace-status-badge paused' : cloudWorkspaceActive ? 'workspace-status-badge synced' : 'workspace-status-badge local'} title={cloudProjectPaused ? 'Supabase project is paused' : cloudWorkspaceActive ? `Workspace ${activeWorkspaceId}` : 'Local-only workspace'}>
-            {cloudWorkspaceActive && !cloudProjectPaused ? <Cloud size={15} /> : <CloudOff size={15} />}
-            <span>{cloudProjectPaused ? 'Cloud Paused' : cloudWorkspaceActive ? 'Cloud Synced' : 'Local Mode'}</span>
-          </div>
           <button
             ref={supportButtonRef}
             className={isSupportPopoverOpen ? 'nav support-nav active' : 'nav support-nav'}
@@ -301,32 +260,6 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
         <BackupFolderPrompt defaultPath={settings.defaultAutoBackupDirectoryPath} refresh={refresh} />
       )}
       <main className="content">
-        {syncRuntimeStatus?.code === 'SYNC_CONFLICT' && (
-          <div className="sync-paused-banner" role="alert">
-            <AlertTriangle size={20} aria-hidden="true" />
-            <div className="sync-paused-copy">
-              <strong>Newer cloud changes kept</strong>
-              <span>Your conflicting local changes were saved for recovery. They will not overwrite the newer cloud version.</span>
-            </div>
-          </div>
-        )}
-        {cloudProjectPaused && (
-          <div className="sync-paused-banner" role="alert" aria-live="assertive">
-            <AlertTriangle size={20} aria-hidden="true" />
-            <div className="sync-paused-copy">
-              <strong>Cloud database paused</strong>
-              <span>Your cloud database has been paused due to inactivity. Please log in to your Supabase dashboard to restore it.</span>
-            </div>
-            <div className="sync-paused-actions">
-              <button type="button" onClick={() => void window.bugPocket.openExternalUrl('https://supabase.com/dashboard')}>
-                Open Supabase Dashboard <ExternalLink size={15} aria-hidden="true" />
-              </button>
-              <button type="button" onClick={() => void retryPausedSync()} disabled={retryingSync}>
-                <RefreshCw size={15} aria-hidden="true" /> {retryingSync ? 'Checking...' : 'Sync Now'}
-              </button>
-            </div>
-          </div>
-        )}
         {shellRoute.view === 'settings' ? (
           <SettingsPage settings={settings} refresh={refresh} route={route} />
         ) : shellRoute.view === 'dashboard' ? (

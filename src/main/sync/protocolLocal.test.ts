@@ -140,7 +140,7 @@ test('pending capture pins its origin; same numeric IDs in another workspace can
     f.restart(); // Recovery can mount another workspace, but stale context cannot be interpreted there.
     f.db.connectToWorkspace('B');const bid=f.db.createAttachment('b'.repeat(64),'.png','image/png','snip',true);
     assert.equal(aid,bid);
-    assert.throws(()=>f.db.createQuickBug({...input('wrong',[aid]),capture_context:context}),/another workspace/);
+    assert.throws(()=>f.db.createQuickBug({...input('wrong',[aid]),capture_context:context}),/another database/);
     assert.equal(f.db.getTotalBugCount(),0);
     assert.equal(f.db.listPendingCaptures()[0].contentHash,'b'.repeat(64));
     f.db.connectToWorkspace('A');
@@ -227,7 +227,7 @@ test('capture tokens expire on completion and explicit local captures cannot cro
     assert.notEqual(next.draftId,origin.draftId);
     assert.throws(()=>f.db.assertCaptureContext(origin),/older draft/);
     f.db.finishCapture(next);f.db.connectToWorkspace('A');
-    assert.throws(()=>f.db.assertCaptureContext(origin),/another workspace/);
+    assert.throws(()=>f.db.assertCaptureContext(origin),/another database/);
   } finally {f.close();}
 });
 test('legacy queued retries with uncertain identity remain quarantined after restart',()=>{

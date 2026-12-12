@@ -6,6 +6,7 @@ import { useDraftLifecycleBridge } from './useDraftLifecycleBridge';
 import { testBackupFolderPrompt } from '../components/shared/backupFolderPrompt.renderer-test';
 import { verifySettingsCheckboxes } from '../components/settings/settingsCheckbox.renderer-test';
 import { verifyModuleDefaults } from '../components/moduleDefaults.renderer-test';
+import { verifyLocalUI } from '../localUI.renderer-test';
 import { CapturePreferencesPanel } from '../components/settings/CapturePreferencesPanel';
 import type { BugDetails, StartupStatus } from '../../../shared/types';
 
@@ -101,7 +102,7 @@ async function run(): Promise<void> {
       owner.bugRef.current = next; setReport(next); owner.markDirty();
     });
   }
-  for (const [name, route] of [['Escape/dashboard', '/dashboard'], ['sidebar', '/settings/workspace'], ['another report', '/bugs/2']]) {
+  for (const [name, route] of [['Escape/dashboard', '/dashboard'], ['sidebar', '/settings/general'], ['another report', '/bugs/2']]) {
     await reset();
     const writes: string[] = [];
     const gate = deferred<BugDetails>();
@@ -193,6 +194,8 @@ async function run(): Promise<void> {
   await verifyModuleDefaults(passed);
   await verifySettingsCheckboxes();
   passed.push('Settings checkbox borders, bounds and keyboard focus');
+  await verifyLocalUI();
+  passed.push('Local UI, retired settings routes, tooltips and backup dialogs');
   window.phase1Result = { passed };
 }
 window.startLifecycleTests = () => {

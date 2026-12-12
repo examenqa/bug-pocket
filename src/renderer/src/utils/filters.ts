@@ -24,7 +24,6 @@ export function getActiveFilterChips(filters: BugFilters, settings: SettingsData
   if (filters.environmentId && filters.environmentId !== 'all') chips.push({ label: 'Env', value: settings.environments.find((item) => item.id === filters.environmentId)?.value ?? String(filters.environmentId) });
   if (filters.status && filters.status !== 'all') chips.push({ label: 'Status', value: filters.status });
   if (filters.severity && filters.severity !== 'all') chips.push({ label: 'Severity', value: filters.severity });
-  if (filters.syncStatus && filters.syncStatus !== 'all') chips.push({ label: 'Sync', value: filters.syncStatus });
   if (filters.reported && filters.reported !== 'all') chips.push({ label: 'Reported', value: filters.reported === 'reported' ? 'Yes' : 'No' });
   return chips;
 }

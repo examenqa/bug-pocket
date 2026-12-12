@@ -11,7 +11,7 @@ const { prepareValidationPaths, resolveVerifiedElectron, assertMeasuredVersions,
 
 const ROOT = path.resolve(__dirname, '..');
 const DIALOG_MARKER = '[storage-recovery-dialog] ';
-const STARTUP_ERROR = 'Windows secure storage did not become available. Cloud authentication was not initialized.';
+const STARTUP_ERROR = 'Windows secure storage did not become available.';
 const SESSION_KEY = 'exa66-normal-startup-session';
 const SESSION_VALUE = JSON.stringify({ access_token: 'synthetic-exa66-session', refresh_token: 'synthetic-exa66-refresh' });
 const API_KEY = 'synthetic-exa66-api-key';

@@ -5,7 +5,6 @@ import { NativeOllamaSettings } from './AiSettings';
 import { CapturePreferencesPanel } from './CapturePreferencesPanel';
 import { OptionManager } from './OptionManager';
 import { ShortcutSettingsPanel } from './ShortcutSettingsPanel';
-import { SyncSettings } from './SyncSettings';
 import '../../styles.css';
 
 export async function verifySettingsCheckboxes(): Promise<void> {
@@ -16,8 +15,7 @@ export async function verifySettingsCheckboxes(): Promise<void> {
   const noop = async () => {};
   const settings = { currentWorkspaceCanWrite: true, aiTriageEnabled: false, ollamaModelName: 'test-model' } as SettingsData;
   window.bugPocket = {
-    ...previousBridge, getSettings: async () => settings, onSettingsChanged: () => () => {},
-    getSyncSessionStatus: async () => ({ authenticated: false })
+    ...previousBridge, getSettings: async () => settings, onSettingsChanged: () => () => {}
   } as typeof previousBridge;
 
   function inspect(selector: string, count: number, screen: string) {
@@ -64,23 +62,14 @@ export async function verifySettingsCheckboxes(): Promise<void> {
     await act(async () => root.render(<ShortcutSettingsPanel shortcuts={[{
       id: 1, action: 'quick_capture', label: 'Quick Capture', accelerator: 'CommandOrControl+Alt+P', is_enabled: 1, sort_order: 0, updated_at: ''
     }]} refresh={noop} />));
-    inspect('.shortcut-toggle input', 1, 'Workspace & Hotkeys');
+    inspect('.shortcut-toggle input', 1, 'General & Hotkeys');
 
     await act(async () => root.render(<OptionManager title="Applications" open onToggle={noop} mutationReady
       items={[{ id: 1, label: 'Example' }]} onAdd={noop} onDelete={noop} onUpdate={noop} onToggleSync={noop} />));
-    inspect('.option-sync-toggle input', 1, 'Application sync');
+    inspect('.option-sync-toggle input', 0, 'Application sync stays hidden even with a legacy callback');
 
     await act(async () => root.render(<NativeOllamaSettings mutationReady refresh={noop} />));
     inspect('input[type="checkbox"]', 1, 'Native Ollama');
-
-    await act(async () => root.render(<SyncSettings settings={settings} mutationReady refresh={noop} showToast={noop} />));
-    const openAdmin = host.querySelector<HTMLButtonElement>('button[aria-expanded="false"]');
-    if (!openAdmin) throw new Error('Missing admin setup button');
-    await act(async () => openAdmin.click());
-    const team = [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(button => button.textContent === 'Team');
-    if (!team) throw new Error('Missing team workspace option');
-    await act(async () => team.click());
-    inspect('.sync-role-permission-toggle input', 4, 'Team role permissions');
   } finally {
     await act(async () => root.unmount());
     window.bugPocket = previousBridge;

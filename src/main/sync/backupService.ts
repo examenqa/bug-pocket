@@ -290,19 +290,19 @@ function readAndValidateManifest(stagingPath: string, archiveEntries: Set<string
     ? parsed.databases.current_workspace_id.trim()
     : '';
   if (workspaceId && (!/^[a-zA-Z0-9_.-]+$/.test(workspaceId) || workspaceId.includes('..'))) {
-    throw new Error('Backup manifest contains an invalid workspace ID.');
+    throw new Error('Backup manifest contains an invalid database ID.');
   }
 
   let workspaceDatabaseName: string | null = null;
   if (parsed.databases.workspace_db != null) {
-    workspaceDatabaseName = validateManifestFileName(parsed.databases.workspace_db, 'workspace database');
-    if (!workspaceId) throw new Error('Backup manifest has a workspace database without a workspace ID.');
+    workspaceDatabaseName = validateManifestFileName(parsed.databases.workspace_db, 'additional database');
+    if (!workspaceId) throw new Error('Backup manifest has an additional database without an ID.');
     const expectedName = `ws_${workspaceId}.sqlite`;
     if (workspaceDatabaseName !== expectedName) {
-      throw new Error(`Backup workspace database must be named '${expectedName}'.`);
+      throw new Error(`The additional database in the backup must be named '${expectedName}'.`);
     }
   } else if (workspaceId) {
-    throw new Error('Backup manifest has a workspace ID without a workspace database.');
+    throw new Error('Backup manifest has a database ID without its corresponding file.');
   }
 
   const attachmentDirectory = parsed.attachment_directory ?? 'attachments';
@@ -315,7 +315,7 @@ function readAndValidateManifest(stagingPath: string, archiveEntries: Set<string
       if (!file || (file.role !== 'local' && file.role !== 'workspace')) {
         throw new Error('Backup manifest contains an invalid database role.');
       }
-      const fileName = validateManifestFileName(file.path, `${file.role} database`);
+      const fileName = validateManifestFileName(file.path, file.role === 'local' ? 'local database' : 'additional database');
       if (!expectedDatabaseNames.has(fileName)) throw new Error(`Backup manifest declares an unexpected database '${fileName}'.`);
     }
   }

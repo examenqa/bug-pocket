@@ -2,7 +2,7 @@ import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Clipboard, Download, Gauge, Save, Trash2, X } from 'lucide-react';
 import type { AttachmentDownloadResult, BugDetails, CaptureStatus, SettingsData, TaxonomyId } from '../../../shared/types';
-import { Badge, SyncBadge } from '../components/shared/Badge';
+import { Badge } from '../components/shared/Badge';
 import { PillDropdown } from '../components/shared/PillDropdown';
 import { useToast } from '../components/shared/ToastContext';
 import { OptionSelect, ReferenceSelect } from '../components/shared/OptionSelect';
@@ -10,7 +10,6 @@ import { ScreenshotAnnotator } from '../components/ScreenshotAnnotator';
 import { formatDate, generateReport, openTrackerIssue, IssuePlatformLink } from '../services/reports';
 import {
   getEntryDisplay,
-  isCloudSyncActive,
   severityPillClass,
   statusPillClass,
   statusOptionsForEntryType,
@@ -235,7 +234,6 @@ export function BugDetailsView({
     resetSavedBaseline(updated);
   };
 
-  const cloudSyncActive = isCloudSyncActive(settings);
   const statusOptions = statusOptionsForEntryType(bug.entry_type, settings);
   const workflowStatusOptions = getWorkflowStatusOptions(statusOptions, bug.status);
   const updateStatus = (status: string): void => {
@@ -256,10 +254,10 @@ export function BugDetailsView({
           <span className="issue-key detail-issue-key">{bug.issue_key || `BUG-${bug.id}`}</span>
           <h1>{entryDisplay.title}</h1>
           {entryDisplay.preview && <p className="detail-title-preview">{entryDisplay.preview}</p>}
-          <p>{bug.entry_type || 'Bug'} / {bug.environment || 'No environment'} / {bug.user_role || 'No role'} / {bug.device || 'No device'} / {bug.browser || 'No browser'} / <SyncBadge status={bug.sync_status} cloudSyncActive={cloudSyncActive} /> / Created {formatDate(bug.created_at)} / Updated {formatDate(bug.updated_at)}</p>
+          <p>{bug.entry_type || 'Bug'} / {bug.environment || 'No environment'} / {bug.user_role || 'No role'} / {bug.device || 'No device'} / {bug.browser || 'No browser'} / Created {formatDate(bug.created_at)} / Updated {formatDate(bug.updated_at)}</p>
         </div>
         <div className="header-actions">
-          {developerReadOnly && <span className="read-only-access-badge">Read-only workspace access</span>}
+          {developerReadOnly && <span className="read-only-access-badge">Read-only access</span>}
           {!developerReadOnly && bug.entry_type === 'Scenario' && <button onClick={convertScenarioToBug}>Convert to Bug</button>}
           {!developerReadOnly && (confirmingDelete ? (
             <div className="delete-confirm-actions">
@@ -355,7 +353,6 @@ export function BugDetailsView({
                   )}
                   <figcaption>
                     <span>{attachment.file_name} / {attachment.source_type}</span>
-                    <SyncBadge status={attachment.sync_status} cloudSyncActive={cloudSyncActive} />
                     <span className="attachment-actions">
                       <button className="icon-button" title="Download screenshot" onClick={() => void downloadAttachment(attachment.id)}><Download size={15} /></button>
                       {!developerReadOnly && <button className="icon-button danger" title="Remove attachment" onClick={() => removeAttachment(attachment.id)}><Trash2 size={15} /></button>}

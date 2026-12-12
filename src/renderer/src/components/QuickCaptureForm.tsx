@@ -399,7 +399,7 @@ export function QuickCaptureForm({
             <span className="quick-label-row">Bug Note <kbd>{quickPanelShortcuts.note}</kbd></span>
             <textarea ref={noteRef} value={note} disabled={workspaceReadOnly} onChange={(event) => setNote(event.target.value)} placeholder="Short note. Clean it up later." />
           </label>
-          {workspaceReadOnly && <p className="quick-read-only-notice">Your workspace role is read-only. Captures and taxonomy changes are disabled.</p>}
+          {workspaceReadOnly && <p className="quick-read-only-notice">Read-only access. You cannot save captures or edit field lists.</p>}
           {attachments.length > 0 && (
             <div className="attachment-strip quick-attachment-status">
               <span title="Unsaved screenshots can be recovered for 24 hours after capture. Remove or cancel to discard them immediately. They are excluded from backups.">{attachments.length} screenshot{attachments.length === 1 ? '' : 's'} attached</span>
@@ -410,7 +410,7 @@ export function QuickCaptureForm({
           )}
           <div className="quick-actions">
             <div className="quick-action-item">
-              <button className="screenshot-button" ref={screenshotButtonRef} disabled={workspaceReadOnly} title={workspaceReadOnly ? 'Your workspace role is read-only' : 'Take screenshot (Alt+S)'} onClick={takeScreenshot}><Camera size={16} /> Screenshot</button>
+              <button className="screenshot-button" ref={screenshotButtonRef} disabled={workspaceReadOnly} title={workspaceReadOnly ? 'Read-only access' : 'Take screenshot (Alt+S)'} onClick={takeScreenshot}><Camera size={16} /> Screenshot</button>
               <span className="button-shortcut"><kbd>{quickPanelShortcuts.screenshot}</kbd></span>
             </div>
             <div className="quick-action-item">

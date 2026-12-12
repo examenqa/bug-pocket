@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { CLOUD_SYNC_ENABLED } from '../../../shared/features';
 import type { SettingsData } from '../../../shared/types';
+import { settingsTabForCard, type SettingsTab } from '../../../shared/navigation';
 import { hasSettingsMutationBridge } from '../components/settings/settingsUtils';
 import { useToast } from '../components/shared/ToastContext';
 import { restorePendingKey, restoreSuccessKey, restoreSettingsSegmentKey } from '../utils/settingsKeys';
@@ -10,40 +10,19 @@ const PresetSettings = lazy(() => import('../components/settings/PresetSettings'
 const AiSettings = lazy(() => import('../components/settings/AiSettings').then((module) => ({ default: module.AiSettings })));
 const TemplateSettings = lazy(() => import('../components/settings/TemplateSettings').then((module) => ({ default: module.TemplateSettings })));
 const StorageSettings = lazy(() => import('../components/settings/StorageSettings').then((module) => ({ default: module.StorageSettings })));
-const SyncSettings = lazy(() => import('../components/settings/SyncSettings').then((module) => ({ default: module.SyncSettings })));
-
-type SettingsTab = 'workspace' | 'presets' | 'ai' | 'output' | 'storage' | 'sync';
 
 const oldSegmentToTab: Record<string, SettingsTab> = {
-  preferences: 'workspace',
-  taxonomy: 'workspace',
+  preferences: 'general',
+  taxonomy: 'general',
   outbound: 'output',
-  general: 'workspace',
   templates: 'output'
 };
 
-function tabForRequestedCard(card: string | null): { tab: SettingsTab; card: string | null } | null {
-  if (!card) return null;
-  if (card === 'presets') return { tab: 'presets', card: 'presets' };
-  if (card === 'ai-options') return { tab: 'ai', card };
-  if (card === 'templates') return { tab: 'output', card };
-  if (['backup', 'data-management', 'storage'].includes(card)) return { tab: 'storage', card };
-  if (['cloud-sync', 'sync'].includes(card)) return CLOUD_SYNC_ENABLED ? { tab: 'sync', card } : { tab: 'workspace', card: null };
-  if (['issue-platforms', 'jira-workspace'].includes(card)) {
-    return { tab: 'output', card };
-  }
-  if (['entry-types', 'applications', 'modules', 'environments', 'devices', 'browsers', 'user-roles', 'severity-values'].includes(card)) {
-    return { tab: 'workspace', card };
-  }
-  return null;
-}
-
 function tabFromRoute(route: string): SettingsTab {
   const path = route.split('?')[0];
-  const segment = path.split('/')[2] ?? 'workspace';
-  if (segment === 'sync' && CLOUD_SYNC_ENABLED) return 'sync';
-  if (segment === 'presets' || segment === 'ai' || segment === 'output' || segment === 'storage' || segment === 'workspace') return segment;
-  return oldSegmentToTab[segment] ?? 'workspace';
+  const segment = path.split('/')[2] ?? 'general';
+  if (segment === 'presets' || segment === 'ai' || segment === 'output' || segment === 'storage' || segment === 'general') return segment;
+  return oldSegmentToTab[segment] ?? 'general';
 }
 
 export function SettingsPage({
@@ -60,7 +39,8 @@ export function SettingsPage({
   const showSettingsToast = useToast();
   const [restoreNotice, setRestoreNotice] = useState('');
   const requestedCard = new URLSearchParams(route.split('?')[1] ?? '').get('card');
-  const activeTab = tabForRequestedCard(requestedCard)?.tab ?? tabFromRoute(route);
+  const cardTab = settingsTabForCard(requestedCard);
+  const activeTab = cardTab ?? tabFromRoute(route);
 
   useEffect(() => {
     const savedSegment = window.sessionStorage.getItem(restoreSettingsSegmentKey);
@@ -69,8 +49,8 @@ export function SettingsPage({
       window.location.hash = `/settings/${nextTab}`;
     }
     if (window.sessionStorage.getItem(restoreSuccessKey) === '1') {
-      setRestoreNotice('Workspace backup restored successfully. Bug Pocket reloaded your local database and attachments.');
-      showSettingsToast('Workspace backup restored successfully.');
+      setRestoreNotice('Backup restored successfully. Bug Pocket reloaded your local database and attachments.');
+      showSettingsToast('Backup restored successfully.');
     }
     window.sessionStorage.removeItem(restorePendingKey);
     window.sessionStorage.removeItem(restoreSuccessKey);
@@ -78,9 +58,8 @@ export function SettingsPage({
   }, []);
 
   useEffect(() => {
-    const destination = tabForRequestedCard(requestedCard);
-    setOpenSettingsCard(destination?.card ?? null);
-  }, [requestedCard]);
+    setOpenSettingsCard(cardTab ? requestedCard : null);
+  }, [cardTab, requestedCard]);
 
   const toggleSettingsCard = (cardId: string): void => { setOpenSettingsCard((current) => (current === cardId ? null : cardId)); };
   return (
@@ -101,7 +80,7 @@ export function SettingsPage({
       )}
       <div className="settings-full-panel">
         <Suspense fallback={<div className="panel">Loading settings...</div>}>
-        {activeTab === 'workspace' && (
+        {activeTab === 'general' && (
           <GeneralSettings
             settings={settings}
             mutationReady={settingsMutationBridgeReady}
@@ -135,9 +114,6 @@ export function SettingsPage({
         )}
         {activeTab === 'storage' && (
           <StorageSettings settings={settings} refresh={refresh} showToast={showSettingsToast} />
-        )}
-        {activeTab === 'sync' && (
-          <SyncSettings settings={settings} mutationReady={settingsMutationBridgeReady} refresh={refresh} showToast={showSettingsToast} />
         )}
         </Suspense>
       </div>

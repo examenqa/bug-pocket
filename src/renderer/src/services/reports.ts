@@ -107,7 +107,7 @@ export async function openTrackerIssue(
   bridge: Pick<BugPocketApi, 'openExternalUrl' | 'copyReportImage'>
 ): Promise<void> {
   const url = buildIssueDeepLink(platform, bug, generateReport(bug, template), options);
-  if (!url) throw new Error('Configure your Jira workspace URL in Settings before opening Jira.');
+  if (!url) throw new Error('Configure your Jira site URL in Settings before opening Jira.');
 
   if (bug.attachments.length) {
     try {
