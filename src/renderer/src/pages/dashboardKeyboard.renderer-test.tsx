@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import type { SettingsData } from '../../../shared/types';
+import { App } from '../App';
 import { Dashboard } from './DashboardPage';
 import '../styles.css';
 
@@ -117,4 +118,63 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
   }
 }
 
-window.dashboardKeyboardSteps = checkDashboard();
+async function* checkNavigation(): AsyncGenerator<TestInput> {
+  yield* checkDashboard();
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const subscribe = () => () => {};
+  window.bugPocket = {
+    ...window.bugPocket, onNavigate: subscribe, onSettingsChanged: subscribe, onToast: subscribe,
+    onDetailsFlushRequest: subscribe, onDetailsResume: subscribe, onShortcutsChanged: subscribe,
+    hasFfmpegSource: async () => false, getAiConfig: async () => ({ configuredProviders: {} }),
+    getSettings: async () => ({
+      shortcuts: [], applications: [], modules: [], entryTypes: [], environments: [], presets: [],
+      severities: [], devices: [], browsers: [], userRoles: [], issuePlatforms: [], reportTemplates: []
+    })
+  } as unknown as typeof window.bugPocket;
+  try {
+    root.render(<App />);
+    const current = '.sidebar [aria-current="page"]';
+    const dashboard = await waitForElement(host, current);
+    const settings = host.querySelector('.settings-parent')!;
+    yield 'Tab';
+    check(document.activeElement === dashboard && getComputedStyle(dashboard).outlineStyle !== 'none',
+      'Dashboard should have a visible keyboard ring');
+    for (const label of ['Dashboard', 'General & Hotkeys', 'Capture Presets', 'AI Processing', 'Output & Templates', 'Storage & Backups']) {
+      const item = [...host.querySelectorAll<HTMLButtonElement>('.sidebar button')].find(b => b.textContent?.trim() === label);
+      check(item, 'Missing ' + label);
+      yield clickPosition(item);
+      await waitForElement(host, current + (item === dashboard ? '.nav' : '.settings-subnav-link'));
+      function verify() {
+        check(item && item.matches(current) && host.querySelectorAll(current).length === 1, 'Wrong current page for ' + label);
+        check(getComputedStyle(item).backgroundColor === 'rgb(225, 239, 255)' &&
+          getComputedStyle(item, '::before').width === '4px', 'Highlight disappeared on ' + label);
+      }
+      verify();
+      item.blur();
+      verify();
+      yield clickPosition(host.querySelector('main h1')!);
+      verify();
+      // A separate browsing context delivers a real window blur in headless Chromium.
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      let blurred = false;
+      window.addEventListener('blur', () => { blurred = true; }, { once: true });
+      frame.contentWindow!.focus();
+      check(blurred && document.activeElement === frame, 'Expected window to lose focus');
+      verify();
+      frame.remove();
+      window.focus();
+      if (item === dashboard) {
+        yield clickPosition(settings);
+        await waitForElement(host, '.settings-subnav-link');
+      }
+    }
+    yield clickPosition(host.querySelector('.support-nav')!);
+    check(host.querySelector(current)?.textContent?.trim() === 'Storage & Backups', 'Help opens a menu without changing pages');
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+}
+
+window.dashboardKeyboardSteps = checkNavigation();

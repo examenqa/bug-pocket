@@ -252,42 +252,15 @@ button:disabled {
   transition: background 220ms var(--premium-ease), color 220ms var(--premium-ease), box-shadow 220ms var(--premium-ease), transform 220ms var(--premium-ease);
 }
 
-.nav:hover {
-  background:
-    linear-gradient(90deg, rgba(236, 249, 221, 0.96) 0%, rgba(248, 252, 255, 0.96) 100%);
+.sidebar button:hover {
+  background-color: #ecf9dd;
   color: var(--bug-green-dark);
-  box-shadow:
-    inset 4px 0 0 var(--bug-green),
-    inset 0 0 0 1px rgba(90, 185, 0, 0.12);
-  transform: translateX(1px);
 }
 
-.nav.active {
-  background:
-    linear-gradient(90deg, #e7f2ff 0%, #f8fcff 100%);
-  color: var(--pocket-blue-dark);
-  box-shadow:
-    inset 4px 0 0 var(--pocket-blue),
-    inset 0 0 0 1px rgba(184, 214, 246, 0.72);
+.sidebar button:focus-visible {
+  outline: 2px solid var(--pocket-blue-dark);
+  outline-offset: 2px;
 }
-
-.nav.active::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 5px;
-  border-bottom: 1px dashed rgba(11, 99, 206, 0.18);
-}
-
-.nav.active:hover {
-  color: var(--pocket-blue-dark);
-  box-shadow:
-    inset 4px 0 0 var(--pocket-blue),
-    inset 0 -2px 0 rgba(90, 185, 0, 0.62),
-    inset 0 0 0 1px rgba(184, 214, 246, 0.72);
-}
-
 
 .settings-nav-group {
   display: grid;
@@ -339,23 +312,25 @@ button:disabled {
   opacity: 0.78;
 }
 
-.settings-subnav-link:hover {
-  border-color: rgba(95, 185, 0, 0.26);
-  background:
-    linear-gradient(90deg, rgba(236, 249, 221, 0.74), rgba(248, 252, 255, 0.84));
-  color: var(--bug-green-dark);
-  transform: translateX(1px);
+/* Keep route selection independent of global button image and shadow resets. */
+.sidebar button[aria-current="page"] {
+  position: relative;
+  background-color: #e1efff;
+  color: var(--pocket-blue-dark);
+  border-color: #b8d6f6;
+  transition: none;
 }
 
-.settings-subnav-link.active {
-  border-color: rgba(11, 99, 206, 0.42);
-  background:
-    linear-gradient(90deg, rgba(220, 238, 255, 0.94), rgba(255, 255, 255, 0.88));
-  color: var(--pocket-blue-dark);
-  box-shadow:
-    inset 3px 0 0 var(--pocket-blue),
-    0 8px 18px rgba(6, 74, 153, 0.06);
+.sidebar button[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  inset-block: 4px;
+  width: 4px;
+  border-radius: 4px;
+  background-color: var(--pocket-blue);
 }
+
 .nav-label-with-indicator {
   display: inline-flex;
   align-items: center;

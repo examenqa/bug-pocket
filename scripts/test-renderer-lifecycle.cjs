@@ -15,7 +15,7 @@ try {
     const { app, BrowserWindow } = require('electron');
     app.setPath('userData', require('node:path').join(__dirname, 'userData'));
     app.whenReady().then(async () => {
-      const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+      const window = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
       await window.loadFile(require('node:path').join(__dirname, 'test.html'));
       const contents = window.webContents;
       contents.debugger.attach();
@@ -46,7 +46,7 @@ try {
           await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...input, type: 'keyDown', text });
           await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...input, type: 'keyUp' });
         }
-        console.log('PASS Dashboard row keyboard navigation, accessible labels, pointer clicks and text selection');
+        console.log('PASS Sidebar current page across clicks, blur and window focus changes, Dashboard row keyboard navigation, accessible labels, pointer clicks and text selection');
         app.exit(0); return;
       }
       await contents.executeJavaScript('window.startLifecycleTests()');

@@ -25,6 +25,11 @@ function tabFromRoute(route: string): SettingsTab {
   return oldSegmentToTab[segment] ?? 'general';
 }
 
+export function activeSettingsTab(route: string): SettingsTab {
+  const card = new URLSearchParams(route.split('?')[1]).get('card');
+  return settingsTabForCard(card) ?? tabFromRoute(route);
+}
+
 export function SettingsPage({
   settings,
   refresh,
@@ -40,7 +45,7 @@ export function SettingsPage({
   const [restoreNotice, setRestoreNotice] = useState('');
   const requestedCard = new URLSearchParams(route.split('?')[1] ?? '').get('card');
   const cardTab = settingsTabForCard(requestedCard);
-  const activeTab = cardTab ?? tabFromRoute(route);
+  const activeTab = activeSettingsTab(route);
 
   useEffect(() => {
     const savedSegment = window.sessionStorage.getItem(restoreSettingsSegmentKey);

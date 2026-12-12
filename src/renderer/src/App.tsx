@@ -7,7 +7,7 @@ import { useSettings } from './hooks/useSettings';
 import { useHashRoute } from './hooks/useHashRoute';
 import { Dashboard } from './pages/DashboardPage';
 import { BugDetailsView } from './pages/BugDetailPage';
-import { SettingsPage } from './pages/SettingsPage';
+import { activeSettingsTab, SettingsPage } from './pages/SettingsPage';
 import { SnipOverlay } from './pages/SnipOverlay';
 import { SupportModal, type SupportModalMode } from './components/shared/SupportModal';
 import { ToastProvider, useToast } from './components/shared/ToastContext';
@@ -174,7 +174,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
   const [supportAnchorRect, setSupportAnchorRect] = useState<DOMRect | null>(null);
   const supportButtonRef = useRef<HTMLButtonElement | null>(null);
   const [isSettingsExpanded, setIsSettingsExpanded] = useState(() => route.startsWith('/settings'));
-  const activeView = shellRoute.view === 'settings' ? 'settings' : 'dashboard';
+  const settingsTab = shellRoute.view === 'settings' ? activeSettingsTab(route) : null;
 
   useEffect(() => {
     if (route.startsWith('/settings')) setIsSettingsExpanded(true);
@@ -192,14 +192,15 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
           <span className="brand-title-logo" aria-hidden="true">Bug Pocket</span>
         </div>
         <button
-          className={activeView === 'dashboard' ? 'nav active' : 'nav'}
+          className="nav"
+          aria-current={shellRoute.view === 'dashboard' ? 'page' : undefined}
           onClick={() => navigate('/dashboard')}
         >
           <Home size={17} /> Dashboard
         </button>
         <div className="settings-nav-group">
           <button
-            className={activeView === 'settings' ? 'nav settings-parent active' : 'nav settings-parent'}
+            className="nav settings-parent"
             aria-expanded={isSettingsExpanded}
             onClick={() => {
               setIsSettingsExpanded((expanded) => !expanded);
@@ -214,11 +215,11 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
             <div className="settings-subnav" aria-label="Settings sections">
               {settingsNavItems.map((item) => {
                 const Icon = item.icon;
-                const active = route.split('?')[0] === item.route || (item.route === '/settings/general' && route === '/settings');
                 return (
                   <button
                     key={item.route}
-                    className={active ? 'settings-subnav-link active' : 'settings-subnav-link'}
+                    className="settings-subnav-link"
+                    aria-current={settingsTab && item.route === `/settings/${settingsTab}` ? 'page' : undefined}
                     type="button"
                     onClick={() => navigate(item.route)}
                   >
@@ -232,7 +233,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
         <div className="sidebar-support-area">
           <button
             ref={supportButtonRef}
-            className={isSupportPopoverOpen ? 'nav support-nav active' : 'nav support-nav'}
+            className="nav support-nav"
             type="button"
             aria-haspopup="menu"
             aria-expanded={isSupportPopoverOpen}
