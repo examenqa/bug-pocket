@@ -4,6 +4,10 @@ Last updated: December 5, 2026.
 
 This file is the working source of truth for engineers and coding agents. Prefer the current code and tests when this document and an old chat transcript disagree.
 
+## Store builds
+
+- Never load `electron-builder.store.cjs` or run any Store build, staging build, Store config check, signing or WACK step as `AMIGO\amigo`. These run only as `AMIGO\BugPocketQA`. As `amigo`, only edit files and write the commands for Vali to run.
+
 ## Product
 
 Bug Pocket is a Windows-first, local-first Electron application for fast QA capture. A tester can record a short note and screenshot without leaving the current task, then later complete, triage, format, and export the report.
