@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../components/shared/ConfirmAction';
 import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Clipboard, Download, Gauge, Save, Trash2, X } from 'lucide-react';
@@ -38,8 +39,6 @@ export function BugDetailsView({
 }) {
   const [bug, setBug] = useState<BugDetails | null>(null);
   const [copied, setCopied] = useState('');
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [isAiReportOpen, setIsAiReportOpen] = useState(false);
   const confirmationOpener = useRef<HTMLButtonElement | null>(null);
   const [lastEditedField, setLastEditedField] = useState<keyof BugDetails | null>(null);
@@ -220,10 +219,10 @@ export function BugDetailsView({
   const downloadAttachment = async (attachmentId: number): Promise<void> => { await window.bugPocket.downloadAttachment(attachmentId) as AttachmentDownloadResult; };
   const deleteReport = async (): Promise<void> => {
     if (developerReadOnly) return;
-    setDeleting(true);
-    try { await flushSync(); await window.bugPocket.deleteBug(bug.id); resetSavedBaseline(null); onBack(); }
-    catch (error) { showDetailsToast(String(error), 'error'); }
-    finally { setDeleting(false); }
+    try { await flushSync(); } catch { return; } // Autosave reports failures.
+    await window.bugPocket.deleteBug(bug.id);
+    resetSavedBaseline(null);
+    onBack();
   };
   const convertScenarioToBug = async (): Promise<void> => {
     if (developerReadOnly) return;
@@ -259,15 +258,10 @@ export function BugDetailsView({
         <div className="header-actions">
           {developerReadOnly && <span className="read-only-access-badge">Read-only access</span>}
           {!developerReadOnly && bug.entry_type === 'Scenario' && <button onClick={convertScenarioToBug}>Convert to Bug</button>}
-          {!developerReadOnly && (confirmingDelete ? (
-            <div className="delete-confirm-actions">
-              <span>Delete this report?</span>
-              <button className="danger" disabled={deleting} onClick={() => void deleteReport()}><Trash2 size={16} /> Yes</button>
-              <button disabled={deleting} onClick={() => setConfirmingDelete(false)}>No</button>
-            </div>
-          ) : (
-            <button className="danger delete-report-button" onClick={() => setConfirmingDelete(true)}><Trash2 size={16} strokeWidth={2.5} /> Delete Report</button>
-          ))}
+          {!developerReadOnly && (
+            <ConfirmButton className="danger delete-report-button" question={`Delete report '${bug.issue_key || `BUG-${bug.id}`}'?`}
+              confirmLabel="Delete report" onConfirm={deleteReport}><Trash2 size={16} strokeWidth={2.5} /> Delete Report</ConfirmButton>
+          )}
           {!developerReadOnly && <button className="primary save-detail-button" onClick={save}><Save size={17} strokeWidth={2.5} /> Save Details</button>}
         </div>
       </header>
@@ -355,7 +349,10 @@ export function BugDetailsView({
                     <span>{attachment.file_name} / {attachment.source_type}</span>
                     <span className="attachment-actions">
                       <button className="icon-button" title="Download screenshot" onClick={() => void downloadAttachment(attachment.id)}><Download size={15} /></button>
-                      {!developerReadOnly && <button className="icon-button danger" title="Remove attachment" onClick={() => removeAttachment(attachment.id)}><Trash2 size={15} /></button>}
+                      {!developerReadOnly && <ConfirmButton className="icon-button danger" title="Remove attachment"
+                        question={`Remove Screenshot ${index + 1} from ${bug.issue_key || `BUG-${bug.id}`}?`}
+                        confirmLabel="Remove screenshot" success="Screenshot removed" onConfirm={() => removeAttachment(attachment.id)}>
+                        <Trash2 size={15} /></ConfirmButton>}
                     </span>
                   </figcaption>
                 </figure>

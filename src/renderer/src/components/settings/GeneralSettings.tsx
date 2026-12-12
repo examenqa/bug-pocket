@@ -22,14 +22,6 @@ export function GeneralSettings({
   showToast,
   toggleSettingsCard
 }: GeneralSettingsProps) {
-  const runPresetLockedDelete = async (action: () => Promise<void>): Promise<void> => {
-    try {
-      await action();
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Could not update setting.';
-      if (message.includes('active preset')) showToast('Cannot delete because it is currently used by an active preset. Please update or delete the preset first.', 'error');
-    }
-  };
   const taxonomyReadOnly = !settings.currentWorkspaceCanWrite;
   const taxonomyReadOnlyMessage = 'Field lists are read-only.';
 
@@ -69,7 +61,7 @@ export function GeneralSettings({
             onAdd={async (value, contextDescription = '', issuePrefix = '') => { await window.bugPocket.addApplication(value, contextDescription, issuePrefix); await refresh(); }}
             onUpdate={async (id, value, item) => { await window.bugPocket.updateApplication(id, value, item.contextDescription ?? '', item.issuePrefix ?? ''); await refresh(); }}
             onUpdateContext={async (id, contextDescription) => { await window.bugPocket.updateApplicationContext(id, contextDescription); await refresh(); }}
-            onDelete={async (id) => runPresetLockedDelete(async () => { await window.bugPocket.deleteApplication(id); await refresh(); })}
+            onDelete={async (id) => { await window.bugPocket.deleteApplication(id); await refresh(); }}
           />
           <ModuleManager open={openSettingsCard === 'modules'} onToggle={() => toggleSettingsCard('modules')} applications={settings.applications} modules={settings.modules} mutationReady={mutationReady} refresh={refresh} showToast={showToast} readOnly={taxonomyReadOnly} readOnlyMessage={taxonomyReadOnlyMessage} />
           <OptionManager
@@ -82,7 +74,7 @@ export function GeneralSettings({
             readOnlyMessage={taxonomyReadOnlyMessage}
             onAdd={async (value) => { await window.bugPocket.addEnvironment(value); await refresh(); }}
             onUpdate={async (id, value) => { await window.bugPocket.updateEnvironment(id, value); await refresh(); }}
-            onDelete={async (id) => runPresetLockedDelete(async () => { await window.bugPocket.deleteEnvironment(id); await refresh(); })}
+            onDelete={async (id) => { await window.bugPocket.deleteEnvironment(id); await refresh(); }}
             onMerge={async (sourceId, targetId) => { await window.bugPocket.mergeReference('environment', sourceId, targetId); await refresh(); }}
           />
           <OptionManager
@@ -134,7 +126,7 @@ export function GeneralSettings({
             items={settings.entryTypes.map((item) => ({ id: item.id, label: item.value }))}
             onAdd={async (value) => { await window.bugPocket.addConfigOption('entry_type', value); await refresh(); }}
             onUpdate={async (id, value) => { await window.bugPocket.updateConfigOption(id, value); await refresh(); }}
-            onDelete={async (id) => runPresetLockedDelete(async () => { await window.bugPocket.deleteConfigOption(id); await refresh(); })}
+            onDelete={async (id) => { await window.bugPocket.deleteConfigOption(id); await refresh(); }}
           />
           <OptionManager
             title="Severity Values"

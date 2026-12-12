@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { CLOUD_SYNC_ENABLED } from '../../../../shared/features';
@@ -254,18 +255,19 @@ export function OptionManager<TId extends TaxonomyId>({
                         <option key={target.id} value={target.id}>{target.label}</option>
                       ))}
                     </select>
-                    <button
-                      className="icon-button"
-                      title="Confirm merge"
-                      onClick={() => run(async () => {
+                    <ConfirmButton className="icon-button" title="Confirm merge"
+                      question={`Merge '${item.label}' into '${items.find(option => option.id === mergeTargetId)?.label}'?`}
+                      details="References will move to the selected value and the original will be removed."
+                      confirmLabel="Merge" success="Options merged"
+                      onConfirm={async () => {
                         const target = items.find((candidate) => candidate.id === mergeTargetId);
                         if (!target || !onMerge) throw new Error('Choose a target option.');
                         await onMerge(item.id, target.id, item, target);
                         setMergingId(null);
-                      })}
+                      }}
                     >
                       <Check size={15} />
-                    </button>
+                    </ConfirmButton>
                     <button className="icon-button" title="Cancel merge" onClick={() => setMergingId(null)}><X size={15} /></button>
                   </>
                 ) : (
@@ -285,7 +287,9 @@ export function OptionManager<TId extends TaxonomyId>({
                     )}
                     {!readOnly && <button className="icon-button" disabled={!mutationReady} title="Edit option" onClick={() => startEdit(item)}><Pencil size={15} /></button>}
                     {onMerge && !readOnly && <button className="icon-button" disabled={!mutationReady || items.length < 2} title="Merge option" onClick={() => startMerge(item)}><RefreshCw size={15} /></button>}
-                    {!readOnly && <button className="icon-button danger" disabled={!mutationReady} title="Remove option" onClick={() => run(async () => onDelete(item.id, item))}><Trash2 size={15} /></button>}
+                    {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady} title="Remove option"
+                      question={`Remove '${item.label}' from ${title}?`} confirmLabel="Remove" success={`Removed '${item.label}' from ${title}`}
+                      onConfirm={() => onDelete(item.id, item)}><Trash2 size={15} /></ConfirmButton>}
                   </>
                 )}
               </div>

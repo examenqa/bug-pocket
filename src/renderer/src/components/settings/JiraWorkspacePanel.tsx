@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useState } from 'react';
 
 export function JiraWorkspacePanel({
@@ -36,11 +37,14 @@ export function JiraWorkspacePanel({
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => void save()}
+          onBlur={() => { if (draft.trim()) void save(); }}
           placeholder="https://your-site.atlassian.net"
           disabled={!mutationReady}
         />
-        <button onClick={() => void save()} disabled={!mutationReady}>Save</button>
+        {value && !draft.trim() ? (
+          <ConfirmButton disabled={!mutationReady} question="Clear the saved Jira site URL?"
+            confirmLabel="Clear URL" success="Jira site URL cleared" onConfirm={save}>Clear URL</ConfirmButton>
+        ) : <button onClick={() => void save()} disabled={!mutationReady}>Save</button>}
       </div>
       {status && <p className="settings-save-note">{status}</p>}
     </div>

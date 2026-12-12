@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useRef, useState } from 'react';
 import type { AiByokConfig, AiConfigSaveInput, AiProvider } from '../../../../shared/types';
 import { ENABLED_AI_PROVIDERS, GEMINI_BASE_URL, isAiProviderEnabled } from '../../../../shared/features';
@@ -255,9 +256,11 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
       }
       setApiKey('');
       await refresh();
-      setStatus(clearApiKey ? `${provider} API key cleared.` : 'AI processing settings saved.');
+      if (clearApiKey) return;
+      setStatus('AI processing settings saved.');
       window.setTimeout(() => setStatus(''), 1800);
     } catch (caught) {
+      if (clearApiKey) throw caught;
       setError(caught instanceof Error ? caught.message : 'Unable to save AI settings.');
     } finally {
       setSaving(false);
@@ -334,9 +337,9 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
               placeholder={hasApiKey ? 'Key saved. Paste a new key to replace it.' : 'Paste your API key'}
               disabled={saving || !mutationReady}
             />
-            <button type="button" disabled={saving || !mutationReady || !hasApiKey} onClick={() => {
-              if (window.confirm(`Clear the saved ${provider} API key from this PC?`)) void saveConfig(true);
-            }}>Clear Key</button>
+            <ConfirmButton disabled={saving || !mutationReady || !hasApiKey}
+              question={`Clear the saved ${provider} API key from this PC?`} confirmLabel="Clear key"
+              success={`${provider} API key cleared.`} onConfirm={() => saveConfig(true)}>Clear Key</ConfirmButton>
           </div>
         </div>
 
@@ -346,7 +349,9 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
           <span className="ai-prompt-label-row">
             <label htmlFor="ai-system-prompt">Custom System Prompt</label>
             <span className="ai-prompt-button-group">
-              <button className="ai-prompt-action-button" type="button" disabled={saving || !mutationReady} onClick={resetPrompt}>Reset to Default</button>
+              <ConfirmButton className="ai-prompt-action-button" disabled={saving || !mutationReady}
+                question="Reset the system prompt to its default?" details="This replaces the text in the editor."
+                confirmLabel="Reset prompt" success="Prompt reset in the editor" onConfirm={resetPrompt}>Reset to Default</ConfirmButton>
               {!isEditingPrompt ? (
                 <button className="ai-prompt-action-button" type="button" disabled={saving || !mutationReady} onClick={beginPromptEdit}>Edit Context</button>
               ) : (

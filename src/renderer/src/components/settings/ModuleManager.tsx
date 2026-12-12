@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { Application, Module, TaxonomyId } from '../../../../shared/types';
@@ -124,7 +125,9 @@ export function ModuleManager({
         <>
           <span className="option-name" title={module.name}>{module.name}</span>
           {!readOnly && <button className="icon-button" disabled={!mutationReady} title="Edit module" onClick={() => startEdit(module)}><Pencil size={15} /></button>}
-          {!readOnly && <button className="icon-button danger" disabled={!mutationReady} title="Remove module" onClick={() => run(async () => { await window.bugPocket.deleteModule(module.id); await refresh(); })}><Trash2 size={15} /></button>}
+          {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady} title="Remove module"
+            question={`Remove module '${module.name}'?`} confirmLabel="Remove module" success="Module removed"
+            onConfirm={async () => { await window.bugPocket.deleteModule(module.id); await refresh(); }}><Trash2 size={15} /></ConfirmButton>}
         </>
       )}
     </div>

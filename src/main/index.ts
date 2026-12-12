@@ -86,6 +86,7 @@ const quickCaptureCompactSize = { width: 460, height: 505 };
 const quickCaptureReviewSize = { width: 880, height: 760 };
 
 const isDev = !!process.env['ELECTRON_RENDERER_URL'];
+const resetCompleteArg = '--factory-reset-complete';
 const backgroundStartArg = '--background-start';
 const windowBackgroundColor = '#F8FAFC';
 
@@ -372,8 +373,7 @@ function createQuickWindow(): void {
   quickWindow.on('close', (event) => {
     if (!isQuitting) {
       event.preventDefault();
-      try { discardQuickCaptures(); quickWindow?.hide(); }
-      catch (error) { dialog.showErrorBox('Unable to discard capture', String(error)); }
+      quickWindow?.webContents.send('app:quickCaptureCloseRequested');
     }
   });
 }
@@ -1133,6 +1133,7 @@ function registerIpc(): void {
     assertAppAcceptingMutations();
     discardQuickCaptures();
     quickWindow?.hide();
+    mainWindow?.webContents.send('app:toast', 'Quick Capture draft discarded.', 'info');
   });
   secureIpc.handle('window:expandQuickCaptureForReview', () => resizeQuickCaptureForReview());
   secureIpc.handle('window:restoreQuickCaptureCompact', () => restoreQuickCaptureCompactSize());
@@ -1356,7 +1357,7 @@ function registerIpc(): void {
   });
   secureIpc.handle('app:factoryReset', async () => {
     await runDestructiveDatabaseOperation(() => db.factoryReset());
-    app.relaunch();
+    app.relaunch({ args: [...process.argv.slice(1).filter(arg => arg !== resetCompleteArg), resetCompleteArg] });
     app.exit(0);
     return { success: true };
   });
@@ -1520,7 +1521,13 @@ async function startApplication(): Promise<void> {
     captureCleanup.unref();
     const showMain = pendingManualLaunch || shouldShowLaunchWindow(Boolean(storeStartup), launch, process.argv.includes(backgroundStartArg));
     const initialRoute = storeStartup && !db.hasStoreStartupChoice() ? '/settings/general' : DASHBOARD_ROUTE;
-    createMainWindow(initialRoute, showMain);
+    const resetComplete = process.argv.includes(resetCompleteArg);
+    createMainWindow(initialRoute, showMain || resetComplete);
+    if (resetComplete) {
+      mainWindow?.webContents.once('did-finish-load', () => {
+        mainWindow?.webContents.send('app:toast', 'Local data cleared.');
+      });
+    }
     createQuickWindow();
     registerAppShortcuts();
     const selected = await initialTrayIcon;

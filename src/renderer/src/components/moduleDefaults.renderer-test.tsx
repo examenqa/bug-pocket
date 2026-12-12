@@ -36,7 +36,7 @@ export async function verifyModuleDefaults(passed: string[]): Promise<void> {
     ...originalBridge, onToast: () => () => {}, onScreenshotCaptured: () => () => {},
     onAppShutdownStarted: () => () => {}, onDetailsFlushRequest: () => () => {}, onSettingsChanged: () => () => {},
     getSettings: async () => settings, getAiConfig: async () => ({ hasApiKey: false }),
-    onQuickScreenshotReviewReady: () => () => {}, getPendingQuickScreenshot: async () => '',
+    onQuickCaptureCloseRequested: () => () => {}, onQuickScreenshotReviewReady: () => () => {}, getPendingQuickScreenshot: async () => '',
     setDetailsDirty: noop, getBug: async () => bug, updatePreset: async (_id: number, input: CapturePresetInput) => { presets.push(input); }
   } as unknown as typeof originalBridge;
   async function choose(select: HTMLSelectElement, value: string) {

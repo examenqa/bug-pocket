@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
 import type { ReportTemplate } from '../../../../shared/types';
@@ -78,7 +79,9 @@ export function TemplateManager({
       <textarea ref={textareaRef} value={templateText} onChange={(event) => setTemplateText(event.target.value)} />
       <div className="template-action-row">
         <button className="primary" onClick={async () => { await window.bugPocket.saveTemplate(selected?.id ?? null, name, templateText); await refresh(); }}><Save size={16} /> Save Template</button>
-        <button type="button" onClick={resetToDefault} disabled={!defaultReportTemplates[selectedTemplateName]}>Reset to Default</button>
+        <ConfirmButton onConfirm={resetToDefault} disabled={!defaultReportTemplates[selectedTemplateName]}
+          question={`Reset template '${selectedTemplateName}' to its default?`} details="This replaces the text in the editor."
+          confirmLabel="Reset template" success="Template reset in the editor">Reset to Default</ConfirmButton>
       </div>
     </div>
   );

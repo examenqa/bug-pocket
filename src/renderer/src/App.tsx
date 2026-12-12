@@ -46,8 +46,8 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
 
   const clearAttachments = async (): Promise<void> => {
     pendingRefresh.current += 1;
-    try { await window.bugPocket.discardPendingCaptures(); setAttachments([]); }
-    catch (error) { showToast(String(error), 'error'); }
+    await window.bugPocket.discardPendingCaptures();
+    setAttachments([]);
   };
 
   const saveDraft = async (draft: QuickCaptureDraft): Promise<void> => {
@@ -79,7 +79,7 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
       focusToken={focusToken}
       onConfigurePresets={() => window.bugPocket.openSettings('presets')}
       onTakeScreenshot={() => window.bugPocket.startScreenshotCapture()}
-      onClearAttachments={() => void clearAttachments()}
+      onClearAttachments={clearAttachments}
       onSave={saveDraft}
       onCancel={() => window.bugPocket.hideQuickCapture()}
       onCreateApplication={async (name) => {

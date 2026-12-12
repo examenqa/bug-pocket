@@ -736,23 +736,6 @@ button:disabled {
   line-height: 1;
 }
 
-.delete-confirm-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid #f1c6c1;
-  border-radius: 8px;
-  background: #fff7f6;
-  padding: 6px;
-}
-
-.delete-confirm-actions span {
-  color: #8a1f13;
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
 .read-only-badge,
 .read-only-note {
   display: inline-flex;
@@ -5829,7 +5812,7 @@ dialog[aria-modal="true"] :focus-visible {
 }
 
 .factory-reset-button,
-.factory-reset-confirm {
+.confirm-submit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5841,33 +5824,35 @@ dialog[aria-modal="true"] :focus-visible {
 }
 
 .factory-reset-button:hover:not(:disabled),
-.factory-reset-confirm:hover:not(:disabled) {
+.confirm-submit:hover:not(:disabled) {
   border-color: #de7568;
   background: linear-gradient(180deg, #ffe9e5, #fbd1cb);
 }
 
-.factory-reset-dialog {
+.confirm-dialog {
+  overflow-wrap: anywhere;
   border-color: rgba(239, 180, 172, 0.95);
   background: linear-gradient(180deg, #ffffff, #fff4f2);
 }
 
-.factory-reset-dialog h2 {
+.confirm-dialog h2 {
   color: #8f1d13;
 }
 
-.factory-reset-icon {
+.confirm-icon {
   color: #b42318;
 }
 
-.factory-reset-actions {
+.confirm-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 16px;
 }
 
 
-.factory-reset-phrase {
+.confirm-phrase {
   display: grid;
   gap: 6px;
   margin-top: 14px;
@@ -5876,7 +5861,7 @@ dialog[aria-modal="true"] :focus-visible {
   font-weight: 800;
 }
 
-.factory-reset-phrase input {
+.confirm-phrase input {
   width: 100%;
   border-color: #efb4ac;
   background: #fffafa;

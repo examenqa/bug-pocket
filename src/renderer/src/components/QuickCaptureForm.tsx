@@ -1,9 +1,10 @@
 import { Camera, Save } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { CapturePreset, ScreenshotResult, SettingsData, TaxonomyId } from '../../../shared/types';
 import { ScreenshotAnnotator } from './ScreenshotAnnotator';
 import type { ScreenshotAnnotatorHandle } from './ScreenshotAnnotator';
+import { ConfirmButton, ConfirmDialog } from './shared/ConfirmAction';
 import { useToast } from './shared/ToastContext';
 import { BrandMark } from './shared/BrandMark';
 import { QuickSearchSelect } from './QuickSearchSelect';
@@ -70,6 +71,7 @@ export function QuickCaptureForm({
   const [environmentId, setEnvironmentId] = useState<TaxonomyId | null>(null);
   const [userRoleId, setUserRoleId] = useState<TaxonomyId | null>(null);
   const [note, setNote] = useState('');
+  const [discarding, setDiscarding] = useState<'review' | 'draft' | null>(null);
   const [reviewScreenshot, setReviewScreenshot] = useState('');
   const [presetNotice, setPresetNotice] = useState('');
   const applicationRef = useRef<HTMLInputElement>(null);
@@ -200,8 +202,8 @@ export function QuickCaptureForm({
   };
 
   const discardReviewedScreenshot = async (): Promise<void> => {
-    setReviewScreenshot('');
     await window.bugPocket.discardPendingQuickScreenshot();
+    setReviewScreenshot('');
     await window.bugPocket.restoreQuickCaptureCompact();
     window.setTimeout(() => void window.bugPocket.restoreQuickCaptureCompact(), 100);
     window.setTimeout(() => {
@@ -218,11 +220,20 @@ export function QuickCaptureForm({
     void screenshotAnnotatorRef.current?.save();
   };
 
+  const requestCancel = useCallback((): void => {
+    if (saving || document.querySelector('dialog:modal')) return;
+    if (note.trim() || attachments.length || reviewScreenshot) setDiscarding('draft');
+    else void onCancel().catch(error => showToast(String(error), 'error'));
+  }, [saving, note, attachments.length, reviewScreenshot, onCancel, showToast]);
+
+  useEffect(() => window.bugPocket.onQuickCaptureCloseRequested(requestCancel), [requestCancel]);
+
   const handlePanelKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (document.querySelector('dialog:modal')) return;
     if (reviewScreenshot) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        void discardReviewedScreenshot();
+        setDiscarding('review');
       }
       return;
     }
@@ -272,26 +283,33 @@ export function QuickCaptureForm({
 
     if (event.key === 'Escape') {
       event.preventDefault();
-      void onCancel();
+      requestCancel();
     }
   };
 
   useEffect(() => {
     const handleDocumentKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.defaultPrevented || event.key !== 'Escape') return;
+      if (event.defaultPrevented || event.key !== 'Escape' || document.querySelector('dialog:modal')) return;
       const root = quickWindowRef.current;
       const target = event.target instanceof Node ? event.target : null;
       if (root && target && root.contains(target)) return;
       event.preventDefault();
-      if (reviewScreenshot) void discardReviewedScreenshot();
-      else void onCancel();
+      if (reviewScreenshot) setDiscarding('review');
+      else requestCancel();
     };
     document.addEventListener('keydown', handleDocumentKeyDown);
     return () => document.removeEventListener('keydown', handleDocumentKeyDown);
-  }, [reviewScreenshot, onCancel]);
+  }, [reviewScreenshot, requestCancel]);
 
   return (
     <div ref={quickWindowRef} tabIndex={-1} className={reviewScreenshot ? 'quick-window review-mode' : 'quick-window'} onKeyDown={handlePanelKeyDown}>
+      {discarding === 'review' && <ConfirmDialog question="Discard the screenshot under review?"
+        confirmLabel="Discard" success="Screenshot discarded" onConfirm={discardReviewedScreenshot}
+        onClose={() => setDiscarding(null)} />}
+      {discarding === 'draft' && <ConfirmDialog question="Discard this Quick Capture draft?"
+        details="This removes the note and all pending screenshots." confirmLabel="Discard draft"
+        onConfirm={async () => { await onCancel(); setReviewScreenshot(''); setNote(''); }}
+        onClose={() => setDiscarding(null)} />}
       <header className="quick-header">
         <div className="quick-brand-patch">
           <BrandMark theme="light" className="quick-logo" />
@@ -310,7 +328,7 @@ export function QuickCaptureForm({
               <p>Annotate this snip, then attach it to the current draft.</p>
             </div>
             <div className="quick-review-actions">
-              <button className="quick-review-discard" type="button" onClick={() => void discardReviewedScreenshot()}>Discard</button>
+              <button className="quick-review-discard" type="button" onClick={() => setDiscarding('review')}>Discard</button>
               <button className="quick-review-attach" type="button" disabled={workspaceReadOnly} onClick={attachReviewedScreenshotFromHeader}>Attach</button>
             </div>
           </div>
@@ -403,9 +421,11 @@ export function QuickCaptureForm({
           {attachments.length > 0 && (
             <div className="attachment-strip quick-attachment-status">
               <span title="Unsaved screenshots can be recovered for 24 hours after capture. Remove or cancel to discard them immediately. They are excluded from backups.">{attachments.length} screenshot{attachments.length === 1 ? '' : 's'} attached</span>
-              <button type="button" className="remove-attachment-btn" title="Remove screenshot" aria-label="Remove attached screenshots" onClick={onClearAttachments}>
+              <ConfirmButton className="remove-attachment-btn" title="Remove screenshot" aria-label="Remove attached screenshots"
+                question={attachments.length === 1 ? 'Remove the attached screenshot?' : `Remove all ${attachments.length} attached screenshots?`}
+                confirmLabel="Remove" success={attachments.length === 1 ? 'Screenshot removed' : 'Screenshots removed'} onConfirm={onClearAttachments}>
                 &times;
-              </button>
+              </ConfirmButton>
             </div>
           )}
           <div className="quick-actions">

@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react';
 import type { CapturePreset, CapturePresetInput, SettingsData } from '../../../../shared/types';
@@ -181,7 +182,9 @@ export function PresetManager({
                   <span>{presetSummary(preset, settings)} [{`Alt+${index + 1}`}]</span>
                 </div>
                 <button className="icon-button" disabled={!mutationReady} title="Edit preset" onClick={() => startEdit(preset)}><Pencil size={15} /></button>
-                <button className="icon-button danger" disabled={!mutationReady} title="Delete preset" onClick={() => void remove(preset.id)}><Trash2 size={15} /></button>
+                <ConfirmButton className="icon-button danger" disabled={!mutationReady} title="Delete preset"
+                  question={`Delete preset '${preset.name}'?`} confirmLabel="Delete preset" success="Preset deleted"
+                  onConfirm={() => remove(preset.id)}><Trash2 size={15} /></ConfirmButton>
               </div>
             ))}
             {!settings.presets.length && <p className="muted">No presets yet.</p>}

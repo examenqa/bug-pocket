@@ -143,6 +143,7 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
+      if (document.querySelector('.confirm-dialog:modal')) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         undo();

@@ -147,6 +147,11 @@ const api = {
       ipcRenderer.removeListener('screenshot:source', listener);
     };
   },
+  onQuickCaptureCloseRequested: (callback: () => void) => {
+    const listener = (): void => callback();
+    ipcRenderer.on('app:quickCaptureCloseRequested', listener);
+    return () => { ipcRenderer.removeListener('app:quickCaptureCloseRequested', listener); };
+  },
   onOpenQuickCapture: (callback: () => void) => {
     const listener = (): void => callback();
     ipcRenderer.on('app:quickCaptureOpened', listener);

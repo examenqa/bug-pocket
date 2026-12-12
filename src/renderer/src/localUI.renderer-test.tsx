@@ -28,13 +28,15 @@ export async function verifyLocalUI() {
   const root = createRoot(host);
   const originalBridge = window.bugPocket;
   const originalURL = location.href;
-  const originalConfirm = window.confirm;
+  const deleted: number[] = [];
+  let requestClose = () => {};
+  let discarded = 0;
   // A saved profile can still contain identifiers and non-local statuses after EXA-151.
   const settings = {
     currentWorkspaceId: 'saved', currentWorkspaceCanWrite: false, cloudSyncActive: false,
     applications: [{ id: 1, name: 'Shop', is_synced: 1 }], issuePlatforms: [{ id: 1, value: 'Jira' }],
     shortcuts: [], modules: [], entryTypes: [], statuses: [], scenarioStatuses: [], severities: [],
-    environments: [], devices: [], browsers: [], userRoles: [], presets: [], reportTemplates: []
+    environments: [], devices: [], browsers: [], userRoles: [], presets: [{ id: 42, name: 'Ex' }], reportTemplates: []
   } as unknown as SettingsData;
   const bug = {
     id: 1, title: 'Checkout', note: 'Verify totals', entry_type: 'Bug', status: 'Draft', severity: 'High',
@@ -51,10 +53,12 @@ export async function verifyLocalUI() {
     updateEnvironment: noop, deleteEnvironment: noop, updateDevice: noop, deleteDevice: noop,
     updateBrowser: noop, deleteBrowser: noop, updateUserRole: noop, deleteUserRole: noop,
     updateConfigOption: noop, deleteConfigOption: noop, createPreset: noop, updatePreset: noop,
-    deletePreset: noop, updateJiraWorkspaceUrl: noop,
+    deletePreset: async (id: number) => { deleted.push(id); }, updateJiraWorkspaceUrl: noop,
     setDetailsDirty: noop, onDetailsFlushRequest: subscribe, onDetailsResume: subscribe,
     onToast: subscribe, onNavigate: subscribe, onSettingsChanged: subscribe,
     onShortcutsChanged: subscribe, onBugsChanged: subscribe, onAppShutdownStarted: subscribe,
+    onQuickCaptureCloseRequested: (handler: () => void) => { requestClose = handler; return () => {}; },
+    hideQuickCapture: async () => { discarded++; },
     onOpenQuickCapture: subscribe, onScreenshotCaptured: subscribe, onQuickScreenshotReviewReady: subscribe,
     getCaptureContext: async () => null, getPendingQuickScreenshot: async () => '',
     hasFfmpegSource: async () => false, getSettings: async () => settings,
@@ -87,21 +91,42 @@ export async function verifyLocalUI() {
     await open('/capture', '.quick-read-only-notice');
     await open('/settings/general?card=applications', '.settings-option-body');
     settings.currentWorkspaceCanWrite = true;
+    await open('/capture', '.quick-window textarea');
+    const note = host.querySelector('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Unfinished');
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => requestClose());
+    await click('.confirm-actions button', '.quick-window textarea');
+    if (discarded || note.value !== 'Unfinished') throw new Error('Cancel must preserve the capture draft');
     await open('/settings?card=applications', '.option-row button[title="Edit option"]:enabled');
     for (const route of ['sync', 'workspace', 'sync?card=cloud-sync', 'general?card=sync']) {
       await open('/settings/' + route, '#settings-system-heading');
     }
     await open('/settings/presets', '#settings-presets-heading');
+    await click('[title="Delete preset"]', 'dialog[role="dialog"]');
+    const dialog = document.querySelector<HTMLDialogElement>('.confirm-dialog')!;
+    if (!host.inert || dialog.querySelector('h2')?.textContent !== "Delete preset 'Ex'?" ||
+        document.activeElement?.textContent !== 'Cancel') throw new Error('Expected named, Cancel-first preset confirmation');
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+    if (!document.activeElement?.matches('.confirm-submit')) throw new Error('Tab must stay inside the confirmation');
+    await act(async () => { dialog.dispatchEvent(new Event('cancel', { cancelable: true })); });
+    if (host.inert || deleted.length || dialog.open) throw new Error('Esc must cancel without mutation');
+    await click('[title="Delete preset"]', '.confirm-dialog');
+    await click('.confirm-submit', '.toast-message');
+    if (deleted.join() !== '42' || host.querySelector('.toast-message')?.textContent !== 'Preset deleted') throw new Error('Expected one deletion and feedback');
     await open('/settings/ai', '.ai-processing-panel');
     await open('/settings/output', '.jira-workspace-panel');
     await click('.jira-workspace-panel button', '.settings-save-note');
     await open('/settings/storage', '.data-management-panel');
     if (document.querySelectorAll('.factory-reset-row').length !== 1) throw new Error('Expected only Factory Reset');
-    await click('.factory-reset-button', 'dialog[aria-label="Confirm factory reset"] .factory-reset-confirm:disabled');
-    await click('.factory-reset-actions button:first-child', '.backup-export-button');
+    await click('.factory-reset-button', 'dialog[role="dialog"] .confirm-submit:disabled');
+    if (document.activeElement?.textContent !== 'Cancel' || !document.querySelector('.confirm-phrase input')) throw new Error('Factory reset must retain CLEAR and focus Cancel');
+    await click('.confirm-actions button:first-child', '.backup-export-button');
     await click('.backup-export-button', '.toast-message');
-    window.confirm = () => true;
-    await click('.backup-import-button', 'dialog[aria-label="Restoring backup"]');
+    await click('.backup-import-button', '.confirm-dialog');
+    await click('.confirm-submit', 'dialog[aria-label="Restoring backup"]');
     await act(async () => finishImport());
     checkLocalUI('.toast-message');
     await open('/settings/storage?card=backup', '.settings-restore-success');
@@ -109,7 +134,6 @@ export async function verifyLocalUI() {
     await act(async () => root.unmount());
     host.remove();
     window.bugPocket = originalBridge;
-    window.confirm = originalConfirm;
     history.replaceState(null, '', originalURL);
     for (const key of [restorePendingKey, restoreSettingsSegmentKey, restoreSuccessKey]) sessionStorage.removeItem(key);
   }

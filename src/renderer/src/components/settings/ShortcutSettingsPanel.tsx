@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Keyboard, RefreshCw } from 'lucide-react';
 import type { ShortcutAction, ShortcutSetting } from '../../../../shared/types';
@@ -84,10 +85,12 @@ export function ShortcutSettingsPanel({
       </div>
       <div className="shortcut-helper-row">
         <p className="settings-helper">Recommended defaults: Ctrl+Alt+P for Quick Capture, Ctrl+Alt+S for Global Screenshot, and Ctrl+Alt+M for the Main App Panel.</p>
-        <button className="shortcut-reset-button" disabled={!areShortcutsModified} onClick={() => void resetShortcuts()}>
+        <ConfirmButton className="shortcut-reset-button" disabled={!areShortcutsModified || !!recordingAction}
+          question="Reset all global shortcuts?" details="This replaces your custom shortcuts with the defaults."
+          confirmLabel="Reset shortcuts" success="Shortcuts reset" onConfirm={resetShortcuts}>
           <RefreshCw size={14} />
           Reset Shortcuts
-        </button>
+        </ConfirmButton>
       </div>
       <div className="shortcut-list">
         {shortcuts.map((shortcut) => (

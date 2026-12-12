@@ -2,6 +2,7 @@ import React, { act, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useAiTriage } from './useAiTriage';
 import { AiSendConfirmationModal } from '../components/shared/AiSendConfirmationModal';
+import { ToastProvider } from '../components/shared/ToastContext';
 import { ModalDialog } from '../components/shared/ModalDialog';
 import { AiSettings } from '../components/settings/AiSettings';
 import { verifyConfirmationFocus } from '../pages/bugDetailAi.renderer-test';
@@ -54,11 +55,10 @@ async function verifySelectedProviderCredentialRemoval() {
  const saved: AiByokConfig = { provider: 'Custom/Local', baseUrl: 'http://localhost:11434/v1', modelId: 'saved-model', customSystemPrompt: 'saved prompt', hasApiKey: true, configuredProviders: { 'Custom/Local': true, OpenAI: true, OpenRouter: false, Gemini: true, Grok: false } };
  const original = JSON.parse(JSON.stringify(saved)) as AiByokConfig;
  const calls: AiConfigSaveInput[] = []; let refreshes = 0;
- window.bugPocket = { onSettingsChanged: () => () => {}, getSettings: async () => settings, getAiConfig: async () => ({ ...saved, configuredProviders: { ...saved.configuredProviders } }), saveAiConfig: async (input: AiConfigSaveInput) => { calls.push(input); saved.configuredProviders = { ...saved.configuredProviders, [input.provider]: false }; return { ...saved, configuredProviders: { ...saved.configuredProviders } }; } } as unknown as typeof window.bugPocket;
+ window.bugPocket = { onToast: () => () => {}, onSettingsChanged: () => () => {}, getSettings: async () => settings, getAiConfig: async () => ({ ...saved, configuredProviders: { ...saved.configuredProviders } }), saveAiConfig: async (input: AiConfigSaveInput) => { calls.push(input); saved.configuredProviders = { ...saved.configuredProviders, [input.provider]: false }; return { ...saved, configuredProviders: { ...saved.configuredProviders } }; } } as unknown as typeof window.bugPocket;
  const root = createRoot(container);
- const originalConfirm = window.confirm;
  try {
-  await act(async () => root.render(<AiSettings mutationReady refresh={async () => { refreshes++; }} />));
+  await act(async () => root.render(<ToastProvider><AiSettings mutationReady refresh={async () => { refreshes++; }} /></ToastProvider>));
   const provider = container.querySelector('select')!;
   equal(Array.from(provider.options, option => option.value), ['Gemini'], 'v1 exposes only Gemini even with a stored custom provider');
   equal(container.textContent?.includes('Native Ollama'), false, 'native settings are hidden');
@@ -77,12 +77,13 @@ async function verifySelectedProviderCredentialRemoval() {
    setValue.call(key, 'discard-this-unsaved-key'); key.dispatchEvent(new Event('input', { bubbles: true }));
    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(prompt, 'unsaved prompt'); prompt.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  window.confirm = message => { equal(message, 'Clear the saved Gemini API key from this PC?', 'confirmation identifies the provider'); return false; };
   await act(async () => button('Clear Key').click());
+  equal(document.querySelector('.confirm-dialog h2')?.textContent, 'Clear the saved Gemini API key from this PC?', 'confirmation identifies the provider');
+  await act(async () => document.querySelector<HTMLButtonElement>('.confirm-actions button')!.click());
   equal(calls.length, 0, 'declining clear keeps the saved key');
   equal(key.value, 'discard-this-unsaved-key', 'declining clear preserves the draft key');
-  window.confirm = () => true;
   await act(async () => button('Clear Key').click());
+  await act(async () => document.querySelector<HTMLButtonElement>('.confirm-submit')!.click());
   equal(provider.value, 'Gemini', 'clear preserves the selected provider instead of jumping to the persisted provider');
   equal(inputs[0].value, 'https://generativelanguage.googleapis.com/v1beta/openai', 'clear preserves the Gemini endpoint');
   equal(inputs[1].value, 'unsaved-model', 'clear preserves the draft model');
@@ -97,17 +98,17 @@ async function verifySelectedProviderCredentialRemoval() {
   await act(async () => button('Cancel').click());
   equal(prompt.value, original.customSystemPrompt, 'clear preserves the pre-edit prompt for Cancel');
   passed.push('AI settings clears a different provider key without replacing selection or unsaved nonsecret fields');
- } finally { window.confirm = originalConfirm; await act(async () => root.unmount()); container.remove(); }
+ } finally { await act(async () => root.unmount()); container.remove(); }
 }
 async function verifyCredentialRemoval() {
  const container = document.createElement('div'); document.body.append(container);
  for (const scenario of ['insecure legacy', 'empty', 'overlong']) {
   const saved: AiByokConfig = { provider: 'Gemini', baseUrl: 'http://remote.example.test/v1', modelId: 'saved-model', customSystemPrompt: 'saved prompt', hasApiKey: true, configuredProviders: { 'Custom/Local': true, OpenAI: true, OpenRouter: false, Gemini: true, Grok: false } };
   const calls: AiConfigSaveInput[] = []; let refreshes = 0;
-  window.bugPocket = { onSettingsChanged: () => () => {}, getSettings: async () => settings, getAiConfig: async () => saved, saveAiConfig: async (input: AiConfigSaveInput) => { calls.push(input); return { ...saved, hasApiKey: false, configuredProviders: { ...saved.configuredProviders, Gemini: false } }; } } as unknown as typeof window.bugPocket;
+  window.bugPocket = { onToast: () => () => {}, onSettingsChanged: () => () => {}, getSettings: async () => settings, getAiConfig: async () => saved, saveAiConfig: async (input: AiConfigSaveInput) => { calls.push(input); return { ...saved, hasApiKey: false, configuredProviders: { ...saved.configuredProviders, Gemini: false } }; } } as unknown as typeof window.bugPocket;
   const root = createRoot(container);
   try {
-   await act(async () => root.render(<AiSettings mutationReady refresh={async () => { refreshes++; }} />));
+   await act(async () => root.render(<ToastProvider><AiSettings mutationReady refresh={async () => { refreshes++; }} /></ToastProvider>));
    const inputs = container.querySelectorAll<HTMLInputElement>('.ai-processing-grid input');
    await act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
@@ -115,11 +116,8 @@ async function verifyCredentialRemoval() {
    });
    const clear = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Clear'));
    if (!clear || clear.disabled) throw new Error('Credential removal must remain available');
-   const originalConfirm = window.confirm;
-   try {
-    window.confirm = () => true;
-    await act(async () => clear.click());
-   } finally { window.confirm = originalConfirm; }
+   await act(async () => clear.click());
+   await act(async () => document.querySelector<HTMLButtonElement>('.confirm-submit')!.click());
    equal(calls.length, 1, 'clear reaches main process despite invalid fields');
    equal(calls[0].apiKeyOperation, { action: 'clear' }, 'explicit clear operation');
    equal(calls[0].baseUrl, '', 'clear omits irrelevant endpoint edits');

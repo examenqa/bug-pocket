@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { ConfirmButton } from './ConfirmAction';
 import { ModalDialog } from './ModalDialog';
 import { X } from 'lucide-react';
 import {
@@ -197,7 +198,8 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
         {handoffBusy && <p role="status">{handoffBusy === 'copy' ? 'Copying report…' : 'Requesting email app…'}</p>}
 
         <footer>
-          <button type="button" disabled={inputDisabled} onClick={discard}>Discard draft</button>
+          <ConfirmButton disabled={inputDisabled} question={`Discard the '${titleForMode(mode)}' draft?`}
+            confirmLabel="Discard draft" success="Support draft discarded" onConfirm={discard}>Discard draft</ConfirmButton>
           <button type="button" onClick={closeAndKeepDraft}>Close and keep draft</button>
           <button className="primary" type="button" disabled={inputDisabled || !canCopy} onClick={() => void handoffReport('copy')}>Copy report</button>
           <button type="button" disabled={inputDisabled} onClick={() => void handoffReport('email')}>Open email app</button>

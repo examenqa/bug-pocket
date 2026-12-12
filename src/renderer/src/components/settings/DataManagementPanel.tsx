@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useState } from 'react';
 import { ModalDialog } from '../shared/ModalDialog';
 import { Download, RefreshCw, Trash2, Upload } from 'lucide-react';
@@ -17,9 +18,6 @@ export function DataManagementPanel({
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
-  const [confirmingReset, setConfirmingReset] = useState(false);
-  const [resetConfirmText, setResetConfirmText] = useState('');
-  const [resetting, setResetting] = useState(false);
 
   const exportBackup = async (): Promise<void> => {
     setExporting(true);
@@ -40,8 +38,6 @@ export function DataManagementPanel({
   };
 
   const importBackup = async (): Promise<void> => {
-    const confirmed = window.confirm('Warning: This will overwrite your current database and attachments. The application will restart. Proceed?');
-    if (!confirmed) return;
     let keepRestoreHandoff = false;
     window.sessionStorage.setItem(restorePendingKey, '1');
     window.sessionStorage.setItem(restoreSettingsSegmentKey, 'storage');
@@ -99,20 +95,6 @@ export function DataManagementPanel({
     }
   };
 
-  const factoryResetLocalData = async (): Promise<void> => {
-    setResetting(true);
-    try {
-      await window.bugPocket.factoryReset();
-      showToast('Local data cleared. Restarting Bug Pocket...', 'info');
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Could not clear local data.';
-      showToast(message, 'error');
-      setResetting(false);
-      setConfirmingReset(false);
-      setResetConfirmText('');
-    }
-  };
-
   return (
     <>
     <div className="panel data-management-panel">
@@ -133,10 +115,12 @@ export function DataManagementPanel({
               <Download size={16} />
               {exporting ? 'Zipping...' : 'Export Backup'}
             </button>
-            <button className="backup-import-button" disabled={exporting || importing} onClick={() => void importBackup()}>
+            <ConfirmButton className="backup-import-button" disabled={exporting || importing} onConfirm={importBackup}
+              question="Replace the current database and attachments?" details="Restoring a backup overwrites your data and restarts Bug Pocket."
+              confirmLabel="Choose backup">
               <Upload size={16} />
               {importing ? 'Restoring...' : 'Import Backup'}
-            </button>
+            </ConfirmButton>
           </div>
         </div>
         <div className="data-management-row">
@@ -167,41 +151,16 @@ export function DataManagementPanel({
             <strong>Factory Reset</strong>
             <p className="settings-helper">Delete every capture, screenshot and list value. Bug Pocket keeps your settings, shortcuts, AI keys, templates and preset slots.</p>
           </div>
-          <button className="danger factory-reset-button" disabled={exporting || importing || resetting} onClick={() => { setResetConfirmText(''); setConfirmingReset(true); }}>
+          <ConfirmButton className="danger factory-reset-button" disabled={exporting || importing}
+            question="Clear all local data?" phrase="CLEAR" confirmLabel="Clear All Local Data"
+            details="Factory Reset deletes every capture, screenshot and list value. Settings, shortcuts, AI keys, templates and preset slots remain."
+            onConfirm={async () => { await window.bugPocket.factoryReset(); }}>
             <Trash2 size={16} />
             Clear All Local Data
-          </button>
+          </ConfirmButton>
         </div>
       </div>
     </div>
-    {confirmingReset && (
-      <ModalDialog className="backup-restore-dialog factory-reset-dialog" role="alertdialog"
-        onDismiss={resetting ? undefined : () => { setConfirmingReset(false); setResetConfirmText(''); }} aria-label="Confirm factory reset">
-          <Trash2 className="factory-reset-icon" size={28} />
-          <div>
-            <h2>Clear all local data?</h2>
-            <p>
-              This permanently deletes every capture, screenshot and list value. It bypasses the trash and cannot be undone.
-              Settings, shortcuts, AI keys, templates and preset slots remain.
-            </p>
-            <label className="factory-reset-phrase">
-              <span>Type CLEAR to confirm</span>
-              <input value={resetConfirmText} onChange={(event) => setResetConfirmText(event.target.value)} disabled={resetting} />
-            </label>
-            <div className="factory-reset-actions">
-              <button disabled={resetting} onClick={() => { setConfirmingReset(false); setResetConfirmText(''); }}>Cancel</button>
-              <button
-                className="danger factory-reset-confirm"
-                disabled={resetting || resetConfirmText.trim() !== 'CLEAR'}
-                onClick={() => void factoryResetLocalData()}
-              >
-                {resetting ? 'Clearing...' : 'Clear All Local Data'}
-              </button>
-            </div>
-          </div>
-      </ModalDialog>
-    )}
-
     {importing && (
       <ModalDialog className="backup-restore-dialog" role="alertdialog" aria-label="Restoring backup">
           <RefreshCw className="backup-restore-spinner" size={28} />
