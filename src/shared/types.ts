@@ -69,6 +69,8 @@ export interface Attachment {
   file_name?: string;
   mime_type: string;
   source_type: AttachmentSourceType;
+  /** Original capture method for an annotated screenshot in a report. */
+  capture_source?: AttachmentSourceType;
   sync_status: SyncStatus;
   last_sync_at: string;
   created_at: string;

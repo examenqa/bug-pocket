@@ -1,3 +1,4 @@
+import { screenshotDownloadName } from '../shared/attachmentNames';
 import { AiRequestRegistry } from './ai/aiRequestRegistry';
 import { createTriageDispatchGuard, type AiDispatchGuard } from './ai/triageDispatchGuard';
 import { assertAiProviderAvailable, assertConfiguredAiTriageAvailable } from './ai/providerAvailability';
@@ -1038,13 +1039,16 @@ async function downloadAttachment(id: number): Promise<AttachmentDownloadResult>
   if (!attachment?.content_hash) {
     return { success: false, error: 'This attachment file is no longer available locally.' };
   }
+  const report = attachment.bug_id ? db.getBug(attachment.bug_id) : null;
+  const name = report && screenshotDownloadName(report, id);
+  if (!name) return { success: false, error: 'This screenshot is no longer attached to the report.' };
   const sourcePath = db.resolveAttachmentPath(attachment.content_hash, attachment.file_extension);
   if (!sourcePath || !existsSync(sourcePath)) {
     return { success: false, error: 'This attachment file is missing from local storage.' };
   }
   const saveDialogOptions = {
     title: 'Download Screenshot',
-    defaultPath: join(app.getPath('downloads'), attachment.file_name || `${attachment.content_hash}${attachment.file_extension}`),
+    defaultPath: join(app.getPath('downloads'), name),
     filters: [{ name: 'PNG Image', extensions: ['png'] }]
   };
   const result = mainWindow
@@ -1052,7 +1056,13 @@ async function downloadAttachment(id: number): Promise<AttachmentDownloadResult>
     : await dialog.showSaveDialog(saveDialogOptions);
   if (result.canceled || !result.filePath) return { success: false, canceled: true };
   try {
-    copyFileSync(sourcePath, result.filePath);
+    if (attachment.file_extension.toLowerCase() === '.png') {
+      copyFileSync(sourcePath, result.filePath);
+    } else {
+      const image = nativeImage.createFromPath(sourcePath);
+      if (image.isEmpty()) throw new Error('Cannot convert this screenshot to PNG.');
+      writeFileSync(result.filePath, image.toPNG());
+    }
     return { success: true, filePath: result.filePath };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : 'Unable to download screenshot.' };

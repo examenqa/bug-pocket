@@ -47,7 +47,7 @@ export async function verifyLocalUI() {
     id: 1, title: 'Checkout', note: 'Verify totals', entry_type: 'Bug', status: 'Draft', severity: 'High',
     created_at: '2026-11-20', updated_at: '2026-11-20', issue_id: '', issue_url: '', steps_to_reproduce: '',
     sync_status: 'Sync Pending', attachment_count: 1,
-    attachments: [{ id: 7, file_name: 'receipt.png', source_type: 'Screenshot', sync_status: 'Synced' }]
+    attachments: [{ id: 7, file_name: '7b666233'.repeat(8) + '.png', source_type: 'snip', created_at: '2026-12-02T23:55:00', sync_status: 'Synced' }]
   };
   const subscribe = () => () => {};
   let finishImport!: () => void;
@@ -75,7 +75,8 @@ export async function verifyLocalUI() {
       if (input.note === 'Already writing') await new Promise<void>(resolve => { finishSave = resolve; });
       return { ...bug, ...input };
     },
-    getBug: async () => bug, listBugs: async () => [bug], getAttachmentPreview: async () => '',
+    getBug: async () => bug, listBugs: async () => [bug], getAttachmentPreview: async () => document.createElement('canvas').toDataURL(),
+    getAttachmentLineage: async () => bug.attachments,
     getBugStatusCounts: async () => ({ total: 1, draft: 1, reported: 0, discarded: 0 }),
     exportBackup: async () => ({ success: true }),
     importBackup: () => new Promise(resolve => { finishImport = () => resolve({ success: true }); })
@@ -165,6 +166,13 @@ export async function verifyLocalUI() {
     if (getActiveFilterChips({ syncStatus: 'Sync Pending' }, settings).length) throw new Error('Unexpected sync chip');
     await click('.support-nav', '#help-backup-note');
     await open('/bugs/1', '.screenshots figcaption');
+    const name = 'Screenshot 1 · Snip · 2 Dec, 11:55 PM';
+    if (host.querySelector('figcaption span')?.textContent !== name ||
+        host.querySelector('.screenshot-preview-button img')?.getAttribute('alt') !== name) throw new Error('Expected readable screenshot name');
+    await click('.screenshot-preview-button', '.spotlight-readonly-image');
+    if (document.body.innerHTML.includes('7b666233') ||
+        !document.querySelector('.spotlight-header p')?.textContent?.includes(name)) throw new Error('Preview exposed an internal attachment filename');
+    await click('[aria-label="Close preview"]', '.screenshots figcaption');
     await open('/capture', '.quick-read-only-notice');
     await open('/settings/general?card=applications', '.settings-option-body');
     settings.currentWorkspaceCanWrite = true;

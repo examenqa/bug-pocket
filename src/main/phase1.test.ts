@@ -7,6 +7,7 @@ import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import { createBackupArchive, restoreBackupArchive } from './sync/backupService';
 import { extractBackupArchive } from './sync/backupExtraction';
+import { screenshotDownloadName, screenshotLabel } from '../shared/attachmentNames';
 import { BugPocketDatabase } from './database';
 
 const hash = 'a'.repeat(64);
@@ -16,6 +17,28 @@ function fixture() {
   const db = new BugPocketDatabase(dir);
   return { dir, db, close: () => { db.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
+
+test('report screenshot captions, order and PNG download names agree for saved and annotated images', () => {
+  const f = fixture();
+  try {
+    const sources = ['snip', 'screenshot', 'clipboard', 'uploaded_image'];
+    const ids = sources.map(source => f.db.createAttachment(hash, '.png', 'image/png', source));
+    const bug = f.db.createQuickBug(input('check captions', ids));
+    const edit = f.db.createAnnotatedAttachment(ids[2], hash, '.png');
+    const latest = f.db.createAnnotatedAttachment(edit.id, hash, '.png');
+    native(f.db).prepare('UPDATE attachments SET created_at = ? WHERE bug_id = ?').run('2026-12-02T23:55:00', bug.id);
+    const report = f.db.getBug(bug.id)!;
+    assert.deepEqual(report.attachments.map(item => item.id), [latest.id, ids[3], ids[1], ids[0]]);
+    const labels = ['Pasted', 'Imported', 'Full screen', 'Snip'];
+    report.attachments.forEach((item, i) => {
+      assert.equal(screenshotLabel(item, i + 1), `Screenshot ${i + 1} · ${labels[i]} · 2 Dec, 11:55 PM`);
+      assert.equal(screenshotDownloadName(report, item.id), `${report.issue_key} Screenshot ${i + 1}.png`);
+    });
+    assert.equal(screenshotLabel({ ...report.attachments[3], created_at: '2026-01-01T00:05:00' }, 1), 'Screenshot 1 · Snip · 1 Jan, 12:05 AM');
+    assert.equal(screenshotDownloadName(report, edit.id), null);
+    assert.equal(screenshotDownloadName({ ...report, issue_key: '../wrong' }, latest.id), `BUG-${report.id} Screenshot 1.png`);
+  } finally { f.close(); }
+});
 
 test('deleting a workspace attachment preserves a local reference to the same blob', () => {
   const f = fixture();

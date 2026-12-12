@@ -3681,10 +3681,22 @@ Attachments:
              WHERE child.parent_id = attachments.id
                AND child.bug_id = attachments.bug_id
            )
-         ORDER BY created_at DESC`
+         ORDER BY created_at DESC, id DESC`
       )
-      .all(id);
-    return { ...bug, attachments } as BugDetails;
+      .all(id) as Attachment[];
+    for (const attachment of attachments) {
+      if (attachment.source_type !== 'annotation') continue;
+      const seen = new Set<number>();
+      let original = attachment;
+      while (original.parent_id && !seen.has(original.id)) {
+        seen.add(original.id);
+        const parent = this.getAttachment(original.parent_id);
+        if (!parent || parent.bug_id !== id) break;
+        original = parent;
+      }
+      attachment.capture_source = original.source_type;
+    }
+    return { ...bug, attachments };
   }
 
   getAttachment(id: number): Attachment | null {

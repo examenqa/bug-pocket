@@ -1,3 +1,4 @@
+import { screenshotLabel } from '../../../shared/attachmentNames';
 import { ConfirmButton } from '../components/shared/ConfirmAction';
 import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -174,6 +175,8 @@ export function BugDetailsView({
     if (developerReadOnly) return;
     try { await flushSync(); showDetailsToast('Details saved successfully.'); } catch { /* Save owner reports the failure. */ }
   };
+  const spotlightName = currentSpotlightAttachment && spotlight
+    ? screenshotLabel(currentSpotlightAttachment, spotlight.index + 1) : 'Attachment preview';
   const reportId = bug.issue_key || `BUG-${bug.id}`;
   const copyId = async (): Promise<void> => {
     try {
@@ -390,17 +393,18 @@ export function BugDetailsView({
               {!developerReadOnly && <button onClick={addScreenshot}><Camera size={16} /> Add Screenshot</button>}
             </div>
             <div className="screenshots">
-              {bug.attachments.map((attachment, index) => (
-                <figure key={attachment.id}>
+              {bug.attachments.map((attachment, index) => {
+                const name = screenshotLabel(attachment, index + 1);
+                return <figure key={attachment.id}>
                   {attachmentPreviews[attachment.id] ? (
-                    <button className="screenshot-preview-button" type="button" onClick={() => void openAttachmentSpotlight(index)} aria-label={`Open ${attachment.file_name ?? 'attachment'} preview`}>
-                      <img src={attachmentPreviews[attachment.id]} alt={attachment.file_name} />
+                    <button className="screenshot-preview-button" type="button" onClick={() => void openAttachmentSpotlight(index)} aria-label={`Open ${name} preview`}>
+                      <img src={attachmentPreviews[attachment.id]} alt={name} />
                     </button>
                   ) : (
                     <div className="screenshot-placeholder">Preview loading...</div>
                   )}
                   <figcaption>
-                    <span>{attachment.file_name} / {attachment.source_type}</span>
+                    <span>{name}</span>
                     <span className="attachment-actions">
                       <button className="icon-button" title="Download screenshot" onClick={() => void downloadAttachment(attachment.id)}><Download size={15} /></button>
                       {!developerReadOnly && <ConfirmButton className="icon-button danger" title="Remove attachment"
@@ -409,8 +413,8 @@ export function BugDetailsView({
                         <Trash2 size={15} /></ConfirmButton>}
                     </span>
                   </figcaption>
-                </figure>
-              ))}
+                </figure>;
+              })}
               {!bug.attachments.length && <p className="muted">No screenshots attached.</p>}
             </div>
           </div>
@@ -493,7 +497,7 @@ export function BugDetailsView({
             <header className="spotlight-header">
               <div>
                 <h2>{spotlight.bugTitle}</h2>
-                <p>{currentSpotlightAttachment ? `${currentSpotlightAttachment.file_name} (${spotlight.index + 1} of ${spotlight.attachments.length})` : 'Attachment preview'}</p>
+                <p>{spotlightName} ({spotlight.index + 1} of {spotlight.attachments.length})</p>
               </div>
               <button className="icon-button" aria-label="Close preview" onClick={() => closeSpotlight()}><X size={18} /></button>
             </header>
@@ -501,12 +505,12 @@ export function BugDetailsView({
               {spotlight.loading && <div className="spotlight-message">Loading preview...</div>}
               {!spotlight.loading && spotlight.error && <div className="spotlight-message">{spotlight.error}</div>}
               {!spotlight.loading && currentSpotlightPreview && currentSpotlightAttachment && (developerReadOnly ? (
-                <img className="spotlight-readonly-image" src={currentSpotlightPreview} alt={currentSpotlightAttachment.file_name} />
+                <img className="spotlight-readonly-image" src={currentSpotlightPreview} alt={spotlightName} />
               ) : (
                 <ScreenshotAnnotator
                   activeAttachmentId={currentSpotlightAttachment.id}
                   imageDataUrl={currentSpotlightPreview}
-                  fileName={currentSpotlightAttachment.file_name}
+                  fileName={spotlightName}
                   versionHistory={spotlight.lineage}
                   versionPreviews={spotlight.lineagePreviews}
                   onSelectVersion={(attachment) => void selectSpotlightVersion(attachment)}

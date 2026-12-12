@@ -87,7 +87,7 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
   const saveSpotlightAnnotation = async (dataUrl: string): Promise<void> => {
     if (!bug || !spotlight || !currentSpotlightAttachment) return;
     const created = (await window.bugPocket.saveAnnotatedAttachment(currentSpotlightAttachment.id, dataUrl)) as Attachment;
-    const updatedBug = await window.bugPocket.getBug(bug.id);
+    const updatedBug: BugDetails | null = await window.bugPocket.getBug(bug.id);
     const lineageData = await loadAttachmentLineage(created.id);
     if (updatedBug) setBug(current => current && current.id === updatedBug.id ? { ...current, attachments: updatedBug.attachments } : current);
     setAttachmentPreviews((current) => ({ ...current, [created.id]: dataUrl }));
@@ -95,8 +95,8 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
       if (!current) return current;
       return {
         ...current,
-        attachments: [created, ...current.attachments.filter((attachment) => attachment.id !== currentSpotlightAttachment.id)],
-        index: 0,
+        attachments: updatedBug?.attachments ?? [created, ...current.attachments.filter(item => item.id !== currentSpotlightAttachment.id)],
+        index: Math.max(0, updatedBug?.attachments.findIndex(item => item.id === created.id) ?? 0),
         previews: { ...current.previews, [created.id]: dataUrl },
         lineage: lineageData.lineage,
         lineagePreviews: { ...current.lineagePreviews, ...lineageData.lineagePreviews, [created.id]: dataUrl },
@@ -115,8 +115,10 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
     }
     setSpotlight((current) => current ? {
       ...current,
-      attachments: [attachment, ...current.attachments],
-      index: 0,
+      // Version history changes the preview, not the screenshot's report number.
+      attachments: current.attachments.map((item, index) => index === current.index
+        ? { ...attachment, capture_source: item.capture_source ?? item.source_type }
+        : item),
       previews: { ...current.previews, ...current.lineagePreviews },
       loading: !current.lineagePreviews[attachment.id],
       error: ''
