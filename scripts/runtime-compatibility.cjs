@@ -235,7 +235,7 @@ async function runElectron() {
     phaseResult.assertions.push('Built sandboxed preload and isolated component IPC round trip');
     console.log('[runtime-compatibility] built sandboxed preload + isolated IPC round-trip');
 
-    const image = nativeImage.createFromPath(join(root, 'assets/icon.ico'));
+    const image = nativeImage.createFromPath(join(root, 'build/icon.ico'));
     assert.equal(image.isEmpty(), false);
     const resized = image.resize({ width: 32, height: 32 });
     assert.equal(nativeImage.createFromBuffer(resized.toPNG()).isEmpty(), false);
@@ -244,7 +244,8 @@ async function runElectron() {
     assert.ok(sources.length > 0, 'No desktop screen source');
     assert.ok(sources.some(source => !source.thumbnail.isEmpty()), 'Desktop thumbnails empty');
     // Desktop thumbnails stay in memory and are neither retained nor sent anywhere.
-    tray = new Tray(image); tray.setToolTip('Bug Pocket runtime compatibility');
+    const { readTrayIcon } = require('../src/main/trayIcon.ts');
+    tray = new Tray(join(root, 'build', await readTrayIcon())); tray.setToolTip('Bug Pocket runtime compatibility');
     assert.equal(tray.isDestroyed(), false);
     assert.equal(globalShortcut.register('Control+Alt+Shift+F12', () => {}), true, 'Disposable shortcut registration failed');
     assert.equal(globalShortcut.isRegistered('Control+Alt+Shift+F12'), true);

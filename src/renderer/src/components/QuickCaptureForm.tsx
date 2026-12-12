@@ -294,7 +294,7 @@ export function QuickCaptureForm({
     <div ref={quickWindowRef} tabIndex={-1} className={reviewScreenshot ? 'quick-window review-mode' : 'quick-window'} onKeyDown={handlePanelKeyDown}>
       <header className="quick-header">
         <div className="quick-brand-patch">
-          <BrandMark className="quick-logo" />
+          <BrandMark theme="light" className="quick-logo" />
           <div className="quick-brand-text">
             <span className="quick-title-logo" aria-hidden="true">Bug Pocket</span>
             <p>Quick Capture</p>

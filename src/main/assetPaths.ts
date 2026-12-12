@@ -7,6 +7,6 @@ export function getAssetPath(filename: string): string {
   }
 
   return app.isPackaged
-    ? join(process.resourcesPath, 'assets', filename)
-    : join(__dirname, '../../assets', filename);
+    ? join(process.resourcesPath, 'icons', filename)
+    : join(__dirname, '../../build', filename);
 }

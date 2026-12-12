@@ -272,7 +272,9 @@ test('packaged smoke resolves Windows, macOS and Linux layouts without loading n
     const packageRoot = path.join(f.repo, resources, 'app.asar.unpacked/node_modules/better-sqlite3');
     write(path.join(packageRoot, 'package.json'), JSON.stringify({ version: '13.2.0' }));
     write(path.join(packageRoot, 'lib/binding.js'), loader);
-    write(path.join(f.repo, resources, 'assets/icon.ico'), 'inert icon');
+    for (const name of ['icon.ico', 'tray-light.ico', 'tray-dark.ico']) {
+      write(path.join(f.repo, resources, 'icons', name), 'inert icon');
+    }
     const relativeBinding = 'prebuilds/' + target + '.node';
     write(path.join(packageRoot, relativeBinding), target);
     const options = {

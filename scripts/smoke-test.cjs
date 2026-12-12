@@ -35,8 +35,10 @@ function assertNativeBindingIsUnpacked(executable, { platform = process.platform
   const repositoryRoot = resolve(__dirname, '..');
   const native = readNativeIdentity(repositoryRoot, { ...nativeOptions, platform,
     packageRoot: join(resourcesPath, 'app.asar.unpacked', 'node_modules', 'better-sqlite3') });
-  const iconPath = join(resourcesPath, 'assets', 'icon.ico');
-  assert.ok(existsSync(iconPath), `Packaged Tray icon is missing from the resources directory: ${iconPath}`);
+  for (const name of ['icon.ico', 'tray-light.ico', 'tray-dark.ico']) {
+    const iconPath = join(resourcesPath, 'icons', name);
+    assert.ok(existsSync(iconPath), `Packaged icon is missing: ${iconPath}`);
+  }
   return native;
 }
 

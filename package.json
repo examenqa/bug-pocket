@@ -6,10 +6,12 @@
   "scripts": {
     "postinstall": "electron-builder install-app-deps",
     "dev": "electron-vite dev",
+    "icons": "node scripts/generate-icons.cjs",
     "build": "tsc --noEmit && electron-vite build && node scripts/fix-preload.js",
     "start": "electron-vite build && node scripts/fix-preload.js && electron .",
     "dist": "electron-vite build && node scripts/fix-preload.js && electron-builder --win nsis",
-    "test": "npm run test:dependency-constraints && npm run test:backup-extraction && npm run test:navigation && npm run test:workspace-selection && npm run test:keep-alive && npm run test:capture-display && npm run test:invite-token && npm run test:support-feedback && npm run test:lifecycle && npm run test:security:supabase-schema-repeatability && npm run test:security:phase1 && npm run test:security:logout-db-handle && npm run test:security:destructive-backup-restore && npm run test:regression:taxonomy-uuid && npm run test:ai-endpoints && npm run test:ai-fallback && npm run test:ai-error-ui && npm run test:phase1 && npm run test:sync-protocol && npm run test:ai-integrity && npm run test:restore-integrity",
+    "test": "npm run test:dependency-constraints && npm run test:icons && npm run test:backup-extraction && npm run test:navigation && npm run test:workspace-selection && npm run test:keep-alive && npm run test:capture-display && npm run test:invite-token && npm run test:support-feedback && npm run test:lifecycle && npm run test:security:supabase-schema-repeatability && npm run test:security:phase1 && npm run test:security:logout-db-handle && npm run test:security:destructive-backup-restore && npm run test:regression:taxonomy-uuid && npm run test:ai-endpoints && npm run test:ai-fallback && npm run test:ai-error-ui && npm run test:phase1 && npm run test:sync-protocol && npm run test:ai-integrity && npm run test:restore-integrity",
+    "test:icons": "node --import tsx --test src/main/trayIcon.test.ts scripts/icon-assets.test.cjs",
     "test:dependency-constraints": "node scripts/test-dependency-constraints.cjs && npm run test:toolchain-security",
     "test:toolchain-security": "node scripts/test-vite-security.cjs",
     "test:toolchain-startup": "node scripts/test-toolchain-startup.cjs dev start packaged",
@@ -65,10 +67,12 @@
     "icon": "build/icon.ico",
     "extraResources": [
       {
-        "from": "assets",
-        "to": "assets",
+        "from": "build",
+        "to": "icons",
         "filter": [
-          "**/*"
+          "icon.ico",
+          "tray-light.ico",
+          "tray-dark.ico"
         ]
       }
     ],
@@ -84,8 +88,8 @@
       "perMachine": true,
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "installerIcon": "build/installerIcon.ico",
-      "uninstallerIcon": "build/uninstallerIcon.ico",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
       "installerSidebar": "build/installerSidebar.bmp",
       "installerHeader": "build/installerHeader.bmp"
@@ -105,6 +109,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",
+    "@resvg/resvg-js": "2.6.2",
     "@types/archiver": "7.0.0",
     "@types/better-sqlite3": "7.6.13",
     "@types/node": "22.19.19",

@@ -5,7 +5,7 @@ import { assertAiTriageApproval, getConfiguredAiTriageTarget } from './ai/triage
 import { AiPublicError, parseAiErrorCode } from '../shared/aiError';
 import type { CaptureContext } from '../shared/types';
 import { DetailsFlushGate } from './detailsFlush';
-import { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, ClipboardItem, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
+import { app, BrowserWindow, Tray, nativeTheme, powerMonitor, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, ClipboardItem, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
 import log from 'electron-log/main';
 import { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { readdir, stat, unlink } from 'node:fs/promises';
@@ -30,6 +30,7 @@ import { normalizeSupabaseCredentials } from './sync/supabaseCredentials';
 import { startSupabaseKeepAlive } from './sync/keepAlive';
 import { createBackupArchive, restoreBackupArchive } from './sync/backupService';
 import { getAssetPath } from './assetPaths';
+import { readTrayIcon, watchTaskbarTheme, type TrayIcon } from './trayIcon';
 import { getAppUserModelId, isStoreExecution, readStartupStatus, requestStartupPreference, restoreStartupPreference, STORE_STARTUP_TASK_ID } from './startupPreference';
 import { createStoreStartupController, isStartupSecondInstance, loadStoreStartupBridge, shouldShowLaunchWindow } from './storeStartup';
 import { runGracefulShutdown } from './lifecycle';
@@ -751,9 +752,12 @@ function cancelScreenshotCapture(): void {
   restoreWindowsAfterSnip();
 }
 
-function createTray(): void {
-  const icon = nativeImage.createFromPath(getAssetPath('icon.ico')).resize({ width: 16, height: 16 });
-  tray = new Tray(icon);
+function createTray(icon: TrayIcon): void {
+  tray = new Tray(getAssetPath(icon));
+  const stopWatching = watchTaskbarTheme(nativeTheme, powerMonitor, filename => {
+    if (tray && !tray.isDestroyed()) tray.setImage(getAssetPath(filename));
+  });
+  app.once('will-quit', stopWatching);
   tray.setToolTip('Bug Pocket');
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -920,6 +924,7 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
       const png = source.thumbnail.toPNG();
       const snipWindow = new BrowserWindow({
         ...display.bounds,
+        icon: getAssetPath('icon.ico'),
         show: false,
         frame: false,
         backgroundColor: '#000000',
@@ -1469,18 +1474,22 @@ async function startApplication(): Promise<void> {
 
   app.whenReady().then(async () => {
     if (shutdownInProgress || isQuitting) return;
+    const initialTrayIcon = readTrayIcon();
     await waitForSafeStorageEncryption();
     if (shutdownInProgress || isQuitting) return;
     db = new BugPocketDatabase();
     if (packagedSmokeTest) {
       const bugCount = db.getTotalBugCount();
-      const packagedIconPath = getAssetPath('icon.ico');
-      const packagedIcon = nativeImage.createFromPath(packagedIconPath);
-      if (packagedIcon.isEmpty()) {
-        throw new Error(`Packaged Tray icon failed to load: ${packagedIconPath}`);
+      const selected = await initialTrayIcon;
+      const packagedIconPath = getAssetPath(selected);
+      for (const name of ['icon.ico', 'tray-light.ico', 'tray-dark.ico']) {
+        if (nativeImage.createFromPath(getAssetPath(name)).isEmpty()) {
+          throw new Error(`Packaged icon failed to load: ${name}`);
+        }
       }
-      createTray();
+      createTray(selected);
       const preloadWindow = new BrowserWindow({
+        icon: getAssetPath('icon.ico'),
         show: false,
         webPreferences: {
           preload: preloadPath(),
@@ -1522,8 +1531,10 @@ async function startApplication(): Promise<void> {
     const initialRoute = storeStartup && !db.hasStoreStartupChoice() ? '/settings/workspace' : DASHBOARD_ROUTE;
     createMainWindow(initialRoute, showMain);
     createQuickWindow();
-    createTray();
     registerAppShortcuts();
+    const selected = await initialTrayIcon;
+    if (shutdownInProgress || isQuitting) return;
+    createTray(selected);
     setTimeout(() => {
       void runAutomatedStartupBackup();
     }, 1500);

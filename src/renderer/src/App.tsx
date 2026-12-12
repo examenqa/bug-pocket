@@ -225,7 +225,7 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <BrandMark className="brand-logo" />
+          <BrandMark theme="light" className="brand-logo" />
           <span className="brand-title-logo" aria-hidden="true">Bug Pocket</span>
         </div>
         <button

@@ -217,34 +217,13 @@ button:disabled {
   font-size: 18px;
   margin-bottom: 18px;
   padding: 6px 8px;
-  border: 1px solid rgba(184, 214, 246, 0.74);
-  border-radius: 10px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(238, 247, 255, 0.82));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 8px 22px rgba(5, 48, 111, 0.07);
-}
-
-.brand::after {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border: 1px dashed rgba(11, 99, 206, 0.18);
-  border-radius: 7px;
-  pointer-events: none;
+  border: 1px solid transparent;
 }
 
 .brand-logo {
   width: 44px;
   height: 44px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: transparent;
-  filter: drop-shadow(0 4px 8px rgba(5, 48, 111, 0.12));
+  flex-shrink: 0;
 }
 
 .brand-title-logo {
@@ -2177,24 +2156,8 @@ td span {
   gap: 8px;
   position: relative;
   min-width: 0;
-  border: 1px solid rgba(255, 255, 255, 0.46);
-  border-radius: 13px 18px 15px 12px;
-  background:
-    var(--bg-panel);
+  border: 1px solid transparent;
   padding: 0.75rem 1.5rem !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.74),
-    inset 0 -1px 4px rgba(10, 71, 145, 0.08),
-    0 2px 5px rgba(0, 27, 80, 0.12);
-}
-
-.quick-brand-patch::after {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border: 1px dashed rgba(12, 83, 160, 0.22);
-  border-radius: 10px 15px 12px 10px;
-  pointer-events: none;
 }
 
 .quick-brand-text {
@@ -2333,13 +2296,7 @@ td span {
 .quick-logo {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: transparent;
-  box-shadow: none;
+  flex-shrink: 0;
 }
 
 .quick-title-logo {
