@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { root, icons, appx, uploads, verifyIconInputs, verifyStagedIcons, checkIco, checkPng } = require('./icon-assets.cjs');
+const { extractIcon } = require('./verify-windows-icon.cjs');
+const { Data, Resource } = require('resedit');
 const { frame, ico, wideTile } = require('./generate-icons.cjs');
 
 const read = name => fs.readFileSync(join(root, name));
@@ -39,6 +41,26 @@ test('rejects a wrong PNG size, an incorrect ICO directory and a malformed embed
   bytes[6] = 16;
   bytes.writeUInt32BE(18, bytes.readUInt32LE(18) + 16);
   assert.throws(check, /16x16/);
+});
+
+test('the shared Windows build edits resources, skips signing and checks the result', () => {
+  const { build } = require('../package.json');
+  assert.equal(build.win.icon, 'build/icon.ico');
+  assert.equal(build.win.signAndEditExecutable, true);
+  assert.equal(build.win.signExecutable, false);
+  assert.equal(build.afterSign, 'scripts/verify-windows-icon.cjs');
+});
+
+test('read the primary icon group by resource ID and reject orphaned or ambiguous frames', () => {
+  const source = read('build/icon.ico');
+  const entries = [];
+  Resource.IconGroupEntry.replaceIconsForResource(entries, 1, 1033, Data.IconFile.from(source).icons.map(i => i.data));
+  assert.ok(extractIcon(entries.reverse()).equals(source));
+  const group = entries.find(e => e.type === 14);
+  assert.throws(() => extractIcon([...entries, { ...group, id: 2 }]), /single Windows icon group/);
+  // Leave every PNG intact but make the first frame unreachable.
+  new DataView(group.bin).setUint16(6 + 12, 999, true);
+  assert.throws(() => extractIcon(entries), /Missing RT_ICON resource 999/);
 });
 
 test('staged icons must match their sources and exclude old files and listing artwork', t => {

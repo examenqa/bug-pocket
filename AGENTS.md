@@ -300,7 +300,7 @@ Important packaging constraints:
 - `extraResources` copies the three generated ICOs from `build/` into packaged `resources/icons/`.
 - Main-process assets use `getAssetPath()` and `process.resourcesPath` when packaged.
 - `npm run icons` renders `build/icon.ico`, the tray variants and Store artwork from `assets/brand/`. See `docs/evidence/icons/README.md`.
-- `afterPack` runs `scripts/patch-windows-icon.cjs` because executable resource editing is handled explicitly.
+- Windows resource editing is enabled with signing off. Builder runs `scripts/verify-windows-icon.cjs` after editing the desktop and Store EXEs. The Store `afterPack` hook stages notices.
 - `scripts/fix-preload.js` is required after electron-vite build. Do not remove it without verifying development, start, and packaged preload paths.
 - Close running Bug Pocket processes before rebuilding `release-build`.
 

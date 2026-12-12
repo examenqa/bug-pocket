@@ -11,7 +11,7 @@
     "start": "electron-vite build && node scripts/fix-preload.js && electron .",
     "dist": "electron-vite build && node scripts/fix-preload.js && electron-builder --win nsis",
     "test": "npm run test:dependency-constraints && npm run test:icons && npm run test:backup-extraction && npm run test:navigation && npm run test:workspace-selection && npm run test:keep-alive && npm run test:capture-display && npm run test:invite-token && npm run test:support-feedback && npm run test:lifecycle && npm run test:security:supabase-schema-repeatability && npm run test:security:phase1 && npm run test:security:logout-db-handle && npm run test:security:destructive-backup-restore && npm run test:regression:taxonomy-uuid && npm run test:ai-endpoints && npm run test:ai-fallback && npm run test:ai-error-ui && npm run test:phase1 && npm run test:sync-protocol && npm run test:ai-integrity && npm run test:restore-integrity",
-    "test:icons": "node --import tsx --test src/main/trayIcon.test.ts scripts/icon-assets.test.cjs",
+    "test:icons": "node --import tsx --test src/main/trayIcon.test.ts src/main/startupPreference.test.ts scripts/icon-assets.test.cjs",
     "test:dependency-constraints": "node scripts/test-dependency-constraints.cjs && npm run test:toolchain-security",
     "test:toolchain-security": "node scripts/test-vite-security.cjs",
     "test:toolchain-startup": "node scripts/test-toolchain-startup.cjs dev start packaged",
@@ -79,7 +79,8 @@
     "win": {
       "icon": "build/icon.ico",
       "artifactName": "Bug-Pocket-Setup-${version}.${ext}",
-      "signAndEditExecutable": false,
+      "signAndEditExecutable": true,
+      "signExecutable": false,
       "target": [
         "nsis"
       ]
@@ -94,7 +95,7 @@
       "installerSidebar": "build/installerSidebar.bmp",
       "installerHeader": "build/installerHeader.bmp"
     },
-    "afterPack": "scripts/patch-windows-icon.cjs"
+    "afterSign": "scripts/verify-windows-icon.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.106.2",
@@ -121,6 +122,7 @@
     "electron": "45.6.1",
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
+    "resedit": "1.7.2",
     "tsx": "4.23.1",
     "typescript": "5.9.3",
     "vite": "6.4.5"

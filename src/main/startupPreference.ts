@@ -1,3 +1,4 @@
+import { win32 } from 'node:path';
 import type { StartupStatus } from '../shared/types';
 
 export const STORE_APP_USER_MODEL_ID = 'ExamenQA.BugPocket_tgn4dm49y0b56!BugPocket';
@@ -22,6 +23,22 @@ export function isStoreExecution(identity: RuntimeIdentity): boolean {
 
 export function getAppUserModelId(identity: RuntimeIdentity): string {
   return isStoreExecution(identity) ? STORE_APP_USER_MODEL_ID : 'com.bugpocket.app';
+}
+
+// Unpacked QA copies have no installer-created shortcut. A separate window ID
+// keeps Explorer from using an old desktop shortcut for their taskbar buttons.
+// Leave the process ID alone: Electron also uses it for login-item registration.
+export function unpackedTaskbarDetails(identity: RuntimeIdentity, executable: string) {
+  if (identity.platform !== 'win32' || isStoreExecution(identity)) return;
+  const directory = win32.basename(win32.dirname(executable));
+  if (!/^win(?:-(?:x64|arm64|ia32))?-unpacked$/i.test(directory)) return;
+  return {
+    appId: getAppUserModelId(identity) + '.unpacked',
+    appIconPath: executable,
+    appIconIndex: 0,
+    relaunchCommand: `"${executable}"`,
+    relaunchDisplayName: 'Bug Pocket'
+  };
 }
 
 export function readStartupStatus(identity: RuntimeIdentity, loginItems: LoginItemApi, backgroundArg: string): StartupStatus {

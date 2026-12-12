@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  getAppUserModelId, isStoreExecution, readStartupStatus,
+  getAppUserModelId, unpackedTaskbarDetails, isStoreExecution, readStartupStatus,
   requestStartupPreference, restoreStartupPreference, STORE_STARTUP_TASK_ID
 } from './startupPreference';
 import {
@@ -42,6 +42,21 @@ test('AppX/MSIX identity selects the Store AUMID without changing ordinary ident
   assert.equal(getAppUserModelId(ordinary), 'com.bugpocket.app');
   assert.equal(isStoreExecution({ platform: 'win32', windowsStore: false }), false);
   assert.equal(isStoreExecution({ platform: 'darwin', windowsStore: true }), false);
+});
+
+test('only an unpacked Windows desktop window gets its own taskbar button and EXE icon', () => {
+  const executable = 'C:\\QA Build\\win-unpacked\\Bug Pocket.exe';
+  assert.deepEqual(unpackedTaskbarDetails(ordinary, executable), {
+    appId: 'com.bugpocket.app.unpacked',
+    appIconPath: executable,
+    appIconIndex: 0,
+    relaunchCommand: `"${executable}"`,
+    relaunchDisplayName: 'Bug Pocket'
+  });
+  assert.equal(unpackedTaskbarDetails(store, executable), undefined);
+  assert.equal(unpackedTaskbarDetails({ platform: 'linux' }, executable), undefined);
+  assert.equal(unpackedTaskbarDetails(ordinary, 'C:\\Program Files\\Bug Pocket\\Bug Pocket.exe'), undefined);
+  assert.equal(getAppUserModelId(ordinary), 'com.bugpocket.app');
 });
 
 test('Store reads, explicit changes and launch restoration never use registry login APIs', () => {

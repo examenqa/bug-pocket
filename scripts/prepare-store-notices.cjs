@@ -1,7 +1,7 @@
 'use strict';
 
-// Store-only notice preparation and staged source verification. Imports only built-ins and the
-// source notice collector; never imports Electron, native addons or builder.
+// Store-only notice preparation. The --verify-staged CLI also inspects the
+// EXE with resedit. Neither path loads Electron, native addons or builder.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -215,6 +215,7 @@ if (require.main === module) {
         root: path.resolve(__dirname, '..'), appOutDir: path.resolve(candidate)
       });
       require('./icon-assets.cjs').verifyStagedIcons(path.resolve(candidate));
+      require('./verify-windows-icon.cjs').verifyWindowsIcon(path.resolve(candidate, 'Bug Pocket.exe'));
       console.log(JSON.stringify(receipt));
     } catch (error) {
       console.error(error.message);

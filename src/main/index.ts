@@ -31,7 +31,7 @@ import { startSupabaseKeepAlive } from './sync/keepAlive';
 import { createBackupArchive, restoreBackupArchive } from './sync/backupService';
 import { getAssetPath } from './assetPaths';
 import { readTrayIcon, watchTaskbarTheme, type TrayIcon } from './trayIcon';
-import { getAppUserModelId, isStoreExecution, readStartupStatus, requestStartupPreference, restoreStartupPreference, STORE_STARTUP_TASK_ID } from './startupPreference';
+import { getAppUserModelId, unpackedTaskbarDetails, isStoreExecution, readStartupStatus, requestStartupPreference, restoreStartupPreference, STORE_STARTUP_TASK_ID } from './startupPreference';
 import { createStoreStartupController, isStartupSecondInstance, loadStoreStartupBridge, shouldShowLaunchWindow } from './storeStartup';
 import { runGracefulShutdown } from './lifecycle';
 import { operationBarrier } from './OperationBarrier';
@@ -53,6 +53,7 @@ if (packagedSmokeTest && packagedSmokeUserData) {
 app.name = 'Bug Pocket';
 const startupIdentity = { platform: process.platform, windowsStore: process.windowsStore };
 if (!isStoreExecution(startupIdentity)) app.setAppUserModelId(getAppUserModelId(startupIdentity));
+const taskbarDetails = app.isPackaged ? unpackedTaskbarDetails(startupIdentity, process.execPath) : undefined;
 const storeStartup = isStoreExecution(startupIdentity)
   ? createStoreStartupController(() => loadStoreStartupBridge(process.resourcesPath))
   : null;
@@ -267,6 +268,7 @@ function createMainWindow(route = DASHBOARD_ROUTE, showOnReady = true): void {
       webSecurity: true
     }
   });
+  if (taskbarDetails) mainWindow.setAppDetails(taskbarDetails);
   hardenRendererWindow(mainWindow);
   mainWindow.webContents.on('context-menu', (_event, params) => {
     if (!params.isEditable && !params.selectionText.trim()) return;
@@ -355,6 +357,7 @@ function createQuickWindow(): void {
       webSecurity: true
     }
   });
+  if (taskbarDetails) quickWindow.setAppDetails(taskbarDetails);
   hardenRendererWindow(quickWindow);
   quickWindowReady = quickWindow.loadURL(rendererUrl('/capture'));
   void quickWindowReady.catch((error) => {

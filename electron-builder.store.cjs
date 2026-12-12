@@ -2,7 +2,7 @@
 // Do not load this file or run the builder in the regular account.
 // package.json's default NSIS configuration and version remain unchanged.
 const { existsSync, statSync } = require('node:fs');
-const { join, resolve } = require('node:path');
+const { join } = require('node:path');
 const metadata = require('./package.json');
 const base = metadata.build;
 
@@ -52,10 +52,9 @@ module.exports = {
   // to its alternate-FFmpeg injector before signing. No binary is acquired here.
   electronVersion: metadata.devDependencies.electron,
   downloadAlternateFFmpeg: true,
-  async afterPack(context) {
-    await require(resolve(__dirname, base.afterPack))(context);
-    await require('./scripts/prepare-store-notices.cjs')(context);
-  },
+  // The shared win settings edit the EXE without signing. The base afterSign
+  // hook checks the final resource group after builder has applied that edit.
+  afterPack: './scripts/prepare-store-notices.cjs',
   extraMetadata: {
     ...base.extraMetadata,
     version: '1.1.1'
