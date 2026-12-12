@@ -71,7 +71,8 @@ export function QuickCaptureForm({
   const [environmentId, setEnvironmentId] = useState<TaxonomyId | null>(null);
   const [userRoleId, setUserRoleId] = useState<TaxonomyId | null>(null);
   const [note, setNote] = useState('');
-  const [discarding, setDiscarding] = useState<'review' | 'draft' | null>(null);
+  const [confirmingClose, setConfirmingClose] = useState(false);
+  const discarding = useRef(false);
   const [reviewScreenshot, setReviewScreenshot] = useState('');
   const applicationRef = useRef<HTMLInputElement>(null);
   const moduleRef = useRef<HTMLInputElement>(null);
@@ -148,6 +149,7 @@ export function QuickCaptureForm({
     }
     if (!wasReviewingScreenshotRef.current) return;
     wasReviewingScreenshotRef.current = false;
+    noteRef.current?.focus();
     void window.bugPocket.restoreQuickCaptureCompact();
     window.setTimeout(() => void window.bugPocket.restoreQuickCaptureCompact(), 100);
   }, [reviewScreenshot]);
@@ -185,24 +187,26 @@ export function QuickCaptureForm({
     if (workspaceReadOnly) return;
     await window.bugPocket.attachPendingQuickScreenshot(dataUrl);
     setReviewScreenshot('');
-    await window.bugPocket.restoreQuickCaptureCompact();
-    window.setTimeout(() => void window.bugPocket.restoreQuickCaptureCompact(), 100);
-    window.setTimeout(() => {
-      quickWindowRef.current?.focus();
-      noteRef.current?.focus();
-    }, 40);
   };
 
-  const discardReviewedScreenshot = async (): Promise<void> => {
-    await window.bugPocket.discardPendingQuickScreenshot();
-    setReviewScreenshot('');
-    await window.bugPocket.restoreQuickCaptureCompact();
-    window.setTimeout(() => void window.bugPocket.restoreQuickCaptureCompact(), 100);
-    window.setTimeout(() => {
-      quickWindowRef.current?.focus();
-      noteRef.current?.focus();
-    }, 40);
-  };
+  const discard = useCallback(async (scope: 'review' | 'draft'): Promise<void> => {
+    if (saving || discarding.current) return;
+    discarding.current = true;
+    try {
+      if (scope === 'review') {
+        await window.bugPocket.discardPendingQuickScreenshot();
+        showToast('Screenshot discarded');
+      } else {
+        await onCancel();
+        setNote('');
+      }
+      setReviewScreenshot('');
+    } catch (error) {
+      showToast(String(error), 'error');
+    } finally {
+      discarding.current = false;
+    }
+  }, [onCancel, saving, showToast]);
 
   const openPresetSettings = (): void => {
     void onConfigurePresets();
@@ -212,23 +216,25 @@ export function QuickCaptureForm({
     void screenshotAnnotatorRef.current?.save();
   };
 
-  const requestCancel = useCallback((): void => {
-    if (saving || document.querySelector('dialog:modal')) return;
-    if (note.trim() || attachments.length || reviewScreenshot) setDiscarding('draft');
-    else void onCancel().catch(error => showToast(String(error), 'error'));
-  }, [saving, note, attachments.length, reviewScreenshot, onCancel, showToast]);
+  useEffect(() => {
+    // Esc cancels the current step. Closing the window would also lose the underlying draft.
+    const handleEscape = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog:modal')) return;
+      event.preventDefault();
+      if (!event.repeat) void discard(reviewScreenshot ? 'review' : 'draft');
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [discard, reviewScreenshot]);
 
-  useEffect(() => window.bugPocket.onQuickCaptureCloseRequested(requestCancel), [requestCancel]);
+  useEffect(() => window.bugPocket.onQuickCaptureCloseRequested(() => {
+    if (saving || discarding.current || document.querySelector('dialog:modal')) return;
+    if (note.trim() || attachments.length || reviewScreenshot) setConfirmingClose(true);
+    else void discard('draft');
+  }), [saving, note, attachments.length, reviewScreenshot, discard]);
 
   const handlePanelKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (document.querySelector('dialog:modal')) return;
-    if (reviewScreenshot) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setDiscarding('review');
-      }
-      return;
-    }
+    if (reviewScreenshot || document.querySelector('dialog:modal')) return;
 
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       if (/^[1-3]$/.test(event.key)) {
@@ -270,38 +276,14 @@ export function QuickCaptureForm({
     if (event.ctrlKey && event.key === 'Enter') {
       event.preventDefault();
       if (!saving && note.trim()) void save();
-      return;
-    }
-
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      requestCancel();
     }
   };
 
-  useEffect(() => {
-    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.defaultPrevented || event.key !== 'Escape' || document.querySelector('dialog:modal')) return;
-      const root = quickWindowRef.current;
-      const target = event.target instanceof Node ? event.target : null;
-      if (root && target && root.contains(target)) return;
-      event.preventDefault();
-      if (reviewScreenshot) setDiscarding('review');
-      else requestCancel();
-    };
-    document.addEventListener('keydown', handleDocumentKeyDown);
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown);
-  }, [reviewScreenshot, requestCancel]);
-
   return (
     <div ref={quickWindowRef} tabIndex={-1} className={reviewScreenshot ? 'quick-window review-mode' : 'quick-window'} onKeyDown={handlePanelKeyDown}>
-      {discarding === 'review' && <ConfirmDialog question="Discard the screenshot under review?"
-        confirmLabel="Discard" success="Screenshot discarded" onConfirm={discardReviewedScreenshot}
-        onClose={() => setDiscarding(null)} />}
-      {discarding === 'draft' && <ConfirmDialog question="Discard this Quick Capture draft?"
+      {confirmingClose && <ConfirmDialog question="Discard this Quick Capture draft?"
         details="This removes the note and all pending screenshots." confirmLabel="Discard draft"
-        onConfirm={async () => { await onCancel(); setReviewScreenshot(''); setNote(''); }}
-        onClose={() => setDiscarding(null)} />}
+        onConfirm={() => discard('draft')} onClose={() => setConfirmingClose(false)} />}
       <header className="quick-header">
         <div className="quick-brand-patch">
           <BrandMark theme="light" className="quick-logo" />
@@ -310,7 +292,12 @@ export function QuickCaptureForm({
             <p>Quick Capture</p>
           </div>
         </div>
-        {!reviewScreenshot && <span className="quick-cancel-hint"><kbd>{quickPanelShortcuts.cancel}</kbd> Cancel</span>}
+        {!reviewScreenshot && (
+          <button type="button" className="quick-cancel-hint" aria-keyshortcuts="Escape" disabled={saving}
+            onClick={() => void discard('draft')}>
+            <kbd aria-hidden="true">{quickPanelShortcuts.cancel}</kbd> Cancel
+          </button>
+        )}
       </header>
       {reviewScreenshot ? (
         <section className="quick-inline-review" aria-label="Review screenshot before attaching">
@@ -320,7 +307,7 @@ export function QuickCaptureForm({
               <p>Annotate this snip, then attach it to the current draft.</p>
             </div>
             <div className="quick-review-actions">
-              <button className="quick-review-discard" type="button" onClick={() => setDiscarding('review')}>Discard</button>
+              <button className="quick-review-discard" type="button" onClick={() => void discard('review')}>Discard</button>
               <button className="quick-review-attach" type="button" disabled={workspaceReadOnly} onClick={attachReviewedScreenshotFromHeader}>Attach</button>
             </div>
           </div>

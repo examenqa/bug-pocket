@@ -50,6 +50,12 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
     setAttachments([]);
   };
 
+  const cancelDraft = async (): Promise<void> => {
+    const request = ++pendingRefresh.current;
+    await window.bugPocket.hideQuickCapture();
+    if (request === pendingRefresh.current) setAttachments([]);
+  };
+
   const saveDraft = async (draft: QuickCaptureDraft): Promise<void> => {
     setSaving(true);
     try {
@@ -81,7 +87,7 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
       onTakeScreenshot={() => window.bugPocket.startScreenshotCapture()}
       onClearAttachments={clearAttachments}
       onSave={saveDraft}
-      onCancel={() => window.bugPocket.hideQuickCapture()}
+      onCancel={cancelDraft}
       onCreateApplication={async (name) => {
         const application = await window.bugPocket.addApplication(name, '');
         await refresh();

@@ -1,6 +1,6 @@
 # EXA-208 batch A action inventory
 
-Baseline `d5387b9` on the local desktop branch. The table covers user actions and distinguishes removal from ordinary editing. All irreversible actions below use the same native modal wrapper with Cancel initially focused, Escape cancellation, trapped Tab focus and an inert background. Completion feedback follows successful actions. A delayed Undo would require restoring related rows, files, credentials or unsaved content.
+Baseline `d5387b9` on the local desktop branch. The table covers user actions and distinguishes removal from ordinary editing. Quick Capture Esc and review Discard act immediately. Confirmation prompts use the same native modal wrapper with Cancel initially focused, Escape cancellation, trapped Tab focus and an inert background. Completion feedback follows successful actions. A delayed Undo would require restoring related rows, files, credentials or unsaved content.
 
 | Action | Before this change | Batch A |
 | --- | --- | --- |
@@ -13,8 +13,9 @@ Baseline `d5387b9` on the local desktop branch. The table covers user actions an
 | Delete Report | Inline Yes/No, save pending edits, delete, native success toast and return to Dashboard | Name the report ID. Retain the existing success toast and save guard. |
 | Remove report attachment | Immediately delete and refresh. No success or error feedback. | Confirm the screenshot number and report ID. |
 | Quick Capture · Remove attached screenshots | One × discarded the entire pending set with error feedback only. | Confirm the number and report success. |
-| Quick Capture · Review Discard or Esc | Immediately drop the screenshot and return to the form | Confirm the reviewed screenshot. Retain it on failure. |
-| Quick Capture · Esc or window close | End the draft, remove pending captures and hide the window | Ask before losing a note or screenshots. Send feedback to the main window after closing. Empty forms can close directly. |
+| Quick Capture · Review Discard or Esc | Immediately drop the screenshot and return to the form | Discard only the screenshot under review immediately, show a toast and keep the note and earlier attachments. Retain the review on failure. |
+| Quick Capture · Esc or Cancel | End the draft, remove pending captures and hide the window | Immediately discard the note and pending screenshots and hide the window. Send feedback to the main window. No Undo. |
+| Quick Capture · Window close | End the draft, remove pending captures and hide the window | Confirm before losing a note or screenshots, including an open review. Empty forms close immediately. |
 | Support · Discard draft in Report a Bug, Request a Feature, Report inappropriate AI output | Cleared the in-memory draft and closed immediately. Ordinary close kept it. | Confirm the named draft. Ordinary close still keeps it. |
 | AI Processing · Clear Key | Browser confirmation, brief inline status or error | Confirm the provider, toast the result and preserve other draft fields. |
 | Output · Clear Jira site URL | A blank value saved on blur or Save, with brief inline status. | If a URL exists, blanking the editor exposes an explicit confirmed Clear URL action. |

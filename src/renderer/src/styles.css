@@ -2120,8 +2120,9 @@ button.entry-title {
 }
 
 .quick-cancel-hint {
-  display: inline-flex;
-  align-items: center;
+  min-height: 32px;
+  padding: 0 8px;
+  box-shadow: none;
   gap: 4px;
   margin-left: auto;
   align-self: flex-start;
@@ -2131,6 +2132,11 @@ button.entry-title {
   line-height: 1.4;
   text-shadow: none;
   white-space: nowrap;
+}
+
+.quick-cancel-hint:focus-visible {
+  outline: 2px solid var(--pocket-blue-dark);
+  outline-offset: 2px;
 }
 
 .quick-header p {

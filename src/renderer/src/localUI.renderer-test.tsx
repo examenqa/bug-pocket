@@ -32,6 +32,11 @@ export async function verifyLocalUI() {
   const deleted: number[] = [];
   let requestClose = () => {};
   let discarded = 0;
+  let reviewReady = () => {};
+  let reviewImage = '';
+  let reviewsDiscarded = 0;
+  const shortcutUpdates: string[] = [];
+  const jiraUpdates: string[] = [];
   let copied = '';
   const writes: string[] = [];
   let failSave = false;
@@ -40,8 +45,11 @@ export async function verifyLocalUI() {
   const settings = {
     currentWorkspaceId: 'saved', currentWorkspaceCanWrite: false, cloudSyncActive: false,
     applications: [{ id: 1, name: 'Shop', is_synced: 1 }], issuePlatforms: [{ id: 1, value: 'Jira' }],
-    shortcuts: [], modules: [], entryTypes: [], statuses: [], scenarioStatuses: [], severities: [],
-    environments: [], devices: [], browsers: [], userRoles: [], presets: [{ id: 42, name: 'Ex' }], reportTemplates: []
+    shortcuts: [{ action: 'quick_capture', accelerator: 'Alt+P', is_enabled: 1, label: 'Quick Capture' }],
+    modules: [], entryTypes: [], statuses: [], scenarioStatuses: [], severities: [],
+    environments: [], devices: [], browsers: [], userRoles: [], presets: [{ id: 42, name: 'Ex' }],
+    reportTemplates: [{ id: 1, name: 'Full Bug Report', template_text: 'Custom template' }],
+    jiraWorkspaceUrl: 'https://example.atlassian.net'
   } as unknown as SettingsData;
   const bug = {
     id: 1, title: 'Checkout', note: 'Verify totals', entry_type: 'Bug', status: 'Draft', severity: 'High',
@@ -58,16 +66,23 @@ export async function verifyLocalUI() {
     updateEnvironment: noop, deleteEnvironment: noop, updateDevice: noop, deleteDevice: noop,
     updateBrowser: noop, deleteBrowser: noop, updateUserRole: noop, deleteUserRole: noop,
     updateConfigOption: noop, deleteConfigOption: noop, createPreset: noop, updatePreset: noop,
-    deletePreset: async (id: number) => { deleted.push(id); }, updateJiraWorkspaceUrl: noop,
+    deletePreset: async (id: number) => { deleted.push(id); },
+    updateJiraWorkspaceUrl: async (url: string) => { jiraUpdates.push(url); },
+    updateShortcut: async (action: string) => { shortcutUpdates.push(action); },
     setDetailsDirty: noop, onDetailsFlushRequest: subscribe, onDetailsResume: subscribe,
     onToast: subscribe, onNavigate: subscribe, onSettingsChanged: subscribe,
     onShortcutsChanged: subscribe, onBugsChanged: subscribe, onAppShutdownStarted: subscribe,
     onQuickCaptureCloseRequested: (handler: () => void) => { requestClose = handler; return () => {}; },
     hideQuickCapture: async () => { discarded++; },
-    onOpenQuickCapture: subscribe, onScreenshotCaptured: subscribe, onQuickScreenshotReviewReady: subscribe,
-    getCaptureContext: async () => null, getPendingQuickScreenshot: async () => '',
+    onOpenQuickCapture: subscribe, onScreenshotCaptured: subscribe,
+    onQuickScreenshotReviewReady: (handler: () => void) => { reviewReady = handler; return () => {}; },
+    getCaptureContext: async () => ({ draftId: 'sample' }),
+    getPendingCaptures: async () => [{ id: 5 }, { id: 6 }],
+    getPendingQuickScreenshot: async () => reviewImage,
+    expandQuickCaptureForReview: noop, restoreQuickCaptureCompact: noop,
+    discardPendingQuickScreenshot: async () => { reviewsDiscarded++; reviewImage = ''; },
     hasFfmpegSource: async () => false, getSettings: async () => settings,
-    getAiConfig: async () => ({ hasApiKey: false, configuredProviders: {} }),
+    getAiConfig: async () => ({ customSystemPrompt: 'Custom prompt', hasApiKey: false, configuredProviders: {} }),
     copyText: async (text: string) => { copied = text; },
     updateBug: async (_id: number, input: { note: string }) => {
       if (failSave) throw new Error('Save failed');
@@ -186,7 +201,47 @@ export async function verifyLocalUI() {
     await act(async () => requestClose());
     await click('.confirm-actions button', '.quick-window textarea');
     if (discarded || note.value !== 'Unfinished') throw new Error('Cancel must preserve the capture draft');
+    await click('.remove-attachment-btn', '.confirm-dialog');
+    await click('.confirm-actions button', '.quick-attachment-status');
+    const escape = async (target: HTMLElement, repeat = false) => {
+      await act(async () => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, repeat }));
+      });
+      if (document.querySelector('dialog:modal')) throw new Error('Quick Capture Esc must never prompt');
+    };
+    for (const action of ['Esc', 'Discard']) {
+      reviewImage = document.createElement('canvas').toDataURL();
+      await act(async () => reviewReady());
+      const button = host.querySelector<HTMLButtonElement>('.quick-review-discard')!;
+      if (action === 'Esc') await escape(button);
+      else await click('.quick-review-discard', '.quick-window textarea');
+      if (document.activeElement !== host.querySelector('textarea')) throw new Error('Return focus to the note after review');
+      await escape(document.body, true);
+      if (discarded || host.querySelector('textarea')?.value !== 'Unfinished' || !host.querySelector('.quick-attachment-status')) {
+        throw new Error('Review ' + action + ' must keep the draft and previous attachments');
+      }
+    }
+    if (reviewsDiscarded !== 2) throw new Error('Expected one discard per review');
+    await escape(host.querySelector('textarea')!);
+    if (discarded !== 1 || host.querySelector('textarea')?.value || host.querySelector('.quick-attachment-status')) {
+      throw new Error('Draft Esc must immediately discard the note and pending screenshots once');
+    }
+    const nextNote = host.querySelector('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(nextNote, 'Another draft');
+      nextNote.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click('button.quick-cancel-hint', '.quick-window textarea');
+    if (Number(discarded) !== 2 || nextNote.value || document.querySelector('dialog:modal')) {
+      throw new Error('Clicking Cancel must discard immediately just like Esc');
+    }
     await open('/settings?card=applications', '.option-row button[title="Edit option"]:enabled');
+    await click('.shortcut-reset-button', '.confirm-dialog');
+    await click('.confirm-actions button', '.shortcut-reset-button');
+    if (shortcutUpdates.length) throw new Error('Cancelling reset must keep custom shortcuts');
+    await click('.shortcut-reset-button', '.confirm-dialog');
+    await click('.confirm-submit', '.toast-message');
+    if (shortcutUpdates.length !== 3) throw new Error('Confirmed reset must restore all three shortcuts');
     for (const route of ['sync', 'workspace', 'sync?card=cloud-sync', 'general?card=sync']) {
       await open('/settings/' + route, '#settings-system-heading');
     }
@@ -202,9 +257,31 @@ export async function verifyLocalUI() {
     await click('[title="Delete preset"]', '.confirm-dialog');
     await click('.confirm-submit', '.toast-message');
     if (deleted.join() !== '42' || host.querySelector('.toast-message')?.textContent !== 'Preset deleted') throw new Error('Expected one deletion and feedback');
+    async function verifyEditorReset(panel: string, custom: string) {
+      const editor = host.querySelector<HTMLTextAreaElement>(panel + ' textarea')!;
+      const reset = panel + ' button[aria-haspopup="dialog"]';
+      await click(reset, '.confirm-dialog');
+      await click('.confirm-actions button', panel);
+      if (editor.value !== custom) throw new Error('Cancelled reset changed ' + panel);
+      await click(reset, '.confirm-dialog');
+      await click('.confirm-submit', '.toast-message');
+      if (!editor.value || editor.value === custom) throw new Error('Expected default text in ' + panel);
+    }
     await open('/settings/ai', '.ai-processing-panel');
+    await verifyEditorReset('.ai-system-prompt-field', 'Custom prompt');
     await open('/settings/output', '.jira-workspace-panel');
-    await click('.jira-workspace-panel button', '.settings-save-note');
+    await verifyEditorReset('.template-panel', 'Custom template');
+    const jira = host.querySelector<HTMLInputElement>('.jira-workspace-panel input')!;
+    await act(async () => {
+      jira.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(jira, '');
+      jira.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => jira.blur());
+    await click('.jira-workspace-panel button', '.confirm-dialog');
+    if (jiraUpdates.length) throw new Error('Blanking Jira must wait for confirmation');
+    await click('.confirm-submit', '.settings-save-note');
+    if (jiraUpdates.length !== 1 || jiraUpdates[0] !== '') throw new Error('Expected one confirmed Jira clear');
     await open('/settings/storage', '.data-management-panel');
     if (document.querySelectorAll('.factory-reset-row').length !== 1) throw new Error('Expected only Factory Reset');
     await click('.factory-reset-button', 'dialog[role="dialog"] .confirm-submit:disabled');
