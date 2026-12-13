@@ -56,6 +56,19 @@ async function run() {
   const preview = () => dialog().querySelector<HTMLTextAreaElement>('textarea[readonly]')!.value;
 
   await act(async () => show(true));
+  const category = dialog().querySelector('select')!;
+  for (const [value, label, title] of [
+    ['feature', 'Feature request', 'Request a feature'],
+    ['ai_output', 'Inappropriate AI output', 'Report inappropriate AI output'],
+    ['bug', 'Bug report', 'Report a bug']
+  ]) {
+    await act(async () => {
+      category.value = value;
+      category.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    check(category.selectedOptions[0].textContent === label && dialog().querySelector('h2')?.textContent === title
+      && preview().startsWith('Category: ' + label + '\n'), 'category label, title and preview for ' + value);
+  }
   check(button('Send').disabled, 'empty message must not send');
   check(dialog().textContent?.includes('This sends your message to Examen QA. See the privacy policy.'), 'consent');
   await act(async () => dialog().querySelector('a')!.click());

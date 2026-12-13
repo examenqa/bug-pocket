@@ -21,7 +21,7 @@ test('preview shows exactly the normalized content, optional reply email and tru
   assert.equal(supportReportText(draft, versions),
     'Category: Inappropriate AI output\nReply email: qa@example.invalid\nBug Pocket: 1.1.2 · Windows: 10.0.26100\n\nReviewed text\nwith edits.');
   assert.equal(supportReportText({ ...draft, category: 'feature', email: '   ' }, versions),
-    'Category: Feature feedback\nBug Pocket: 1.1.2 · Windows: 10.0.26100\n\nReviewed text\nwith edits.');
+    'Category: Feature request\nBug Pocket: 1.1.2 · Windows: 10.0.26100\n\nReviewed text\nwith edits.');
 });
 
 test('copy uses exactly the selectable preview through an injected clipboard without clearing a draft', async () => {

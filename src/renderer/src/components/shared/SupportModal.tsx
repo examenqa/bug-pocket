@@ -34,7 +34,7 @@ const noTextSelections: readonly SupportTextSelection[] = [];
 
 function titleForMode(mode: SupportModalMode): string {
   if (mode === 'ai_output') return 'Report inappropriate AI output';
-  return mode === 'feature' ? 'Request a Feature' : 'Report a Bug';
+  return mode === 'feature' ? 'Request a feature' : 'Report a bug';
 }
 
 function SupportReference({ reference }: { reference: string }) {

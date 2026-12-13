@@ -10,8 +10,8 @@ import {
 export type SupportDraftMode = 'bug' | 'feature' | 'ai_output';
 
 export const supportCategoryLabels: Record<SupportDraftMode, string> = {
-  bug: 'Bug feedback',
-  feature: 'Feature feedback',
+  bug: 'Bug report',
+  feature: 'Feature request',
   ai_output: 'Inappropriate AI output'
 };
 
