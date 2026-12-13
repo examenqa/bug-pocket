@@ -1,0 +1,99 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { SupportModal } from './SupportModal';
+import { ToastProvider } from './ToastContext';
+import type { FeedbackPayload } from '../../../../shared/types';
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const passed: string[] = [];
+const result = { passed, error: '' };
+
+function check(value: unknown, message: string) {
+  if (!value) throw new Error(message);
+}
+
+async function run() {
+  const calls: FeedbackPayload[] = [];
+  const copies: string[] = [];
+  const emails: string[] = [];
+  const links: string[] = [];
+  const versions = { app_version: '1.1.2', windows_version: '10.0.26100' };
+  let versionsAvailable = true;
+  window.bugPocket = {
+    onToast: () => () => {},
+    getSupportVersions: async () => {
+      if (!versionsAvailable) throw new Error('test only');
+      return versions;
+    },
+    sendFeedback: async (payload: FeedbackPayload) => {
+      calls.push(payload);
+      if (calls.length === 1) return { success: false, code: 'rate_limited', delivery_status: 'not_sent' };
+      if (calls.length === 2) throw new Error('untrusted diagnostic');
+      return { success: true, delivery_status: 'accepted_by_recipient', report_id: 'test-receipt-123' };
+    },
+    copyText: async (text: string) => { copies.push(text); },
+    openSupportEmail: async (text: string) => { emails.push(text); return { requested: true, copied: false }; },
+    openExternalUrl: async (url: string) => { links.push(url); }
+  } as unknown as Window['bugPocket'];
+
+  const root = createRoot(document.body.appendChild(document.createElement('div')));
+  const show = (open: boolean) => root.render(
+    <ToastProvider><SupportModal mode="bug" open={open} onClose={() => show(false)} /></ToastProvider>
+  );
+  const dialog = () => document.querySelector('dialog')!;
+  const button = (name: string) => {
+    const node = Array.from(dialog().querySelectorAll('button')).find(b => b.textContent === name);
+    if (!node) throw new Error('Missing action ' + name);
+    return node;
+  };
+  const click = (name: string) => act(async () => { button(name).click(); });
+  const input = (node: HTMLTextAreaElement | HTMLInputElement, value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), 'value')!.set!.call(node, value);
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const message = () => dialog().querySelector<HTMLTextAreaElement>('textarea:not([readonly])')!;
+  const email = () => dialog().querySelector<HTMLInputElement>('input[type=email]')!;
+  const preview = () => dialog().querySelector<HTMLTextAreaElement>('textarea[readonly]')!.value;
+
+  await act(async () => show(true));
+  check(button('Send').disabled, 'empty message must not send');
+  check(dialog().textContent?.includes('This sends your message to Examen QA. See the privacy policy.'), 'consent');
+  await act(async () => dialog().querySelector('a')!.click());
+  check(links[0] === 'https://bugpocket.app/privacy#contacting-support', 'privacy destination');
+  await input(message(), '  Reviewed text  ');
+  await input(email(), 'report@example.invalid');
+  const report = preview();
+  check(report.includes(versions.app_version) && report.includes(versions.windows_version)
+    && report.includes(email().value) && report.endsWith('Reviewed text'), 'normalized preview');
+  check(!dialog().textContent?.includes('Email instead'), 'no fallback before a failure');
+  await click('Cancel');
+  await act(async () => show(true));
+  check(calls.length === 0 && preview() === report, 'cancel preserves the draft without sending');
+  passed.push('consent, trusted versions and no automatic dispatch');
+
+  await click('Send');
+  check(calls.length === 1 && calls[0].message === 'Reviewed text' && calls[0].user_email === email().value, 'one normalized dispatch');
+  check(dialog().textContent?.includes('Too many') && preview() === report, 'rejection keeps preview');
+  await click('Copy report');
+  await click('Email instead');
+  check(copies[0] === report && emails[0] === report, 'both fallback actions use the exact preview');
+  await click('Send');
+  check(calls.length === 2 && preview() === report && dialog().textContent?.includes('duplicate')
+    && !dialog().textContent?.includes('untrusted diagnostic'), 'uncertainty warns without retrying');
+  passed.push('rejection, copy and email fallback, ambiguous delivery');
+
+  await click('Send');
+  check(calls.length === 3 && !message().value && !email().value, 'accepted receipt clears the draft');
+  check(dialog().textContent?.includes("Sent. Thanks, we'll reply by email if you left an address.")
+    && dialog().textContent?.includes('test-receipt-123'), 'success message and report ID');
+  await click('Close');
+  versionsAvailable = false;
+  await act(async () => show(true));
+  await input(message(), 'Unsent draft');
+  check(button('Send').disabled && !button('Copy report').disabled, 'no dispatch without a version preview');
+  await act(async () => root.unmount());
+  passed.push('confirmed receipt, draft clearing, unavailable versions');
+}
+
+void run().catch(error => { result.error = error.stack || String(error); })
+  .finally(() => { Object.assign(window, { supportModalResult: result }); });

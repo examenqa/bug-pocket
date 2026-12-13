@@ -23,7 +23,7 @@
     "test:keep-alive": "node --import tsx --test src/main/sync/keepAlive.test.ts scripts/cloud-sync-startup.test.cjs",
     "test:capture-display": "node --test scripts/capture-display.test.cjs scripts/capture-overlay.test.cjs",
     "test:invite-token": "node --import tsx --test src/main/sync/inviteToken.test.ts",
-    "test:support-feedback": "node --import tsx --test src/main/support/feedbackService.test.ts",
+    "test:support-feedback": "node --import tsx --test src/main/support/feedbackService.test.ts src/main/ipc/supportEmailIpc.test.ts src/main/ipc/secureIpc.test.ts src/shared/supportFeedback.test.ts src/renderer/src/utils/supportDraft.test.ts src/renderer/src/utils/supportFeedback.test.ts && node scripts/test-ai-renderer.cjs --support",
     "test:lifecycle": "node --import tsx --test src/main/lifecycle.test.ts",
     "test:security:workspace-self-enrollment": "node supabase/tests/workspace-self-enrollment.repro.cjs",
     "test:security:supabase-schema-repeatability": "node --import tsx --test --test-name-pattern=\"schema-install\" src/main/sync/supabase.test.ts",

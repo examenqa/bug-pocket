@@ -24,13 +24,12 @@ export async function submitSupportFeedback(
   const validation = normalizeSupportFeedbackPayload(payload);
   if (!validation.success) return validation.result;
 
-  // This source-only disabled release cannot dispatch, even with an injected sender.
   if (!SUPPORT_FORWARDING_ENABLED) return supportFailure('unavailable');
 
   try {
     return safeSupportFeedbackResult(await sender(validation.payload));
   } catch {
-    // Once a future sender is invoked, a lost response cannot prove non-delivery.
+    // Once a sender is invoked, a lost response cannot prove non-delivery.
     return supportFailure('delivery_unknown', 'unknown');
   }
 }

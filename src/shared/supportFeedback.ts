@@ -1,7 +1,7 @@
 import type { FeedbackPayload } from './types';
 
-// Deliberate source gate. Configuration or credentials cannot enable submission.
-export const SUPPORT_FORWARDING_ENABLED = false;
+// Release switch shared by the renderer and the trusted main process.
+export const SUPPORT_FORWARDING_ENABLED = true;
 export const SUPPORT_EMAIL_RECIPIENT = 'valisheik@examenqa.com';
 export const MAX_SUPPORT_MESSAGE_BYTES = 10_000;
 export const MAX_SUPPORT_BODY_BYTES = 16 * 1024;
@@ -10,7 +10,7 @@ export const MAX_SUPPORT_EMAIL_LENGTH = 254;
 export const SUPPORT_FEEDBACK_ERRORS = {
   generic: 'Could not send feedback right now. Please try again.',
   network: 'Could not reach Bug Pocket Support. Check your connection and try again.',
-  unavailable: 'Support reporting is unavailable. Nothing has been sent. Your draft stays in memory until you discard it or close the app.',
+  unavailable: 'Support is unavailable. Nothing was sent. Your draft has been kept.',
   rateLimited: 'Too many support requests were sent. Please wait before trying again.',
   invalidRequest: 'The support request could not be submitted. Check the form and try again.',
   invalidImage: 'Support reporting accepts text only. Remove the image before sending.',
@@ -129,6 +129,36 @@ export function normalizeSupportFeedbackPayload(value: unknown): PreparedSupport
   const body = JSON.stringify(payload);
   if (utf8ByteLength(body) > MAX_SUPPORT_BODY_BYTES) return reject('body_too_large');
   return { success: true, payload, body };
+}
+
+export interface SupportVersions {
+  app_version: string;
+  windows_version: string;
+}
+
+export function validSupportVersions(value: unknown): value is SupportVersions {
+  const valid = (version: unknown) => typeof version === 'string' && version.length <= 32
+    && /^\d+(?:\.\d+){2,3}$/.test(version);
+  return isPlainObject(value) && valid(value.app_version) && valid(value.windows_version);
+}
+
+// Versions come exclusively from the main process, never from the renderer payload.
+export function prepareSupportRequest(value: unknown, versions: SupportVersions) {
+  const prepared = normalizeSupportFeedbackPayload(value);
+  if (!prepared.success) return prepared;
+  if (!validSupportVersions(versions)) return { success: false as const, result: supportFailure('unavailable') };
+  const { type, report_kind, message, user_email } = prepared.payload;
+  const body = JSON.stringify({
+    category: report_kind === 'ai_output' ? 'ai_output' : type === 'Feature' ? 'feature' : 'bug',
+    message,
+    ...(user_email ? { email: user_email } : {}),
+    app_version: versions.app_version,
+    windows_version: versions.windows_version
+  });
+  if (utf8ByteLength(body) > MAX_SUPPORT_BODY_BYTES) {
+    return { success: false as const, result: supportFailure('body_too_large') };
+  }
+  return { success: true as const, body };
 }
 
 function safeReportId(value: unknown): string | undefined {

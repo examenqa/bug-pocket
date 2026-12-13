@@ -1,6 +1,8 @@
 import type { FeedbackPayload } from '../../shared/types';
 import {
-  normalizeSupportFeedbackPayload,
+  prepareSupportRequest,
+  SUPPORT_FORWARDING_ENABLED,
+  type SupportVersions,
   safeSupportFeedbackResult,
   supportFailure,
   utf8ByteLength,
@@ -59,24 +61,16 @@ async function readSupportReply(response: SupportFetchResponse, signal: AbortSig
   try { return JSON.parse(text) as unknown; } catch { return null; }
 }
 
-/** Actual IPC entry. No configuration, credentials or transport can enable it. */
+/** The injected transport is for offline tests. Production uses one native fetch. */
 export async function sendFeedbackToExamenQa(
   payload: FeedbackPayload,
-  _unusedTransport?: SupportFetch
-): Promise<SupportFeedbackResult> {
-  const prepared = normalizeSupportFeedbackPayload(payload);
-  if (!prepared.success) return prepared.result;
-  return supportFailure('unavailable');
-}
-
-/** Isolated protocol fixture seam; never called by the production IPC entry. */
-export async function sendFeedbackUsingInjectedTransport(
-  payload: FeedbackPayload,
-  transport: SupportFetch,
+  versions: SupportVersions,
+  transport: SupportFetch = fetch,
   options: { timeoutMs?: number } = {}
 ): Promise<SupportFeedbackResult> {
-  const prepared = normalizeSupportFeedbackPayload(payload);
+  const prepared = prepareSupportRequest(payload, versions);
   if (!prepared.success) return prepared.result;
+  if (!SUPPORT_FORWARDING_ENABLED) return supportFailure('unavailable');
   const controller = new AbortController();
   const timeoutMs = typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs)
     ? Math.min(20_000, Math.max(1, options.timeoutMs)) : 20_000;

@@ -1394,8 +1394,10 @@ function registerIpc(): void {
     if (!['http:', 'https:'].includes(parsed.protocol)) throw new UserError('WEB_LINK');
     return shell.openExternal(parsed.toString());
   });
-  secureIpc.handle('support:sendFeedback', (_event, payload: FeedbackPayload) => operationBarrier.acquire(() => sendFeedbackToExamenQa(payload)));
-  registerSupportEmailIpc(secureIpc, (uri) => shell.openExternal(uri));
+  const supportVersions = Object.freeze({ app_version: app.getVersion(), windows_version: process.getSystemVersion() });
+  secureIpc.handle('support:getVersions', () => supportVersions);
+  secureIpc.handle('support:sendFeedback', (_event, payload: FeedbackPayload) => operationBarrier.acquire(() => sendFeedbackToExamenQa(payload, supportVersions)));
+  registerSupportEmailIpc(secureIpc, (uri) => shell.openExternal(uri), text => clipboard.writeText(text));
 
   secureIpc.handle('details:setDirty', (event, dirty: boolean) => {
     if (event.sender === mainWindow?.webContents) rendererHasDirtyDetails = dirty;

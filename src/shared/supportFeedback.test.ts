@@ -4,6 +4,7 @@ import {
   MAX_SUPPORT_BODY_BYTES,
   MAX_SUPPORT_MESSAGE_BYTES,
   normalizeSupportFeedbackPayload,
+  prepareSupportRequest,
   safeSupportFeedbackResult,
   utf8ByteLength
 } from './supportFeedback';
@@ -36,6 +37,28 @@ test('UTF-8 message bytes and serialized escaping are separate enforced boundari
   const over = normalizeSupportFeedbackPayload({ ...payload, message: message + 'a' });
   assert.equal(over.success, false);
   if (!over.success) assert.equal(over.result.code, 'body_too_large');
+});
+
+test('wire request uses trusted versions, normalized text and the final serialized byte limit', () => {
+  const versions = { app_version: '1.1.2', windows_version: '10.0.26100' };
+  const actual = prepareSupportRequest({ ...payload, message: ' Text ', user_email: ' qa@example.invalid ' }, versions);
+  assert.ok(actual.success);
+  assert.deepEqual(JSON.parse(actual.body), { category: 'bug', message: 'Text', email: 'qa@example.invalid', ...versions });
+  assert.equal(prepareSupportRequest({ ...payload, ...versions }, versions).success, false);
+  for (const version of ['', '1', '1.2.beta', '1'.repeat(30) + '.2.3']) {
+    const result = prepareSupportRequest(payload, { ...versions, app_version: version });
+    assert.ok(!result.success);
+    assert.equal(result.result.code, 'unavailable');
+  }
+  const overhead = utf8ByteLength(JSON.stringify({ category: 'bug', message: '', ...versions }));
+  const room = MAX_SUPPORT_BODY_BYTES - overhead;
+  const message = '"'.repeat(Math.floor(room / 2)) + 'a'.repeat(room % 2);
+  const edge = prepareSupportRequest({ ...payload, message }, versions);
+  assert.ok(edge.success);
+  assert.equal(utf8ByteLength(edge.body), MAX_SUPPORT_BODY_BYTES);
+  const over = prepareSupportRequest({ ...payload, message: message + 'a' }, versions);
+  assert.ok(!over.success);
+  assert.equal(over.result.code, 'body_too_large');
 });
 
 test('strict fields, categories, controls and email fail before preparation', () => {

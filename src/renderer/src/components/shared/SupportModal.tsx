@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { ConfirmButton } from './ConfirmAction';
 import { ModalDialog } from './ModalDialog';
-import { X } from 'lucide-react';
+import { submitSupportFeedback } from '../../utils/supportFeedback';
 import {
   MAX_SUPPORT_EMAIL_LENGTH,
-  SUPPORT_EMAIL_RECIPIENT
+  validSupportVersions,
+  type SupportVersions
 } from '../../../../shared/supportFeedback';
 import {
   appendSupportText,
@@ -39,6 +40,7 @@ function titleForMode(mode: SupportModalMode): string {
 export function SupportModal({ mode, open, onClose, opener, textSelections = noTextSelections }: SupportModalProps) {
   const controller = getSupportDraftController(mode);
   const draft = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  const [versions, setVersions] = useState<SupportVersions | null>();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectionNotice, setSelectionNotice] = useState('');
   const [handoff, setHandoff] = useState<SupportHandoffResult | null>(null);
@@ -67,10 +69,21 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
 
   useEffect(() => { setHandoff(null); }, [draft.message, draft.email]);
 
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setVersions(undefined);
+    void window.bugPocket.getSupportVersions().then(value => {
+      if (active) setVersions(validSupportVersions(value) ? value : null);
+    }).catch(() => { if (active) setVersions(null); });
+    return () => { active = false; };
+  }, [open]);
+
   if (!open) return null;
 
   const preview = selectedSupportText(textSelections, selectedIds);
-  const report = supportReportText(draft);
+  const report = supportReportText(draft, versions ?? null);
+  const failed = draft.result?.success === false || versions === null;
   const canCopy = Boolean(draft.message.trim());
   const inputDisabled = draft.isSubmitting || handoffBusy !== null;
 
@@ -83,11 +96,11 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
     setHandoff(null);
     try {
       const result = action === 'copy'
-        ? await copySupportReport(draft, (text) => window.bugPocket.copyText(text))
-        : await requestSupportEmail(() => window.bugPocket.openSupportEmail());
+        ? await copySupportReport(report, window.bugPocket.copyText)
+        : await requestSupportEmail(report, window.bugPocket.openSupportEmail);
       if (version !== handoffVersion.current) return;
       setHandoff(result);
-      if (action === 'copy' && !result.success) {
+      if (!result.success) {
         reportRef.current?.focus();
         reportRef.current?.select();
       }
@@ -105,6 +118,12 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
     messageRef.current?.focus();
   };
 
+  const send = (): void => {
+    if (handoffInFlight.current || !versions || !canCopy || draft.isSubmitting) return;
+    setHandoff(null);
+    void controller.submit(payload => submitSupportFeedback(window.bugPocket.sendFeedback, payload));
+  };
+
   const discard = (): void => {
     if (controller.discard()) onClose();
   };
@@ -117,20 +136,16 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
         onDismiss={closeAndKeepDraft}
         dismissOnBackdrop
         aria-labelledby={`${formId}-title`}
-        aria-describedby={`${formId}-availability`}
+        aria-describedby={formId + "-consent"}
         style={{ maxHeight: '90vh', overflowY: 'auto' }}
       >
         <header>
-          <div>
-            <h2 id={`${formId}-title`}>{titleForMode(draft.category)}</h2>
-            <p>Prepare a text-only support draft. Images cannot be attached.</p>
-          </div>
-          <button className="icon-button" type="button" aria-label="Close and keep support draft" onClick={closeAndKeepDraft}><X size={18} /></button>
+          <h2 id={formId + '-title'}>{titleForMode(draft.category)}</h2>
+          {(draft.message || draft.email) && (
+            <ConfirmButton disabled={inputDisabled} question="Discard this support draft?"
+              confirmLabel="Discard draft" success="Support draft discarded" onConfirm={discard}>Discard draft</ConfirmButton>
+          )}
         </header>
-
-        <p id={`${formId}-availability`}>Copy your reviewed report, then open your email app and paste it. You send the email yourself. The email-app request includes only the recipient and subject, with no body or attachment.</p>
-        <p>Your draft stays in this app window's memory when you close this dialog. Use Discard draft to remove it.</p>
-        {(draft.message || draft.email) && <p>A draft is already in progress. Review it before inserting any more text from this page.</p>}
 
         <label>
           <span>Category</span>
@@ -168,14 +183,14 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
         )}
 
         <label>
-          <span>Final message</span>
+          <span>Message</span>
           <textarea
             ref={messageRef}
             value={draft.message}
             onChange={(event) => controller.update({ message: event.target.value })}
             placeholder="Describe what you want to report."
             disabled={inputDisabled}
-            aria-describedby={`${formId}-limits`}
+            rows={3}
           />
         </label>
 
@@ -183,26 +198,36 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
           <span>Email <em>optional</em></span>
           <input type="email" value={draft.email} maxLength={MAX_SUPPORT_EMAIL_LENGTH} onChange={(event) => controller.update({ email: event.target.value })} placeholder="you@example.com" disabled={inputDisabled} />
         </label>
-        <p id={`${formId}-limits`}>Review the final text and remove confidential information before copying it.</p>
-
         <label>
-          <span>Official report recipient</span>
-          <input type="text" value={SUPPORT_EMAIL_RECIPIENT} readOnly onFocus={(event) => event.currentTarget.select()} />
+          <span>Preview</span>
+          <textarea ref={reportRef} value={report} readOnly rows={6} />
         </label>
-        <label>
-          <span>Exact report preview</span>
-          <textarea ref={reportRef} value={report} readOnly aria-describedby={`${formId}-copy-help`} />
-        </label>
-        <p id={`${formId}-copy-help`}>Copy report copies exactly this preview. If clipboard access fails, select and copy this text manually, then email the official recipient.</p>
-        {handoff && <p className={handoff.success ? 'support-modal-success' : 'support-modal-error'} role={handoff.success ? 'status' : 'alert'}>{handoff.message}</p>}
-        {handoffBusy && <p role="status">{handoffBusy === 'copy' ? 'Copying report…' : 'Requesting email app…'}</p>}
-
+        {versions === undefined && <p role="status">Loading versions…</p>}
+        <p id={formId + '-consent'}>This sends your message to Examen QA. See the <a
+          href="https://bugpocket.app/privacy#contacting-support"
+          onClick={event => {
+            event.preventDefault();
+            void window.bugPocket.openExternalUrl(event.currentTarget.href);
+          }}>privacy policy</a>.</p>
+        {draft.result?.success && (
+          <div role="status">
+            <p className="support-modal-success">Sent. Thanks, we'll reply by email if you left an address.</p>
+            <p>Report ID: {draft.result.report_id}</p>
+          </div>
+        )}
+        {failed && (
+          <div className="support-fallback">
+            <p className="support-modal-error" role="alert">{draft.result?.error ?? 'Could not load versions. Your draft has been kept.'}</p>
+            <button type="button" disabled={inputDisabled || !canCopy} onClick={() => void handoffReport('copy')}>Copy report</button>
+            <button type="button" disabled={inputDisabled || !canCopy} onClick={() => void handoffReport('email')}>Email instead</button>
+          </div>
+        )}
+        {handoff && <p className={handoff.success ? 'support-modal-success' : 'support-modal-error'}
+          role={handoff.success ? 'status' : 'alert'}>{handoff.message}</p>}
         <footer>
-          <ConfirmButton disabled={inputDisabled} question={`Discard the '${titleForMode(mode)}' draft?`}
-            confirmLabel="Discard draft" success="Support draft discarded" onConfirm={discard}>Discard draft</ConfirmButton>
-          <button type="button" onClick={closeAndKeepDraft}>Close and keep draft</button>
-          <button className="primary" type="button" disabled={inputDisabled || !canCopy} onClick={() => void handoffReport('copy')}>Copy report</button>
-          <button type="button" disabled={inputDisabled} onClick={() => void handoffReport('email')}>Open email app</button>
+          <button type="button" onClick={closeAndKeepDraft}>{draft.result?.success ? 'Close' : 'Cancel'}</button>
+          <button className="primary" type="button" disabled={inputDisabled || !canCopy || !versions}
+            onClick={send}>{draft.isSubmitting ? 'Sending…' : 'Send'}</button>
         </footer>
       </ModalDialog>
   );

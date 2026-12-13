@@ -475,7 +475,7 @@ export interface AiIssueProcessResult {
 }
 /** A composer request is never evidence that an email was sent or delivered. */
 export type SupportEmailResult =
-  | { requested: true }
+  | { requested: true; copied: boolean }
   | { requested: false; error: string };
 
 export interface FeedbackPayload {

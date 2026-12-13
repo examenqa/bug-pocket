@@ -4,9 +4,11 @@ const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { spawnSync } = require('node:child_process');
+const support = process.argv.includes('--support');
+const entry = support ? 'src/renderer/src/components/shared/supportModal.renderer-test.tsx' : 'src/renderer/src/hooks/aiLifecycle.renderer-test.tsx';
 const directory = mkdtempSync(join(tmpdir(), 'bug-pocket-renderer-ai-'));
 try {
-  buildSync({ entryPoints: ['src/renderer/src/hooks/aiLifecycle.renderer-test.tsx'], bundle: true, outfile: join(directory, 'test.js'), platform: 'browser', define: { 'process.env.NODE_ENV': '"development"' } });
+  buildSync({ entryPoints: [entry], bundle: true, outfile: join(directory, 'test.js'), platform: 'browser', define: { 'process.env.NODE_ENV': '"development"' } });
   const stylesheet = pathToFileURL(resolve('src/renderer/src/styles.css')).href;
   writeFileSync(join(directory, 'test.html'), `<!doctype html><html><head><link rel="stylesheet" href="${stylesheet}"></head><body><script src="test.js"></script></body></html>`);
   writeFileSync(join(directory, 'keys.cjs'), `
@@ -32,7 +34,7 @@ try {
       await window.loadFile(require('node:path').join(__dirname, 'test.html'));
       const deadline = Date.now() + 45000;
       while (Date.now() < deadline) {
-        const result = await window.webContents.executeJavaScript('window.aiLifecycleResult');
+        const result = await window.webContents.executeJavaScript('window.${support ? 'supportModalResult' : 'aiLifecycleResult'}');
         if (result) {
           result.passed.forEach(name => console.log('PASS ' + name));
           if (result.error) console.error(result.error);
@@ -40,7 +42,7 @@ try {
         }
         await new Promise(resolve => setTimeout(resolve, 50));
       }
-      console.error('AI renderer test timed out'); app.exit(1);
+      console.error('Renderer test timed out'); app.exit(1);
     }).catch(error => { console.error(error); app.exit(1); });
   `);
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;

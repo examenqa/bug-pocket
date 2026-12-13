@@ -1,3 +1,4 @@
+import type { SupportFeedbackResult, SupportVersions } from '../shared/supportFeedback';
 import { friendlyError, safeNotice } from '../shared/userErrors';
 import { contextBridge, ipcRenderer } from 'electron';
 import type { ScreenshotAction, ScreenshotTarget, ToastVariant, AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, AiTriageApproval, AiTriageTarget, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SupportEmailResult, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
@@ -123,8 +124,9 @@ const api = {
   openExternalUrl: (url: string) => invoke('shell:openExternal', url),
   hasFfmpegSource: (): Promise<boolean> => invoke('help:hasFfmpegSource'),
   copyFfmpegSource: (): Promise<string | null> => invoke('help:copyFfmpegSource'),
-  sendFeedback: (payload: FeedbackPayload) => invoke('support:sendFeedback', payload),
-  openSupportEmail: (): Promise<SupportEmailResult> => invoke('support:openEmail'),
+  getSupportVersions: (): Promise<SupportVersions> => invoke('support:getVersions'),
+  sendFeedback: (payload: FeedbackPayload): Promise<SupportFeedbackResult> => invoke('support:sendFeedback', payload),
+  openSupportEmail: (report: string): Promise<SupportEmailResult> => invoke('support:openEmail', report),
   setDetailsDirty: (dirty: boolean) => invoke('details:setDirty', dirty),
   detailsFlushComplete: (requestId: string, success: boolean) => invoke('details:flushComplete', requestId, success),
   startScreenshotCapture: (bugId?: number) => invoke('screenshot:start', bugId, captureContext),

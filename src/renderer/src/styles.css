@@ -5612,8 +5612,8 @@ dialog[aria-modal="true"] :focus-visible {
 
 .support-modal {
   display: grid;
-  gap: 14px;
-  width: min(460px, calc(100vw - 44px));
+  gap: 10px;
+  width: min(510px, calc(100vw - 44px));
   border: 1px solid rgba(184, 214, 246, 0.92);
   border-radius: 10px;
   background: linear-gradient(180deg, #ffffff, #f3f9ff);
@@ -5635,8 +5635,21 @@ dialog[aria-modal="true"] :focus-visible {
   font-size: 18px;
 }
 
-.support-modal footer {
+.support-modal footer,
+.support-fallback {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.support-fallback p {
+  flex-basis: 100%;
+}
+
+.support-modal a {
+  color: var(--pocket-blue-dark);
+  text-decoration: underline;
 }
 
 .support-modal p {
@@ -5663,7 +5676,8 @@ dialog[aria-modal="true"] :focus-visible {
 }
 
 .support-modal textarea {
-  min-height: 130px;
+  min-height: 76px;
+  width: 100%;
   resize: vertical;
 }
 

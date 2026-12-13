@@ -3,6 +3,7 @@ import {
   safeSupportFeedbackResult,
   SUPPORT_EMAIL_RECIPIENT,
   supportFailure,
+  type SupportVersions,
   type SupportFeedbackResult
 } from '../../../shared/supportFeedback';
 
@@ -35,18 +36,25 @@ export interface SupportHandoffResult {
   message: string;
 }
 
-/** Exactly the visible category, edited message and optional contact; never report metadata. */
-export function supportReportText(draft: Pick<SupportDraftSnapshot, 'category' | 'message' | 'email'>): string {
-  return `Category: ${supportCategoryLabels[draft.category]}\n\nMessage:\n${draft.message}`
-    + (draft.email.trim() ? `\n\nContact email: ${draft.email}` : '');
+type ReportDraft = Pick<SupportDraftSnapshot, 'category' | 'message' | 'email'>;
+
+export function supportReportText(draft: ReportDraft, versions: SupportVersions | null): string {
+  const email = draft.email.trim();
+  return [
+    'Category: ' + supportCategoryLabels[draft.category],
+    ...(email ? ['Reply email: ' + email] : []),
+    ...(versions ? ['Bug Pocket: ' + versions.app_version + ' · Windows: ' + versions.windows_version] : []),
+    '',
+    draft.message.trim()
+  ].join('\n');
 }
 
 export async function copySupportReport(
-  draft: Pick<SupportDraftSnapshot, 'category' | 'message' | 'email'>,
+  report: string,
   copyText: (text: string) => Promise<unknown>
 ): Promise<SupportHandoffResult> {
   try {
-    await copyText(supportReportText(draft));
+    await copyText(report);
     return { success: true, message: 'Report copied. Paste it into your email app and send it yourself.' };
   } catch {
     return {
@@ -56,13 +64,16 @@ export async function copySupportReport(
   }
 }
 
-export async function requestSupportEmail(requestComposer: () => Promise<unknown>): Promise<SupportHandoffResult> {
+export async function requestSupportEmail(report: string, requestComposer: (text: string) => Promise<unknown>): Promise<SupportHandoffResult> {
   try {
-    const result = await requestComposer();
-    if (result && typeof result === 'object' && 'requested' in result && result.requested === true) {
+    const result = await requestComposer(report);
+    if (result && typeof result === 'object' && 'requested' in result && result.requested === true
+      && 'copied' in result && typeof result.copied === 'boolean') {
       return {
         success: true,
-        message: 'Email-app request made. If a composer appears, paste the copied report and send it yourself. Sending, delivery and review are not confirmed.'
+        message: result.copied
+          ? 'Report copied. Paste it into your email app, review it and send it yourself.'
+          : 'Check the draft in your email app and send it yourself.'
       };
     }
   } catch {

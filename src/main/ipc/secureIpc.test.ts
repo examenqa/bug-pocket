@@ -21,12 +21,17 @@ test('image actions accept scoped attachments and PNG overlays but never paths, 
 });
 
 test('support IPC shares category, UTF-8, escaping and explicit image restrictions', () => {
+  const versions = createIpcArgumentValidators()['support:getVersions'];
+  assert.doesNotThrow(() => versions([]));
+  assert.throws(() => versions(['fake']), TypeError);
   const validate = createIpcArgumentValidators()['support:sendFeedback'];
   for (const value of [payload, { ...payload, type: 'Feature' }, { ...payload, report_kind: 'ai_output' }]) {
     assert.doesNotThrow(() => validate([value]));
   }
   for (const value of [
     { ...payload, report_kind: 'unexpected' },
+    { ...payload, app_version: '1.2.3' },
+    { ...payload, windows_version: '10.0.1' },
     { ...payload, type: 'Feature', report_kind: 'ai_output' },
     { ...payload, message: '🚀'.repeat(2501) },
     { ...payload, message: '"'.repeat(9000) },

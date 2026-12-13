@@ -420,7 +420,8 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   validators['help:hasFfmpegSource'] = args();
   validators['help:copyFfmpegSource'] = args();
   validators['support:sendFeedback'] = args(feedbackPayload);
-  validators['support:openEmail'] = args();
+  validators['support:getVersions'] = args();
+  validators['support:openEmail'] = args(nonEmptyString());
   validators['details:flushComplete'] = args(nonEmptyString(128), booleanValue);
   for (const channel of ['capture:listPending','capture:discardPending','window:hideQuickCapture','quickScreenshot:getPending','quickScreenshot:discardPending']) {
     validators[channel] = args(nullable(captureContext));
