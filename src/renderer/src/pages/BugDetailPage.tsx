@@ -387,8 +387,11 @@ export function BugDetailsView({
               <div className="ai-original-actions">
                 <button type="button" onClick={() => void copyOriginal()}><Copy size={15} /> Copy</button>
                 {!developerReadOnly && <ConfirmButton disabled={triaging}
-                  question={previouslyTriaged ? 'Restore the saved Bug Note?' : 'Restore the original Bug Note?'}
-                  details="This replaces only the current Bug Note." confirmLabel={restoreLabel}
+                  question={previouslyTriaged ? 'Restore the earlier Bug Note?' : 'Restore your original Bug Note?'}
+                  details="Only Bug Note is replaced. Steps to Reproduce, Expected Result and Actual Result stay as they are."
+                  warning="The current Bug Note can't be recovered afterwards."
+                  hint="To undo everything AI changed, use Revert AI changes instead."
+                  confirmLabel="Restore Bug Note"
                   success={previouslyTriaged ? 'Saved note restored.' : 'Original note restored.'}
                   onConfirm={() => restoreOriginal(original, true)}>{restoreLabel}</ConfirmButton>}
               </div>

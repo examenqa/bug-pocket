@@ -49,6 +49,23 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
   let clock: ReturnType<typeof installFakeClock> | undefined;
   const aborted: string[] = [];
   window.bugPocket.cancelAiRequest = async id => { aborted.push(id); };
+  function checkRestoreDialog(title: string) {
+    const dialog = document.querySelector<HTMLDialogElement>('.confirm-dialog:modal')!;
+    const heading = dialog.querySelector('h2')!;
+    const [body, hint] = dialog.querySelectorAll('p');
+    check(heading.textContent === title, 'Restore identifies the correct snapshot');
+    check(body.textContent === "Only Bug Note is replaced. Steps to Reproduce, Expected Result and Actual Result stay as they are. The current Bug Note can't be recovered afterwards.",
+      'Restore explains exactly what changes and what cannot be recovered');
+    check(hint?.textContent === 'To undo everything AI changed, use Revert AI changes instead.' &&
+      getComputedStyle(hint).color !== getComputedStyle(body).color, 'Full revert is a secondary option');
+    const description = document.getElementById(dialog.getAttribute('aria-describedby')!)!;
+    check(description.contains(body) && description.contains(hint), 'Both lines describe the dialog');
+    check(dialog.querySelector('.confirm-submit')?.textContent === 'Restore Bug Note', 'Restore button names the field');
+    check(document.activeElement === button('Cancel'), 'Restore focuses Cancel first');
+    const icon = dialog.querySelector('.confirm-icon')!;
+    check(Math.abs(icon.getBoundingClientRect().top - heading.getBoundingClientRect().top) < 1,
+      'Warning icon aligns with the first line of the title');
+  }
   async function enterCorrection() {
     await act(async () => button('Refine AI Draft').click());
     const correction = container.querySelector<HTMLTextAreaElement>('.ai-refinement-box textarea')!;
@@ -208,7 +225,7 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     check(fields.every((field, i) => field.value === afterFirst[i]) && !button('Refine AI Draft').disabled,
       'Undo restores the run, including all five fields and the previous triage state');
     await act(async () => button('Restore original').click());
-    check(document.activeElement === button('Cancel'), 'Restore focuses Cancel first');
+    checkRestoreDialog('Restore your original Bug Note?');
     await act(async () => button('Cancel').click());
     check(fields[1].value === afterFirst[1], 'Cancelling note restoration is safe');
     await act(async () => button('Restore original').click());
@@ -236,6 +253,7 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     check(legacy.textContent?.includes(legacyNotice) && legacy.querySelector('p')?.textContent === bug.note,
       'The legacy notice explains why the saved text may already be AI-written');
     await act(async () => button('Restore saved note').click());
+    checkRestoreDialog('Restore the earlier Bug Note?');
     await act(async () => document.querySelector<HTMLButtonElement>('.confirm-submit')!.click());
     const legacyFields = container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.ai-draft-field');
     check(legacyFields[1].value === bug.note && legacyFields[0].value === refined.title, 'Legacy restore changes the note only');

@@ -6026,10 +6026,21 @@ dialog[aria-modal="true"] :focus-visible {
 
 .confirm-dialog h2 {
   color: #8f1d13;
+  line-height: 26px;
 }
 
 .confirm-icon {
+  align-self: start;
   color: #b42318;
+}
+
+.confirm-dialog p:has(+ .confirm-hint) {
+  color: var(--ink);
+}
+
+.confirm-dialog .confirm-hint {
+  margin-top: 8px;
+  color: var(--muted);
 }
 
 .confirm-actions {
