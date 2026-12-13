@@ -311,6 +311,12 @@ export async function verifyLocalUI() {
   try {
     await open('/dashboard', 'button[aria-label="Open report BUG-1: Checkout. Severity High"]');
     if (document.querySelectorAll('.state-stack svg').length !== 1) throw new Error('Expected only the severity icon');
+    await click('.state-tab:nth-child(2)', '.clear-filters');
+    const toggle = host.querySelector('.filter-toggle')!.getBoundingClientRect();
+    const clear = host.querySelector('.clear-filters')!.getBoundingClientRect();
+    if (clear.top !== toggle.top || clear.height !== toggle.height) throw new Error('Clear filters must align with Filters');
+    await click('.clear-filters', '.state-tab:first-child.active');
+    if (host.querySelector('.clear-filters')) throw new Error('Clear filters must clear the selection');
     await click('.filter-toggle', '.filter-panel-shell.open');
     if (getActiveFilterChips({ syncStatus: 'Sync Pending' }, settings).length) throw new Error('Unexpected sync chip');
     await click('.support-nav', '#help-backup-note');

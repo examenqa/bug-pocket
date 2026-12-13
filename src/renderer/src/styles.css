@@ -1075,8 +1075,8 @@ h2 {
 
 .filter-commandbar {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) auto auto;
-  align-items: end;
+  grid-template-columns: minmax(260px, 1fr) auto;
+  align-items: center;
   gap: 10px;
 }
 
@@ -1145,10 +1145,31 @@ label {
   font-weight: 800;
 }
 
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .clear-filters {
-  align-self: center;
-  margin: 0;
+  padding: 0 9px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--pocket-blue);
+  box-shadow: none;
+  font-size: 13px;
   white-space: nowrap;
+}
+
+.clear-filters:hover {
+  border-color: transparent;
+  background: var(--pocket-blue-soft);
+  text-decoration: underline;
+}
+
+.clear-filters:focus-visible {
+  outline: 2px solid var(--pocket-blue);
+  outline-offset: 2px;
 }
 
 .active-filter-row {

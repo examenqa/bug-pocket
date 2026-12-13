@@ -80,10 +80,12 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
             <Search size={16} />
             <input placeholder="Search note, title, or tags" value={filters.search ?? ''} onChange={(event) => setFilters({ ...filters, search: event.target.value })} />
           </label>
-          <button className="filter-toggle" aria-expanded={filtersOpen} aria-controls="dashboard-filters" onClick={() => setFiltersOpen((open) => !open)}>
-            <Filter size={16} /> Filters {activeFilterChips.length ? <span>{activeFilterChips.length}</span> : null}
-          </button>
-          {activeFilterChips.length > 0 && <button className="text-button clear-filters" onClick={clearFilters}>Clear filters</button>}
+          <div className="filter-actions">
+            <button className="filter-toggle" aria-expanded={filtersOpen} aria-controls="dashboard-filters" onClick={() => setFiltersOpen((open) => !open)}>
+              <Filter size={16} /> Filters {activeFilterChips.length ? <span>{activeFilterChips.length}</span> : null}
+            </button>
+            {activeFilterChips.length > 0 && <button type="button" className="clear-filters" onClick={clearFilters}>Clear filters</button>}
+          </div>
         </div>
         {activeFilterChips.length > 0 && (
           <div className="active-filter-row" aria-label="Active filters">
