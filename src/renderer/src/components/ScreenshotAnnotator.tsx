@@ -1,4 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { ConfirmButton } from './shared/ConfirmAction';
 import { ScreenshotViewport } from './ScreenshotViewport';
 import { useScreenshotActions } from '../hooks/useScreenshotActions';
 import { UserError, friendlyError } from '../../../shared/userErrors';
@@ -16,6 +18,7 @@ interface ScreenshotAnnotatorProps {
   showSaveButton?: boolean;
   versionHistory?: Attachment[];
   versionPreviews?: Record<number, string>;
+  onDeleteEdit?: (id: number) => Promise<void>;
   onSelectVersion?: (attachment: Attachment) => void;
   onSave: (dataUrl: string) => Promise<void>;
 }
@@ -42,7 +45,7 @@ function annotationColor(): string {
 const strokeShadow = 'rgba(6, 27, 66, 0.18)';
 
 export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, ScreenshotAnnotatorProps>(function ScreenshotAnnotator(
-  { activeAttachmentId, reportTarget, imageDataUrl, fileName, saveLabel = 'Save annotated copy', showSaveButton = true, versionHistory = [], versionPreviews = {}, onSelectVersion, onSave },
+  { activeAttachmentId, reportTarget, imageDataUrl, fileName, saveLabel = 'Save annotated copy', showSaveButton = true, versionHistory = [], versionPreviews = {}, onSelectVersion, onDeleteEdit, onSave },
   ref
 ) {
   const showToast = useToast();
@@ -466,20 +469,36 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
             <span>{versionHistory.length} versions</span>
           </div>
           <div className="annotator-version-strip">
-            {versionHistory.map((attachment, index) => (
-              <button
-                className={attachment.id === activeAttachmentId ? 'active' : ''}
-                key={attachment.id}
-                {...(reportTarget && versionPreviews[attachment.id]?.startsWith('data:image/png;')
-                  ? actions.bind(() => ({ ...reportTarget, png: versionPreviews[attachment.id] }))
-                  : {})}
-                onClick={() => onSelectVersion?.(attachment)}
-                type="button"
-              >
-                {versionPreviews[attachment.id] ? <img src={versionPreviews[attachment.id]} alt={`Version ${index + 1}`} /> : <span>{index + 1}</span>}
-                <small>{index === 0 ? 'Original' : `Edit ${index}`}</small>
-              </button>
-            ))}
+            {versionHistory.map((attachment, index) => {
+              const label = index === 0 ? 'Original' : `Edit ${index}`;
+              const originalHint = 'Remove the whole screenshot from the gallery instead';
+              return (
+                <div className="annotator-version" key={attachment.id}>
+                  <button
+                    className={attachment.id === activeAttachmentId ? 'version-preview active' : 'version-preview'}
+                    {...(reportTarget && versionPreviews[attachment.id]?.startsWith('data:image/png;')
+                      ? actions.bind(() => ({ ...reportTarget, png: versionPreviews[attachment.id] }))
+                      : {})}
+                    aria-pressed={attachment.id === activeAttachmentId}
+                    onClick={() => onSelectVersion?.(attachment)}
+                    type="button"
+                  >
+                    {versionPreviews[attachment.id] && <img src={versionPreviews[attachment.id]} alt="" />}
+                    <small>{label}</small>
+                  </button>
+                  {onDeleteEdit && (index === 0 ? (
+                    <span title={originalHint}>
+                      <button type="button" className="version-delete" disabled aria-label="Delete Original"
+                        aria-description={originalHint} title={originalHint}><Trash2 size={14} /></button>
+                    </span>
+                  ) : (
+                    <ConfirmButton className="version-delete" disabled={saving} title={`Delete ${label}`} aria-label={`Delete ${label}`}
+                      question={`Delete ${label}?`} details="The other versions stay." confirmLabel={`Delete ${label}`}
+                      success={`${label} deleted`} onConfirm={() => onDeleteEdit(attachment.id)}><Trash2 size={14} /></ConfirmButton>
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

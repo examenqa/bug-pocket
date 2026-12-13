@@ -110,7 +110,8 @@ const api = {
   createQuickBug: (input: QuickBugInput) => invoke('bugs:createQuick', input),
   updateBug: (id: number, input: BugUpdateInput) => invoke('bugs:update', id, input),
   deleteBug: (id: number) => invoke('bugs:delete', id),
-  deleteAttachment: (id: number) => invoke('attachments:delete', id),
+  deleteAttachment: (id: number, scope: 'screenshot' | 'edit', bugId: number, workspaceId: string | null) =>
+    invoke('attachments:delete', id, scope, bugId, workspaceId),
   screenshotAction: (action: ScreenshotAction, target: ScreenshotTarget): Promise<'copied' | 'saved' | null> =>
     invoke('attachments:imageAction', action, target, 'attachmentId' in target ? null : captureContext),
   downloadAttachment: (id: number) => invoke('attachments:download', id),

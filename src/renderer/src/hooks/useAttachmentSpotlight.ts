@@ -14,7 +14,7 @@ type History = Awaited<ReturnType<typeof loadAttachmentLineage>> & { id: number 
 
 export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpotlightOptions) {
   const showToast = useToast();
-  const [attachmentPreviews, setAttachmentPreviews] = useState<Record<number, string>>({});
+  const [previews, setAttachmentPreviews] = useState<Record<number, string>>({});
   const [selection, setSelection] = useState<{ id: number; index: number }>();
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<History>();
@@ -22,11 +22,14 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
   const attachments = bug?.attachments ?? [];
   // Keep the same image if the list changes. After removal, prefer the next
   // image at that position, falling back to the previous one at the end.
-  const match = attachments.findIndex(item => item.id === selection?.id);
+  const match = attachments.findIndex(item => (item.original_id ?? item.id) === selection?.id);
   const index = match >= 0 ? match : Math.max(0, Math.min(selection?.index ?? 0, attachments.length - 1));
   const selected = attachments[index];
+  // When a deletion exposes an earlier edit, reuse its loaded image so the
+  // preview button stays mounted and can regain focus when the viewer closes.
+  const attachmentPreviews = history ? { ...history.lineagePreviews, ...previews } : previews;
   const activeHistory = history?.id === selected?.id ? history : undefined;
-  const current = activeHistory && version ? version : selected;
+  const current = activeHistory?.lineage.find(item => item.id === version?.id) ?? selected;
   const preview = current && (activeHistory?.lineagePreviews[current.id] ?? attachmentPreviews[current.id]);
 
   useEffect(() => {
@@ -59,14 +62,17 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
   }, [bugId, attachmentKey]);
 
   const id = selected?.id;
+  const originalId = selected?.original_id ?? id;
   useEffect(() => {
-    if (id) setSelection({ id, index });
+    if (originalId) setSelection({ id: originalId, index });
     else setOpen(false);
-  }, [id, index]);
+  }, [originalId, index]);
 
   useEffect(() => {
-    setHistory(undefined);
-    if (!open || !id) return;
+    if (!open || !id) {
+      setHistory(undefined);
+      return;
+    }
     let cancelled = false;
     void loadAttachmentLineage(id, attachmentPreviews[id]).then(data => {
       if (!cancelled) setHistory({ id, ...data });
@@ -74,11 +80,11 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
       if (!cancelled) showToast(friendlyError(error), 'error');
     });
     return () => { cancelled = true; };
-  }, [open, id, showToast]);
+  }, [open, id, selected?.version_count, showToast]);
 
   function select(next: number) {
     if (!attachments[next] || next === index) return;
-    setSelection({ id: attachments[next].id, index: next });
+    setSelection({ id: attachments[next].original_id ?? attachments[next].id, index: next });
     setVersion(undefined);
   }
 
@@ -89,7 +95,6 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
     if (!updated) return;
     setBug(previous => previous?.id === updated.id ? { ...previous, attachments: updated.attachments } : previous);
     setAttachmentPreviews(previous => ({ ...previous, [created.id]: dataUrl }));
-    setSelection(previous => previous && previous.id !== selected.id ? previous : { id: created.id, index });
     setVersion(undefined);
   }
 

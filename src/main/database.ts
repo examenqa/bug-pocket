@@ -3659,9 +3659,9 @@ Attachments:
             CASE
               WHEN attachments.id IS NOT NULL
                 AND NOT EXISTS (
-                  SELECT 1 FROM attachments child
-                  WHERE child.parent_id = attachments.id
-                    AND child.bug_id = attachments.bug_id
+                  SELECT 1 FROM attachments parent
+                  WHERE parent.id = attachments.parent_id
+                    AND parent.bug_id = attachments.bug_id
                 )
               THEN 1
             END
@@ -3702,31 +3702,16 @@ Attachments:
       )
       .get(id) as Bug | undefined;
     if (!bug) return null;
-    const attachments = dataDb
-      .prepare(
-        `SELECT attachments.*, ${attachmentFileNameSql}
-         FROM attachments
-         WHERE bug_id = ?
-           AND NOT EXISTS (
-             SELECT 1 FROM attachments child
-             WHERE child.parent_id = attachments.id
-               AND child.bug_id = attachments.bug_id
-           )
-         ORDER BY created_at DESC, id DESC`
-      )
-      .all(id) as Attachment[];
-    for (const attachment of attachments) {
-      if (attachment.source_type !== 'annotation') continue;
-      const seen = new Set<number>();
-      let original = attachment;
-      while (original.parent_id && !seen.has(original.id)) {
-        seen.add(original.id);
-        const parent = this.getAttachment(original.parent_id);
-        if (!parent || parent.bug_id !== id) break;
-        original = parent;
-      }
-      attachment.capture_source = original.source_type;
-    }
+    const attachments = this.screenshotHistories(id).map(versions => {
+      const original = versions[0];
+      return {
+        ...versions[versions.length - 1],
+        original_id: original.id,
+        capture_source: original.source_type,
+        captured_at: original.created_at,
+        version_count: versions.length
+      };
+    }).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
     const original = dataDb.prepare(`
       SELECT captured_at, ai_triaged, title, note, steps_to_reproduce, expected_result, actual_result
       FROM bug_ai_originals WHERE bug_id = ?
@@ -3748,32 +3733,37 @@ Attachments:
     return this.resolveAttachmentPath(image.content_hash, image.file_extension);
   }
 
-  getAttachmentLineage(id: number): Attachment[] {
-    const seen = new Set<number>();
-    let current = this.getAttachment(id);
-    let root = current;
-    while (current && !seen.has(current.id)) {
-      seen.add(current.id);
-      root = current;
-      current = current.parent_id ? this.getAttachment(current.parent_id) : null;
+  // A new edit can be made from any version. Group even branched histories by
+  // their original, and never follow a parent outside this report.
+  private screenshotHistories(bugId: number): Attachment[][] {
+    const rows = this.workspaceDataDb().prepare(`
+      SELECT attachments.*, ${attachmentFileNameSql} FROM attachments
+      WHERE bug_id = ? ORDER BY created_at, id
+    `).all(bugId) as Attachment[];
+    const byId = new Map(rows.map(row => [row.id, row]));
+    const histories = new Map<number, Attachment[]>();
+    const originals = new Map<number, Attachment>();
+    for (const row of rows) {
+      let root = row;
+      const path = new Set<number>();
+      while (root.parent_id && byId.has(root.parent_id)) {
+        if (path.has(root.id)) throw new UserError('ORIGINAL_MISSING');
+        path.add(root.id);
+        const known = originals.get(root.id);
+        if (known) { root = known; break; }
+        root = byId.get(root.parent_id)!;
+      }
+      for (const id of path) originals.set(id, root);
+      if (!histories.has(root.id)) histories.set(root.id, [root]);
+      if (row.id !== root.id) histories.get(root.id)!.push(row);
     }
-    if (!root) return [];
-    const dataDb = this.workspaceDataDb();
-    return dataDb
-      .prepare(
-        `WITH RECURSIVE attachment_tree(id) AS (
-           SELECT ?
-           UNION ALL
-           SELECT child.id
-           FROM attachments child
-           INNER JOIN attachment_tree tree ON child.parent_id = tree.id
-         )
-         SELECT attachments.*, ${attachmentFileNameSql}
-         FROM attachments
-         INNER JOIN attachment_tree tree ON tree.id = attachments.id
-         ORDER BY attachments.created_at, attachments.id`
-      )
-      .all(root.id) as Attachment[];
+    return [...histories.values()];
+  }
+
+  getAttachmentLineage(id: number): Attachment[] {
+    const item = this.getAttachment(id);
+    if (!item?.bug_id) return item ? [item] : [];
+    return this.screenshotHistories(item.bug_id).find(rows => rows.some(row => row.id === id)) ?? [];
   }
 
   private nextIssueIdentity(applicationId: TaxonomyId | null): {
@@ -4042,24 +4032,39 @@ Attachments:
     return this.getBug(bugId) as BugDetails;
   }
 
-  deleteAttachment(attachmentId: number): void {
+  deleteAttachment(attachmentId: number, scope: 'screenshot' | 'edit' = 'screenshot'): void {
     const dataDb = this.workspaceDataDb();
-    const attachment = dataDb.prepare('SELECT * FROM attachments WHERE id = ?').get(attachmentId) as
-      | { bug_id: number | null; content_hash: string | null; file_extension: string }
-      | undefined;
-    if (!attachment) return;
-    const deletedPayload = this.attachmentPayload(attachmentId);
-    const tx = dataDb.transaction(() => {
-      this.enqueueAttachmentSyncEvent(attachmentId, 'DELETE', deletedPayload);
-      dataDb.prepare('DELETE FROM attachment_download_queue WHERE attachment_id = ?').run(attachmentId);
-      dataDb.prepare('DELETE FROM attachments WHERE id = ?').run(attachmentId);
-      if (attachment.bug_id) {
-        dataDb.prepare('UPDATE bugs SET sync_status = ?, updated_at = ? WHERE id = ?').run(this.pendingSyncStatusForBugId(attachment.bug_id), now(), attachment.bug_id);
-        this.enqueueBugSyncEvent(attachment.bug_id, 'UPDATE');
+    const removed = dataDb.transaction(() => {
+      const versions = this.getAttachmentLineage(attachmentId);
+      const target = versions.find(item => item.id === attachmentId);
+      if (!target) return [];
+      const stamp = now();
+      if (scope === 'edit') {
+        if (target === versions[0] || !target.parent_id) throw new UserError('DELETE_ORIGINAL');
+        // Reconnect every child before ON DELETE SET NULL could turn it into
+        // a separate screenshot. The PNG for each edit is self-contained.
+        for (const child of versions.filter(item => item.parent_id === target.id)) {
+          dataDb.prepare('UPDATE attachments SET parent_id = ?, updated_at = ? WHERE id = ?')
+            .run(target.parent_id, stamp, child.id);
+          this.enqueueAttachmentSyncEvent(child.id, 'UPDATE');
+        }
       }
-    });
-    tx();
-    this.deleteAttachmentBlobIfUnused(attachment.content_hash, attachment.file_extension);
+      const rows = scope === 'edit' ? [target] : versions.reverse();
+      for (const row of rows) this.enqueueAttachmentSyncEvent(row.id, 'DELETE');
+      const clearQueue = dataDb.prepare('DELETE FROM attachment_download_queue WHERE attachment_id = ?');
+      const remove = dataDb.prepare('DELETE FROM attachments WHERE id = ?');
+      for (const row of rows) {
+        clearQueue.run(row.id);
+        remove.run(row.id);
+      }
+      if (target.bug_id) {
+        dataDb.prepare('UPDATE bugs SET sync_status = ?, updated_at = ? WHERE id = ?')
+          .run(this.pendingSyncStatusForBugId(target.bug_id), stamp, target.bug_id);
+        this.enqueueBugSyncEvent(target.bug_id, 'UPDATE');
+      }
+      return rows;
+    })();
+    for (const row of removed) this.deleteAttachmentBlobIfUnused(row.content_hash, row.file_extension);
   }
 
   pruneStaleAttachments(): number {

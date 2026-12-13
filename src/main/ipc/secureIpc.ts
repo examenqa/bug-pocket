@@ -403,7 +403,8 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   validators['bugs:createQuick'] = args(quickBugInput);
   validators['bugs:update'] = args(positiveInteger, bugUpdateInput);
   validators['bugs:delete'] = args(positiveInteger);
-  for (const channel of ['attachments:delete', 'attachments:download', 'attachments:previewDataUrl', 'attachments:lineage']) {
+  validators['attachments:delete'] = args(positiveInteger, enumeration(['screenshot', 'edit']), positiveInteger, nullable(nonEmptyString(128)));
+  for (const channel of ['attachments:download', 'attachments:previewDataUrl', 'attachments:lineage']) {
     validators[channel] = args(positiveInteger);
   }
   validators['attachments:imageAction'] = args(

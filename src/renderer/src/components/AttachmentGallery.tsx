@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, Download, Trash2, X } from 'lucide-react';
-import { screenshotLabel } from '../../../shared/attachmentNames';
+import { removalQuestion, screenshotLabel } from '../../../shared/attachmentNames';
 import { friendlyError } from '../../../shared/userErrors';
 import type { useAttachmentSpotlight } from '../hooks/useAttachmentSpotlight';
 import { useScreenshotActions } from '../hooks/useScreenshotActions';
@@ -16,7 +16,7 @@ interface Props {
   title: string;
   reportId: string;
   readOnly: boolean;
-  onRemove(id: number): Promise<void>;
+  onRemove(id: number, scope: 'screenshot' | 'edit'): Promise<void>;
 }
 
 export function AttachmentGallery({ gallery, workspaceId, title, reportId, readOnly, onRemove }: Props) {
@@ -53,6 +53,7 @@ export function AttachmentGallery({ gallery, workspaceId, title, reportId, readO
   const dataUrl = attachmentPreviews[selected.id];
 
   function navigate(event: KeyboardEvent<HTMLElement>) {
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || count < 2) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const next = index + (event.key === 'ArrowLeft' ? -1 : 1);
@@ -113,8 +114,8 @@ export function AttachmentGallery({ gallery, workspaceId, title, reportId, readO
             <button type="button" className="icon-button" title="Download screenshot" aria-label="Download screenshot"
               onClick={() => void download()}><Download size={15} /></button>
             {!readOnly && <ConfirmButton className="icon-button danger" title="Remove attachment"
-              question={`Remove Screenshot ${index + 1} from ${reportId}?`}
-              confirmLabel="Remove screenshot" success="Screenshot removed" onConfirm={() => onRemove(selected.id)}>
+              question={removalQuestion(selected, reportId)}
+              confirmLabel="Remove screenshot" success="Screenshot removed" onConfirm={() => onRemove(selected.id, 'screenshot')}>
               <Trash2 size={15} /></ConfirmButton>}
           </span>
         </figcaption>
@@ -139,6 +140,7 @@ export function AttachmentGallery({ gallery, workspaceId, title, reportId, readO
             ) : (
               <ScreenshotAnnotator key={current.id} reportTarget={target} activeAttachmentId={current.id}
                 imageDataUrl={preview} fileName={name} versionHistory={history?.lineage}
+                onDeleteEdit={id => onRemove(id, 'edit')}
                 versionPreviews={history?.lineagePreviews} onSelectVersion={gallery.selectVersion} onSave={gallery.saveAnnotation} />
             )}
           </div>

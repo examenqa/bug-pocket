@@ -44,6 +44,7 @@ export const messages = {
   FIXED_STATUS: "Statuses are fixed. Choose Draft, Reported or Discarded.",
   TEMPLATE_REQUIRED: "Enter a template name and template text.",
   SCREENSHOT_MISSING: "This screenshot is unavailable. Reopen the report or attach it again.",
+  DELETE_ORIGINAL: "Remove the whole screenshot from the gallery instead.",
   ORIGINAL_MISSING: "The original screenshot is unavailable. Reopen the report and select another screenshot.",
   UNSAVED_ATTACHMENT: "Save the report before annotating its screenshots.",
   STALE_CAPTURE: "This capture belongs to an older draft or another database. Reopen Quick Capture to continue.",

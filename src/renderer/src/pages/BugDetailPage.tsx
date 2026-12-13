@@ -232,9 +232,9 @@ export function BugDetailsView({
     if (developerReadOnly) return;
     await window.bugPocket.startScreenshotCapture(bug.id);
   };
-  const removeAttachment = async (attachmentId: number): Promise<void> => {
+  const removeAttachment = async (attachmentId: number, scope: 'screenshot' | 'edit'): Promise<void> => {
     if (developerReadOnly) return;
-    await window.bugPocket.deleteAttachment(attachmentId);
+    await window.bugPocket.deleteAttachment(attachmentId, scope, bug.id, settings.currentWorkspaceId ?? null);
     const updated = await window.bugPocket.getBug(bug.id);
     if (updated) {
       setBug(current => {

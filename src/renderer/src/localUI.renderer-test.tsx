@@ -61,7 +61,7 @@ export async function verifyLocalUI() {
     id: 1, title: 'Checkout', note: 'Verify totals', entry_type: 'Bug', status: 'Draft', severity: 'High',
     created_at: '2026-11-20', updated_at: '2026-11-20', issue_id: '', issue_url: '', steps_to_reproduce: '',
     sync_status: 'Sync Pending', attachment_count: 1,
-    attachments: [{ id: 7, file_name: '7b666233'.repeat(8) + '.png', source_type: 'snip', created_at: '2026-12-02T23:55:00', sync_status: 'Synced' }]
+    attachments: [{ id: 7, original_id: 7, version_count: 1, file_name: '7b666233'.repeat(8) + '.png', source_type: 'snip', created_at: '2026-12-02T23:55:00', sync_status: 'Synced' }]
   };
   const subscribe = () => () => {};
   let finishImport!: () => void;
@@ -103,8 +103,15 @@ export async function verifyLocalUI() {
       return canvas.toDataURL();
     },
     downloadAttachment: async (id: number) => { downloads.push(id); },
-    deleteAttachment: async (id: number) => { bug.attachments = bug.attachments.filter(item => item.id !== id); },
-    getAttachmentLineage: async () => bug.attachments,
+    deleteAttachment: async (id: number, scope: string) => {
+      bug.attachments = scope === 'edit'
+        ? bug.attachments.map(item => item.id === id ? { ...item, id: id - 1, version_count: item.version_count - 1 } : item)
+        : bug.attachments.filter(item => item.id !== id);
+    },
+    getAttachmentLineage: async (id: number) => {
+      const item = bug.attachments.find(row => row.id === id)!;
+      return Array.from({ length: item.version_count }, (_, i) => ({ ...item, id: item.original_id + i }));
+    },
     screenshotAction: async (action: ScreenshotAction, target: typeof images[number]['target']) => {
       images.push({ action, target });
       return action === 'copy' ? 'copied' : null;
@@ -180,7 +187,8 @@ export async function verifyLocalUI() {
       }
     };
     try {
-      bug.attachments = [single[0], { ...single[0], id: 10, source_type: 'full_screen' }, { ...single[0], id: 12 }];
+      bug.attachments = [single[0], { ...single[0], id: 10, original_id: 8, version_count: 3, source_type: 'full_screen' },
+        { ...single[0], id: 12, original_id: 12 }];
       await open('/dashboard', '.dashboard-view');
       await open('/bugs/1', thumb(1));
       const gallery = host.querySelector<HTMLElement>('.screenshots')!;
@@ -227,15 +235,24 @@ export async function verifyLocalUI() {
       if (width !== img.naturalWidth || img.getBoundingClientRect().width <= width) throw new Error('Viewer zoom');
       await imageShortcut('.spotlight-panel canvas[tabindex]', 'c', 10);
       if (!images.at(-1)?.target.png?.startsWith('data:image/png;base64,')) throw new Error('Missing annotation composite');
+      const originalDelete = dialog.querySelector<HTMLButtonElement>('[aria-label="Delete Original"]')!;
+      if (!originalDelete.disabled || originalDelete.title !== 'Remove the whole screenshot from the gallery instead') throw new Error('Original must be protected');
+      await click('[aria-label="Delete Edit 2"]', '.confirm-dialog:modal');
+      if (document.activeElement?.textContent !== 'Cancel' || document.querySelector('.confirm-dialog h2')?.textContent !== 'Delete Edit 2?' ||
+          !document.querySelector('.confirm-dialog p')?.textContent?.includes('The other versions stay.')) throw new Error('Wrong edit prompt');
+      await click('.confirm-submit', '.version-preview.active');
+      if (dialog.querySelector('.version-preview.active')?.textContent !== 'Edit 1') throw new Error('Viewer did not switch to surviving edit');
       // Escape fires cancel on the native modal.
       await act(async () => { dialog.dispatchEvent(new Event('cancel', { cancelable: true })); });
       if (host.inert || dialog.isConnected || document.activeElement !== host.querySelector(preview)) throw new Error('Viewer focus restoration');
       selected(2);
       await click('[title="Remove attachment"]', '.confirm-dialog');
-      if (!document.querySelector('.confirm-dialog h2')?.textContent?.includes('Screenshot 2')) throw new Error('Wrong remove prompt');
+      if (document.activeElement?.textContent !== 'Cancel' ||
+          document.querySelector('.confirm-dialog h2')?.textContent !== 'Remove the 11:55 PM full screen and its 1 earlier version from BUG-1?') throw new Error('Wrong remove prompt');
       await click('.confirm-submit', '[aria-label="Screenshot 2 of 2"][aria-pressed="true"]');
       if (bug.attachments.map(item => item.id).join() !== '7,12') throw new Error('Removed wrong screenshot');
       await click('[title="Remove attachment"]', '.confirm-dialog');
+      if (document.querySelector('.confirm-dialog h2')?.textContent !== 'Remove the 11:55 PM snip from BUG-1?') throw new Error('Single version prompt');
       await click('.confirm-submit', preview);
       if (host.querySelector('.screenshot-strip, .screenshot-navigation')) throw new Error('Navigation left on single image');
     } finally {

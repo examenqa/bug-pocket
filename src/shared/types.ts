@@ -71,6 +71,9 @@ export interface Attachment {
   source_type: AttachmentSourceType;
   /** Original capture method for an annotated screenshot in a report. */
   capture_source?: AttachmentSourceType;
+  original_id?: number;
+  captured_at?: string;
+  version_count?: number;
   sync_status: SyncStatus;
   last_sync_at: string;
   created_at: string;

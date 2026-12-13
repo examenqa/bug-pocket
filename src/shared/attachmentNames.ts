@@ -17,6 +17,15 @@ function sourceLabel(source: string): string {
   }
 }
 
+export function removalQuestion(attachment: Attachment, reportId: string): string {
+  const date = new Date(attachment.captured_at || attachment.created_at);
+  const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const source = sourceLabel(attachment.capture_source ?? attachment.source_type).toLowerCase();
+  const earlier = (attachment.version_count ?? 1) - 1;
+  const versions = earlier ? ` and its ${earlier} earlier version${earlier === 1 ? '' : 's'}` : '';
+  return `Remove the ${time} ${source}${versions} from ${reportId}?`;
+}
+
 export function screenshotLabel(attachment: Attachment, number: number): string {
   const source = sourceLabel(attachment.capture_source ?? attachment.source_type);
   const name = `Screenshot ${number} · ${source}`;

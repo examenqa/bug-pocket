@@ -42,6 +42,57 @@ test('report screenshot captions, order and PNG download names agree for saved a
   } finally { f.close(); }
 });
 
+test('gallery removal deletes all three versions, their queue entries and unreferenced files', () => {
+  const { db, close } = fixture();
+  try {
+    const hashes = ['a', 'b', 'c'].map(c => c.repeat(64));
+    const files = hashes.map(h => db.resolveAttachmentPath(h, '.png'));
+    files.forEach(file => writeFileSync(file, 'pixels'));
+    const original = db.createAttachment(hashes[0], '.png');
+    const report = db.createQuickBug(input('gallery', [original]));
+    const first = db.createAnnotatedAttachment(original, hashes[1], '.png');
+    const last = db.createAnnotatedAttachment(first.id, hashes[2], '.png');
+    const queue = native(db).prepare("INSERT INTO attachment_download_queue (attachment_id, content_hash, file_extension) VALUES (?, ?, '.png')");
+    [original, first.id, last.id].forEach((id, i) => queue.run(id, hashes[i]));
+    assert.equal(db.getBug(report.id)!.attachments[0].version_count, 3);
+    db.deleteAttachment(last.id, 'screenshot');
+    assert.deepEqual(db.getBug(report.id)!.attachments, []);
+    for (const id of [original, first.id, last.id]) assert.equal(db.getAttachment(id), null);
+    assert.equal(native(db).prepare('SELECT count(*) FROM attachment_download_queue').pluck().get(), 0);
+    assert.ok(files.every(file => !existsSync(file)));
+  } finally { close(); }
+});
+
+test('deleting edits reconnects children and displays the last remaining version, retaining shared bytes', () => {
+  const { db, close } = fixture();
+  try {
+    const original = db.createAttachment(hash, '.png');
+    const report = db.createQuickBug(input('version history', [original]));
+    const editHash = 'b'.repeat(64);
+    const file = db.resolveAttachmentPath(editHash, '.png');
+    writeFileSync(file, 'shared');
+    const other = db.createQuickBug(input('another report', [db.createAttachment(editHash, '.png')]));
+    const first = db.createAnnotatedAttachment(original, editHash, '.png');
+    const second = db.createAnnotatedAttachment(first.id, 'c'.repeat(64), '.png');
+    const third = db.createAnnotatedAttachment(first.id, 'd'.repeat(64), '.png');
+    const visible = () => db.getBug(report.id)!.attachments.map(a => a.id);
+    assert.deepEqual(visible(), [third.id]);
+    assert.equal(db.listBugs({}).find(row => row.id === report.id)?.attachment_count, 1);
+    assert.throws(() => db.deleteAttachment(original, 'edit'), /whole screenshot/);
+    db.deleteAttachment(first.id, 'edit');
+    assert.deepEqual(db.getAttachmentLineage(third.id).map(a => a.id), [original, second.id, third.id]);
+    assert.equal(db.getAttachment(second.id)?.parent_id, original);
+    assert.equal(db.getAttachment(third.id)?.parent_id, original);
+    assert.ok(existsSync(file));
+    db.deleteAttachment(third.id, 'edit');
+    assert.deepEqual(visible(), [second.id]);
+    db.deleteAttachment(second.id, 'edit');
+    assert.deepEqual(visible(), [original]);
+    db.deleteBug(other.id);
+    assert.ok(!existsSync(file));
+  } finally { close(); }
+});
+
 test('deleting a workspace attachment preserves a local reference to the same blob', () => {
   const f = fixture();
   try {
@@ -153,9 +204,9 @@ for (const deletion of ['attachment', 'bug'] as const) {
       if (deletion === 'attachment') f.db.deleteAttachment(local); else f.db.deleteBug(localBug.id);
       assert.equal(existsSync(file), true);
       f.db.connectToWorkspace('first');
-      f.db.deleteAttachment(original);
-      assert.equal(existsSync(file), true, 'annotation still owns the shared bytes');
-      assert.ok(f.db.getAttachment(annotation.id));
+      f.db.deleteAttachment(annotation.id, 'edit');
+      assert.equal(existsSync(file), true, 'original still owns the shared bytes');
+      assert.ok(f.db.getAttachment(original));
       f.db.deleteBug(report.id);
       assert.equal(existsSync(file), true, 'second workspace is inactive but still owns the bytes');
       f.db.connectToWorkspace('second');

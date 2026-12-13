@@ -1335,8 +1335,11 @@ function registerIpc(): void {
     emitBugsChanged: () => mainWindow?.webContents.send('bugs:changed'),
     emitDeletedToast: () => mainWindow?.webContents.send('app:toast', 'Report deleted.')
   });
-  secureIpc.handle('attachments:delete', (_event, id: number) => {
-    mutateWorkspace(() => db.deleteAttachment(id));
+  secureIpc.handle('attachments:delete', (_event, id: number, scope: 'screenshot' | 'edit', bugId: number, workspaceId: string | null) => {
+    mutateWorkspace(() => {
+      if (db.getCurrentWorkspaceId() !== workspaceId || db.getAttachment(id)?.bug_id !== bugId) throw new UserError('REPORT_CHANGED');
+      db.deleteAttachment(id, scope);
+    });
     mainWindow?.webContents.send('bugs:changed');
   });
   secureIpc.handle('attachments:imageAction', (event, action: ScreenshotAction, target: ScreenshotTarget, context: CaptureContext | null) =>

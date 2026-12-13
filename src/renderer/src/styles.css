@@ -1894,10 +1894,32 @@ dialog.spotlight-panel .image-size :focus-visible {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 4px;
 }
 
-.annotator-version-strip button {
+.annotator-version {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.version-delete {
+  min-height: 32px;
+  width: 28px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.version-delete:enabled:hover,
+.version-delete:focus-visible {
+  color: #b42318;
+  background: #fff0ee;
+}
+
+.annotator-version-strip .version-preview {
   display: grid;
   gap: 5px;
   width: 88px;
@@ -1911,7 +1933,7 @@ dialog.spotlight-panel .image-size :focus-visible {
   font-weight: 800;
 }
 
-.annotator-version-strip button.active {
+.annotator-version-strip .version-preview.active {
   border-color: rgba(11, 99, 206, 0.82);
   color: var(--pocket-blue-dark);
   box-shadow: 0 0 0 3px rgba(11, 99, 206, 0.14);
