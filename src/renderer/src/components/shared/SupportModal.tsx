@@ -37,6 +37,28 @@ function titleForMode(mode: SupportModalMode): string {
   return mode === 'feature' ? 'Request a Feature' : 'Report a Bug';
 }
 
+function SupportReference({ reference }: { reference: string }) {
+  const [notice, setNotice] = useState('');
+  async function copy() {
+    try {
+      await window.bugPocket.copyText(reference);
+      setNotice('Reference copied.');
+    } catch {
+      setNotice('Could not copy. Select the reference and copy it manually.');
+    }
+  }
+  return (
+    <>
+      <div className="support-reference">
+        <span>Reference: {reference}</span>
+        <button type="button" onClick={() => void copy()}>Copy</button>
+      </div>
+      <p>Quote this if you email us.</p>
+      {notice && <p>{notice}</p>}
+    </>
+  );
+}
+
 export function SupportModal({ mode, open, onClose, opener, textSelections = noTextSelections }: SupportModalProps) {
   const controller = getSupportDraftController(mode);
   const draft = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
@@ -212,7 +234,7 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
         {draft.result?.success && (
           <div role="status">
             <p className="support-modal-success">Sent. Thanks, we'll reply by email if you left an address.</p>
-            <p>Report ID: {draft.result.report_id}</p>
+            {draft.result.report_id && <SupportReference reference={draft.result.report_id} />}
           </div>
         )}
         {failed && (

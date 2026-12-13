@@ -29,7 +29,7 @@ async function run() {
       calls.push(payload);
       if (calls.length === 1) return { success: false, code: 'rate_limited', delivery_status: 'not_sent' };
       if (calls.length === 2) throw new Error('untrusted diagnostic');
-      return { success: true, delivery_status: 'accepted_by_recipient', report_id: 'test-receipt-123' };
+      return { success: true, delivery_status: 'accepted_by_recipient', report_id: 'BP-7K3M-Q9XD' };
     },
     copyText: async (text: string) => { copies.push(text); },
     openSupportEmail: async (text: string) => { emails.push(text); return { requested: true, copied: false }; },
@@ -85,7 +85,11 @@ async function run() {
   await click('Send');
   check(calls.length === 3 && !message().value && !email().value, 'accepted receipt clears the draft');
   check(dialog().textContent?.includes("Sent. Thanks, we'll reply by email if you left an address.")
-    && dialog().textContent?.includes('test-receipt-123'), 'success message and report ID');
+    && dialog().textContent?.includes('Quote this if you email us.'), 'success message and reference guidance');
+  const reference = dialog().querySelector('.support-reference span')!;
+  check(reference.textContent === 'Reference: BP-7K3M-Q9XD' && getComputedStyle(reference).userSelect === 'text', 'selectable reference');
+  await click('Copy');
+  check(copies[1] === 'BP-7K3M-Q9XD' && calls.length === 3, 'copy just the reference without resending');
   await click('Close');
   versionsAvailable = false;
   await act(async () => show(true));

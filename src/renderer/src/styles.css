@@ -5648,6 +5648,18 @@ dialog[aria-modal="true"] :focus-visible {
   flex-wrap: wrap;
 }
 
+.support-reference {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.support-reference span {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
 .support-fallback p {
   flex-basis: 100%;
 }
