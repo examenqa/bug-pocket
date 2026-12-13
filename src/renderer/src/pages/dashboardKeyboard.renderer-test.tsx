@@ -17,11 +17,11 @@ function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-async function waitForElement(parent: Element, selector: string): Promise<Element> {
+async function waitForElement(parent: Element, selector: string, expected?: Element): Promise<Element> {
   const deadline = performance.now() + 5000;
   do {
     const element = parent.querySelector(selector);
-    if (element) return element;
+    if (element && (!expected || expected === element)) return element;
     await new Promise(resolve => setTimeout(resolve, 20));
   } while (performance.now() < deadline);
   throw new Error(`Timed out waiting for ${selector}`);
@@ -140,11 +140,11 @@ async function* checkNavigation(): AsyncGenerator<TestInput> {
     yield 'Tab';
     check(document.activeElement === dashboard && getComputedStyle(dashboard).outlineStyle !== 'none',
       'Dashboard should have a visible keyboard ring');
-    for (const label of ['Dashboard', 'General & Hotkeys', 'Capture Presets', 'AI Processing', 'Output & Templates', 'Storage & Backups']) {
+    for (const label of ['Dashboard', 'General', 'Presets & Lists', 'AI Processing', 'Reports & Export', 'Storage & Backups']) {
       const item = [...host.querySelectorAll<HTMLButtonElement>('.sidebar button')].find(b => b.textContent?.trim() === label);
       check(item, 'Missing ' + label);
       yield clickPosition(item);
-      await waitForElement(host, current + (item === dashboard ? '.nav' : '.settings-subnav-link'));
+      await waitForElement(host, current, item);
       function verify() {
         check(item && item.matches(current) && host.querySelectorAll(current).length === 1, 'Wrong current page for ' + label);
         check(getComputedStyle(item).backgroundColor === 'rgb(225, 239, 255)' &&

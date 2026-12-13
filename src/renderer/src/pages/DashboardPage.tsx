@@ -38,19 +38,19 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
     <section className="page">
       <header className="page-header">
         <div>
-          <h1>Captured Entries</h1>
+          <h1>Dashboard</h1>
           <p>Capture bugs without breaking your flow.</p>
         </div>
         <div className="dashboard-screenshot-actions">
           <div className="dashboard-action">
-            <button className="primary dashboard-screenshot-button" disabled={developerReadOnly} title={developerReadOnly ? 'Read-only access' : 'Start global screenshot snip'} aria-label="Start global screenshot snip" onClick={() => void window.bugPocket.startScreenshotCapture()}>
-              <Camera size={17} strokeWidth={2.6} /> Global Screenshot
+            <button className="primary dashboard-screenshot-button" disabled={developerReadOnly} title={developerReadOnly ? 'Read-only access' : 'Take screenshot'} aria-label="Take screenshot" onClick={() => void window.bugPocket.startScreenshotCapture()}>
+              <Camera size={17} strokeWidth={2.6} /> Screenshot
             </button>
             <span className="dashboard-action-shortcut">{globalScreenshotShortcut}</span>
           </div>
           <div className="dashboard-action">
-            <button className="primary dashboard-screenshot-button" disabled={developerReadOnly} title={developerReadOnly ? 'Read-only access' : 'Open Quick Capture panel'} aria-label="Open Quick Capture panel" onClick={() => void window.bugPocket.openQuickCapture()}>
-              <Plus size={17} strokeWidth={3} /> Quick Panel
+            <button className="primary dashboard-screenshot-button" disabled={developerReadOnly} title={developerReadOnly ? 'Read-only access' : 'Open Quick Capture'} aria-label="Open Quick Capture" onClick={() => void window.bugPocket.openQuickCapture()}>
+              <Plus size={17} strokeWidth={3} /> Quick Capture
             </button>
             <span className="dashboard-action-shortcut">{quickPanelShortcut}</span>
           </div>

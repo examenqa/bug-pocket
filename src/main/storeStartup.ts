@@ -41,7 +41,7 @@ export function mapStoreStartupResult(value: unknown): StartupStatus {
   }
   const states: Record<string, { enabled: boolean; canEnable: boolean; canDisable: boolean; message: string }> = {
     disabled: { enabled: false, canEnable: true, canDisable: true, message: 'Windows startup is off. Enable it to keep Bug Pocket quietly available after sign-in.' },
-    enabled: { enabled: true, canEnable: true, canDisable: true, message: 'Windows reports startup is enabled. Bug Pocket will start quietly after sign-in. Shortcut conflicts are shown in Hotkeys.' },
+    enabled: { enabled: true, canEnable: true, canDisable: true, message: 'Windows reports startup is enabled. Bug Pocket will start quietly after sign-in. Check General for shortcut conflicts.' },
     disabledByUser: { enabled: false, canEnable: false, canDisable: true, message: 'You disabled Bug Pocket in Windows Startup apps. Only Windows Settings can re-enable it.' },
     disabledByPolicy: { enabled: false, canEnable: false, canDisable: false, message: 'Windows policy or this Windows platform prevents startup. Bug Pocket cannot enable it.' },
     enabledByPolicy: { enabled: true, canEnable: false, canDisable: false, message: 'Windows policy requires startup. Bug Pocket cannot disable it.' }

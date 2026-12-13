@@ -754,9 +754,9 @@ function createTray(icon: TrayIcon): void {
   tray.setToolTip('Bug Pocket');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Quick Capture', click: () => { void openQuickCapture(); } },
-      { label: 'Take Screenshot', click: () => { void startScreenshotCapture(); } },
-      { label: 'Open Dashboard', click: () => openMainWindow('/dashboard') },
+      { label: 'Open Quick Capture', click: () => { void openQuickCapture(); } },
+      { label: 'Take screenshot', click: () => { void startScreenshotCapture(); } },
+      { label: 'Open dashboard', click: () => openMainWindow('/dashboard') },
       { type: 'separator' },
       {
         label: 'Quit',

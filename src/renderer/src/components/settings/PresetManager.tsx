@@ -17,13 +17,16 @@ const emptyPresetDraft: CapturePresetInput = {
 };
 
 function presetSummary(preset: CapturePreset, settings: SettingsData): string {
-  const parts = [
+  const location = [
     settings.applications.find((application) => String(application.id) === String(preset.application_id))?.name,
-    settings.modules.find((module) => String(module.id) === String(preset.module_id))?.name,
+    settings.modules.find((module) => String(module.id) === String(preset.module_id))?.name
+  ].filter(Boolean).join(' › ');
+  const parts = [
+    location,
     settings.environments.find((environment) => String(environment.id) === String(preset.environment_id))?.value,
     settings.userRoles.find((role) => String(role.id) === String(preset.user_role_id))?.value
   ].filter(Boolean);
-  return parts.length ? parts.join(' / ') : 'No fields mapped';
+  return parts.length ? parts.join(' · ') : 'No fields mapped';
 }
 
 export function PresetManager({
@@ -126,14 +129,14 @@ export function PresetManager({
     <div className={open ? 'panel settings-option-panel preset-panel open' : 'panel settings-option-panel preset-panel'}>
       <button className="settings-option-header" aria-expanded={open} onClick={onToggle}>
         <span>
-          <strong>Quick Capture Presets</strong>
+          <strong>Quick Capture presets</strong>
           <em>{settings.presets.length}/3 preset{settings.presets.length === 1 ? '' : 's'} configured</em>
         </span>
         {open ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
       </button>
       {!open && (
         <div className="settings-option-preview">
-          {previewItems.map((preset) => <span className="chip settings-preview-chip" key={preset.id}>{preset.name}</span>)}
+          {previewItems.map((preset) => <span className="chip settings-preview-chip" key={preset.id} title={preset.name}>{preset.name}</span>)}
           {hiddenCount > 0 && <span className="chip settings-preview-chip muted-chip">+{hiddenCount} more</span>}
           {!settings.presets.length && <span className="muted">No presets yet.</span>}
         </div>
@@ -141,7 +144,7 @@ export function PresetManager({
       {open && (
         <div className="settings-option-body">
           <div className="preset-utility-row">
-            <p className="settings-helper">Up to 3 presets. Quick Panel shortcuts are Alt+1, Alt+2, and Alt+3.</p>
+            <p className="settings-helper">In Quick Capture, press Alt+1, Alt+2 or Alt+3 to apply a preset.</p>
             {!formOpen && <button className="preset-save-button" type="button" disabled={!mutationReady || presetLimitReached} onClick={startCreate}>Create Preset</button>}
           </div>
 
@@ -179,7 +182,7 @@ export function PresetManager({
             {settings.presets.map((preset, index) => (
               <div className="preset-row" key={preset.id}>
                 <div>
-                  <strong>{preset.name}</strong>
+                  <strong title={preset.name}>{preset.name}</strong>
                   <span>{presetSummary(preset, settings)} [{`Alt+${index + 1}`}]</span>
                 </div>
                 <button className="icon-button" disabled={!mutationReady} title="Edit preset" onClick={() => startEdit(preset)}><Pencil size={15} /></button>

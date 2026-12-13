@@ -148,7 +148,11 @@ export function ModuleManager({
       </button>
       {!open && (
         <div className="settings-option-preview">
-          {previewItems.map((module) => <span className="chip settings-preview-chip" key={module.id} title={module.name}>{module.name}</span>)}
+          {previewItems.map(module => {
+            const app = applications.find(item => item.id === module.application_id);
+            const label = `${app?.name ?? 'Unassigned'} › ${module.name}`;
+            return <span className="chip settings-preview-chip" key={module.id} title={label}>{label}</span>;
+          })}
           {hiddenCount > 0 && <span className="chip settings-preview-chip muted-chip">+{hiddenCount} more</span>}
           {!modules.length && <span className="muted">No modules configured.</span>}
         </div>

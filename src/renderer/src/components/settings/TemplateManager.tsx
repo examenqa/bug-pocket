@@ -8,10 +8,6 @@ import { defaultReportTemplates } from '../../../../shared/reportTemplates';
 
 const availableTemplateTokens = [
   '{{title}}',
-  '{{bugNote}}',
-  '{{stepsToReproduce}}',
-  '{{expectedResult}}',
-  '{{actualResult}}',
   '{{note}}',
   '{{steps}}',
   '{{expected}}',
@@ -25,9 +21,11 @@ const availableTemplateTokens = [
   '{{user_role}}',
   '{{severity}}',
   '{{status}}',
+  '{{entry_type}}',
+  '{{reported}}',
+  '{{attachments}}',
   '{{issue_id}}'
 ];
-
 
 export function TemplateManager({
   templates,
@@ -68,18 +66,18 @@ export function TemplateManager({
 
   return (
     <div className="panel template-panel">
-      <h2>Report Templates</h2>
-      <select value={selected?.id ?? ''} onChange={(event) => setSelectedId(Number(event.target.value))}>
+      <h2 id="settings-templates-heading">Report templates</h2>
+      <select aria-label="Report template" value={selected?.id ?? ''} onChange={(event) => setSelectedId(Number(event.target.value))}>
         {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
       </select>
-      <input value={name} onChange={(event) => setName(event.target.value)} />
-      <p className="settings-helper template-token-helper">Template variables insert at your cursor. Unrecognized tokens remain as raw text in the final export.</p>
+      <input aria-label="Template name" value={name} onChange={(event) => setName(event.target.value)} />
+      <p className="settings-helper template-token-helper">Select a variable to insert it at the cursor. Older names still work.</p>
       <div className="template-token-toolbar" aria-label="Template variables">
         {availableTemplateTokens.map((token) => (
           <button key={token} type="button" className="template-token-pill" onClick={() => insertToken(token)}>+ {token}</button>
         ))}
       </div>
-      <textarea ref={textareaRef} value={templateText} onChange={(event) => setTemplateText(event.target.value)} />
+      <textarea aria-label="Template text" ref={textareaRef} value={templateText} onChange={(event) => setTemplateText(event.target.value)} />
       <div className="template-action-row">
         <button className="primary" onClick={async () => {
           try {

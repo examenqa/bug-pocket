@@ -1,3 +1,4 @@
+import { settingsTitles } from '../../../../shared/navigation';
 import { AiPublicError } from '../../../../shared/aiError';
 import { friendlyError } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
@@ -99,7 +100,7 @@ export function NativeOllamaSettings({ mutationReady, refresh }: AiSettingsProps
       } catch {
         if (!mounted.current || generation !== readGeneration.current) return;
         setLoaded(false);
-        setError('Unable to read native Ollama settings. Reopen AI Settings to retry.');
+        setError('Unable to read native Ollama settings. Reopen AI Processing to try again.');
       }
     };
     reloadNativeSettings.current = loadNativeSettings;
@@ -262,7 +263,7 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
       setApiKey('');
       await refresh();
       if (clearApiKey) return;
-      setStatus('AI processing settings saved.');
+      setStatus('AI Processing settings saved.');
       window.setTimeout(() => setStatus(''), 1800);
     } catch (caught) {
       if (clearApiKey) throw caught;
@@ -297,7 +298,7 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
       <div className="panel ai-processing-panel">
         <div className="panel-heading">
           <div>
-            <h2>AI Processing</h2>
+            <h2>{settingsTitles.ai}</h2>
             <p className="settings-helper">Bug Pocket stores your API key encrypted on this PC and only uses AI for explicit issue formatting or triage actions.</p>
           </div>
         </div>

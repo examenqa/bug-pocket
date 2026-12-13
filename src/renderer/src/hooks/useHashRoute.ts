@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { canonicalRoute } from '../../../shared/navigation';
 import { withSavedDraft } from '../utils/draftLifecycle';
 
 function readRoute(): string {
   const hash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
-  return hash || '/dashboard';
+  return canonicalRoute(hash || '/dashboard');
 }
 
 export function useHashRoute() {
@@ -12,7 +13,8 @@ export function useHashRoute() {
 
   const acceptedRoute = useRef(route);
   const navigation = useRef<Promise<void>>(Promise.resolve());
-  const navigate = useCallback((nextRoute: string): void => {
+  const navigate = useCallback((requested: string): void => {
+    const nextRoute = canonicalRoute(requested);
     navigation.current = navigation.current.then(() => withSavedDraft(() => {
       acceptedRoute.current = nextRoute;
       window.history.replaceState(null, '', '#' + nextRoute);
@@ -24,6 +26,8 @@ export function useHashRoute() {
   }, []);
 
   useEffect(() => {
+    const initial = '#' + acceptedRoute.current;
+    if (window.location.hash !== initial) window.history.replaceState(null, '', initial);
     const syncRoute = (): void => {
       const target = readRoute();
       window.history.replaceState(null, '', '#' + acceptedRoute.current);

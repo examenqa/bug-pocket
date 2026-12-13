@@ -1,21 +1,59 @@
 export const DASHBOARD_ROUTE = '/dashboard';
 
-export type SettingsTab = 'general' | 'presets' | 'ai' | 'output' | 'storage';
+export const settingsTitles = {
+  general: 'General',
+  'presets-lists': 'Presets & Lists',
+  ai: 'AI Processing',
+  'reports-export': 'Reports & Export',
+  storage: 'Storage & Backups'
+} as const;
+export type SettingsTab = keyof typeof settingsTitles;
 
-// EXA-151: Only local settings destinations are available, including from saved links.
+const oldPages: Record<string, SettingsTab> = {
+  preferences: 'general', hotkeys: 'general', presets: 'presets-lists', taxonomy: 'presets-lists',
+  lists: 'presets-lists', output: 'reports-export', outbound: 'reports-export', templates: 'reports-export'
+};
+
+function canonicalCard(card: string): string {
+  return card === 'severity-values' ? 'severities' : card;
+}
+
 export function settingsTabForCard(card?: string | null): SettingsTab | null {
   if (!card) return null;
-  if (card === 'presets') return 'presets';
+  if (['shortcuts', 'startup', 'capture-preferences'].includes(card)) return 'general';
+  if (['presets', 'applications', 'modules', 'environments', 'devices', 'browsers', 'user-roles', 'entry-types', 'severities'].includes(canonicalCard(card))) return 'presets-lists';
   if (card === 'ai-options') return 'ai';
-  if (['templates', 'issue-platforms', 'jira-workspace'].includes(card)) return 'output';
+  if (['templates', 'issue-platforms', 'jira-workspace'].includes(card)) return 'reports-export';
   if (['backup', 'data-management', 'storage'].includes(card)) return 'storage';
-  if (['entry-types', 'applications', 'modules', 'environments', 'devices', 'browsers', 'user-roles', 'severity-values'].includes(card)) return 'general';
   return null;
 }
 
-export function settingsRouteForSection(section?: string): string {
-  const tab = settingsTabForCard(section);
-  return tab ? `/settings/${tab}?card=${section}` : '/settings/general';
+function settingsTab(segment: string): SettingsTab {
+  if (Object.hasOwn(settingsTitles, segment)) return segment as SettingsTab;
+  return Object.hasOwn(oldPages, segment) ? oldPages[segment] : 'general';
+}
+
+// Resolve saved links and native navigation in one place. A card can have moved
+// to a different page. Retired destinations must never reopen a hidden section.
+export function canonicalRoute(route: string): string {
+  const [path, query] = route.split('?');
+  if (path !== '/settings' && !path.startsWith('/settings/')) return route;
+  const segment = path.split('/')[2] ?? '';
+  const requested = new URLSearchParams(query).get('card');
+  const isPage = Object.hasOwn(oldPages, segment) || Object.hasOwn(settingsTitles, segment);
+  const card = canonicalCard(requested ?? (isPage ? '' : segment));
+  const tab = settingsTabForCard(card);
+  return tab ? `/settings/${tab}?card=${card}` : `/settings/${settingsTab(segment)}`;
+}
+
+export function activeSettingsTab(route: string): SettingsTab {
+  return settingsTab(canonicalRoute(route).split('?')[0].split('/')[2]);
+}
+
+export function settingsRouteForSection(section = ''): string {
+  return settingsTabForCard(section)
+    ? canonicalRoute('/settings?card=' + section)
+    : `/settings/${settingsTab(section)}`;
 }
 
 export function bugDetailsRoute(id: number): string {

@@ -11,6 +11,15 @@ const screenshot = { id: 11, source_type: 'snip' } as Attachment;
 const options = { jiraWorkspaceUrl: 'https://team.atlassian.net', workspaceId: null, showToast: () => {} };
 const template = { template_text: '{{title}}: {{note}}' } as ReportTemplate;
 
+test('saved long-form variables still render like the canonical template names', () => {
+  const report = { ...bug, steps_to_reproduce: 'Click Save', expected_result: 'Saved', actual_result: 'Stuck' };
+  const render = (template_text: string) => generateReport(report, { ...template, template_text });
+  const legacy = render('{{bugNote}} / {{stepsToReproduce}} / {{expectedResult}} / {{actualResult}}');
+  assert.equal(legacy, 'Notes / 1. Click Save / Saved / Stuck');
+  assert.equal(legacy, render('{{note}} / {{steps}} / {{expected}} / {{actual}}'));
+  assert.equal(render('{{bugNote}} + {{note}} + {{unknown}}'), 'Notes + Notes + {{unknown}}');
+});
+
 test('built-in Markdown includes numbered steps, results and one environment block with literal user text', () => {
   const report = {
     ...bug, note: 'A & B / C', steps_to_reproduce: '1) Start\r\n\r\n- Press $1',

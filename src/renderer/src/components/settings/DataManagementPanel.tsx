@@ -1,3 +1,4 @@
+import { settingsTitles } from '../../../../shared/navigation';
 import { friendlyError } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useState } from 'react';
@@ -101,15 +102,15 @@ export function DataManagementPanel({
     <div className="panel data-management-panel">
       <div className="panel-heading">
         <div>
-          <h2>Data Management</h2>
-          <p className="settings-helper">Export your local database and content-addressed attachments, or keep silent rolling backups in a second location.</p>
+          <h2>{settingsTitles.storage}</h2>
+          <p className="settings-helper">Back up your reports and attachments or restore them from a backup.</p>
         </div>
       </div>
       <div className="data-management-stack">
         <div className="data-management-row">
           <div className="data-management-copy">
             <strong>Manual backup</strong>
-            <p className="settings-helper">Choose a one-time destination for a complete `.bugpocket` backup.</p>
+            <p className="settings-helper">Save a complete .bugpocket backup or open one to restore your data.</p>
           </div>
           <div className="backup-transfer-actions">
             <button className="primary backup-export-button" disabled={exporting || importing} onClick={() => void exportBackup()}>
@@ -127,7 +128,7 @@ export function DataManagementPanel({
         <div className="data-management-row">
           <div className="data-management-copy">
             <strong>Automated Backup Location</strong>
-            <p className="settings-helper">On startup, Bug Pocket writes a silent rolling backup here and keeps the latest 3 files.</p>
+            <p className="settings-helper">Bug Pocket saves a backup here at startup and keeps the latest three files.</p>
             <p className="settings-helper">{backupReminder}</p>
             <div className="backup-location-row">
               <div className="backup-location-copy">

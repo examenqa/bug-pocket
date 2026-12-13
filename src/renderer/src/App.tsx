@@ -8,14 +8,14 @@ import { useSettings } from './hooks/useSettings';
 import { useHashRoute } from './hooks/useHashRoute';
 import { Dashboard } from './pages/DashboardPage';
 import { BugDetailsView } from './pages/BugDetailPage';
-import { activeSettingsTab, SettingsPage } from './pages/SettingsPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { SnipOverlay } from './pages/SnipOverlay';
 import { SupportModal, type SupportModalMode } from './components/shared/SupportModal';
 import { ToastProvider, useToast } from './components/shared/ToastContext';
 import { BrandMark } from './components/shared/BrandMark';
 import { BackupFolderPrompt, backupReminder } from './components/shared/BackupFolderPrompt';
 import { useDraftLifecycleBridge } from './hooks/useDraftLifecycleBridge';
-import { bugDetailsRoute, resolveMainShellRoute } from '../../shared/navigation';
+import { activeSettingsTab, bugDetailsRoute, resolveMainShellRoute, settingsTitles } from '../../shared/navigation';
 
 function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: () => Promise<void> }) {
   const [attachments, setAttachments] = useState<ScreenshotResult[]>([]);
@@ -114,12 +114,12 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
 }
 
 const settingsNavItems = [
-  { route: '/settings/general', label: 'General & Hotkeys', icon: Keyboard },
-  { route: '/settings/presets', label: 'Capture Presets', icon: SlidersHorizontal },
-  { route: '/settings/ai', label: 'AI Processing', icon: Bot },
-  { route: '/settings/output', label: 'Output & Templates', icon: FileText },
-  { route: '/settings/storage', label: 'Storage & Backups', icon: Database }
-];
+  { tab: 'general', icon: Keyboard },
+  { tab: 'presets-lists', icon: SlidersHorizontal },
+  { tab: 'ai', icon: Bot },
+  { tab: 'reports-export', icon: FileText },
+  { tab: 'storage', icon: Database }
+] as const;
 
 const howToGuideUrl = 'https://bugpocket.app/help';
 
@@ -224,13 +224,13 @@ function MainShell({ route, navigate, settings, refresh }: { route: string; navi
                 const Icon = item.icon;
                 return (
                   <button
-                    key={item.route}
+                    key={item.tab}
                     className="settings-subnav-link"
-                    aria-current={settingsTab && item.route === `/settings/${settingsTab}` ? 'page' : undefined}
+                    aria-current={settingsTab === item.tab ? 'page' : undefined}
                     type="button"
-                    onClick={() => navigate(item.route)}
+                    onClick={() => navigate(`/settings/${item.tab}`)}
                   >
-                    <Icon size={14} /> {item.label}
+                    <Icon size={14} /> {settingsTitles[item.tab]}
                   </button>
                 );
               })}

@@ -19,7 +19,7 @@ function checkLocalUI(expected: string) {
     }
   }
   strings.push(document.body.innerText);
-  const forbidden = /\b(cloud|sync(?:ed|ing|hronization)?|supabase|teams?|workspaces?|local[ -](?:mode|only)|join team|create account|log in)\b/i;
+  const forbidden = /\b(quick (?:capture )?panel|main app panel|cloud|sync(?:ed|ing|hronization)?|supabase|teams?|workspaces?|local[ -](?:mode|only)|join team|create account|log in)\b/i;
   const diagnostic = /Error invoking remote method|\b[\w-]+:[a-z][\w-]*\b|\b(?:(?:get|save)-ai-config|sync-status)\b/i;
   const found = strings.find(text => forbidden.test(text) || diagnostic.test(text));
   if (found) throw new Error(location.hash + ' exposed retired UI: ' + found.trim());
@@ -265,6 +265,18 @@ export async function verifyLocalUI() {
     await click('.confirm-submit', '.toast.error');
     if (host.querySelector('.toast.error')?.textContent !== 'Something went wrong. Try again.') throw new Error('Unexpected error leaked details');
     await open('/settings?card=applications', '.option-row button[title="Edit option"]:enabled');
+    const sections = ['General', 'Presets & Lists', 'AI Processing', 'Reports & Export', 'Storage & Backups'];
+    const sidebarNames = () => [...host.querySelectorAll('.settings-subnav-link')].map(button => button.textContent?.trim());
+    const verifySection = (name: string, hash: string) => {
+      if (location.hash !== '#' + hash || sidebarNames().join() !== sections.join() ||
+          host.querySelector('.settings-subnav-link[aria-current=page]')?.textContent?.trim() !== name ||
+          host.querySelector('.settings-full-panel h2')?.textContent !== name) {
+        throw new Error('Settings route, active link or heading differs for ' + name + ' on ' + location.hash);
+      }
+    };
+    await open('/settings/preferences', '.shortcut-reset-button');
+    verifySection('General', '/settings/general');
+    if (host.querySelector('.taxonomy-grid')) throw new Error('General must not include field lists');
     await click('.shortcut-reset-button', '.confirm-dialog');
     await click('.confirm-actions button', '.shortcut-reset-button');
     if (shortcutUpdates.length) throw new Error('Cancelling reset must keep custom shortcuts');
@@ -275,6 +287,17 @@ export async function verifyLocalUI() {
       await open('/settings/' + route, '#settings-system-heading');
     }
     await open('/settings/presets', '#settings-presets-heading');
+    verifySection('Presets & Lists', '/settings/presets-lists');
+    const listNames = [...host.querySelectorAll('.settings-option-header strong')].map(item => item.textContent);
+    if (listNames.join() !== 'Quick Capture presets,Applications,Modules,Environments,Devices,Browsers,User roles,Entry types,Severities') {
+      throw new Error('Unexpected order of lists ' + listNames);
+    }
+    const preview = [...host.querySelectorAll('.module-settings-panel .settings-preview-chip')];
+    for (const label of ['Shop › General', 'Billing › General']) {
+      if (!preview.some(chip => chip.textContent === label && chip.getAttribute('title') === label)) {
+        throw new Error('Module preview lacks application ' + label);
+      }
+    }
     await click('[title="Delete preset"]', 'dialog[role="dialog"]');
     const dialog = document.querySelector<HTMLDialogElement>('.confirm-dialog')!;
     if (!host.inert || dialog.querySelector('h2')?.textContent !== "Delete preset 'Ex'?" ||
@@ -297,8 +320,16 @@ export async function verifyLocalUI() {
       if (!editor.value || editor.value === custom) throw new Error('Expected default text in ' + panel);
     }
     await open('/settings/ai', '.ai-processing-panel');
+    verifySection('AI Processing', '/settings/ai');
     await verifyEditorReset('.ai-system-prompt-field', 'Custom prompt');
     await open('/settings/output', '.jira-workspace-panel');
+    verifySection('Reports & Export', '/settings/reports-export');
+    const toolbar = host.querySelector('.template-token-toolbar')!.textContent ?? '';
+    if (!['note', 'steps', 'expected', 'actual'].every(name => toolbar.includes('{{' + name + '}}')) ||
+        /bugNote|stepsToReproduce|expectedResult|actualResult/.test(toolbar) ||
+        !host.querySelector('.template-token-helper')?.textContent?.includes('Older names still work')) {
+      throw new Error('Show only the canonical variable names and explain older aliases');
+    }
     await verifyEditorReset('.template-panel', 'Custom template');
     const jira = host.querySelector<HTMLInputElement>('.jira-workspace-panel input')!;
     await act(async () => {
@@ -312,6 +343,7 @@ export async function verifyLocalUI() {
     await click('.confirm-submit', '.settings-save-note');
     if (jiraUpdates.length !== 1 || jiraUpdates[0] !== '') throw new Error('Expected one confirmed Jira clear');
     await open('/settings/storage', '.data-management-panel');
+    verifySection('Storage & Backups', '/settings/storage');
     if (document.querySelectorAll('.factory-reset-row').length !== 1) throw new Error('Expected only Factory Reset');
     await click('.factory-reset-button', 'dialog[role="dialog"] .confirm-submit:disabled');
     if (document.activeElement?.textContent !== 'Cancel' || !document.querySelector('.confirm-phrase input')) throw new Error('Factory reset must retain CLEAR and focus Cancel');

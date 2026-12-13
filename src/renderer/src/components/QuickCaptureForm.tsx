@@ -315,7 +315,7 @@ export function QuickCaptureForm({
           <ScreenshotAnnotator
             ref={screenshotAnnotatorRef}
             imageDataUrl={reviewScreenshot}
-            fileName="Quick Panel screenshot"
+            fileName="Quick Capture screenshot"
             showSaveButton={false}
             onSave={attachReviewedScreenshot}
           />
@@ -325,7 +325,7 @@ export function QuickCaptureForm({
           <div className="quick-field-grid">
         <div className="quick-preset-section">
           <span className="quick-label-row">Presets</span>
-          <div className="quick-preset-slots" aria-label="Quick capture presets">
+          <div className="quick-preset-slots" aria-label="Quick Capture presets">
             {[0, 1, 2].map((index) => {
               const preset = presetOptions[index];
               return (
