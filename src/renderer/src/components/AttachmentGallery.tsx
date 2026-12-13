@@ -59,7 +59,9 @@ export function AttachmentGallery({ gallery, workspaceId, title, reportId, readO
     event.preventDefault();
     if (!attachments[next]) return;
     select(next);
-    if (strip.current?.contains(event.target as Node)) strip.current.querySelectorAll('button')[next]?.focus();
+    if (strip.current?.contains(event.target as Node)) {
+      strip.current.querySelectorAll('button')[next]?.focus({ preventScroll: true });
+    }
   }
 
   async function download() {

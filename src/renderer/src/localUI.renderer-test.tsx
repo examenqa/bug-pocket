@@ -98,7 +98,8 @@ export async function verifyLocalUI() {
     },
     getBug: async () => bug, listBugs: async () => [bug], getAttachmentPreview: async (id: number) => {
       const canvas = document.createElement('canvas');
-      canvas.width = 300 + id;
+      // Portrait, landscape and a small image that must keep its natural size.
+      [canvas.width, canvas.height] = id === 7 ? [240, 960] : id === 10 ? [960, 240] : [64, 40];
       return canvas.toDataURL();
     },
     downloadAttachment: async (id: number) => { downloads.push(id); },
@@ -149,6 +150,26 @@ export async function verifyLocalUI() {
       await act(async () => { element.focus(); element.dispatchEvent(event); });
       if (!event.defaultPrevented) throw new Error('Missed ' + key + ' on ' + selector);
     };
+    const measureGallery = async () => {
+      const stage = host.querySelector<HTMLButtonElement>(preview)!;
+      const image = stage.querySelector('img')!;
+      await image.decode();
+      await new Promise(requestAnimationFrame);
+      const frame = stage.getBoundingClientRect();
+      const box = image.getBoundingClientRect();
+      const scale = Math.min(1, stage.clientWidth / image.naturalWidth, stage.clientHeight / image.naturalHeight);
+      if (Math.abs(frame.height - Math.min(240, frame.width * 10 / 16)) > 1 ||
+          Math.abs(box.width - image.naturalWidth * scale) > 1 || Math.abs(box.height - image.naturalHeight * scale) > 1 ||
+          Math.abs(box.left + box.right - frame.left - frame.right) > 1 || Math.abs(box.top + box.bottom - frame.top - frame.bottom) > 1) {
+        throw new Error('Screenshot must fit the centred 16:10 stage at no more than its natural size');
+      }
+      const boxes = [preview, '.screenshot-strip', 'figcaption', '.attachment-actions',
+        '.screenshot-navigation', '[aria-label="Previous screenshot"]', '[aria-label="Next screenshot"]'].map(selector => {
+        const { x, y, width, height } = host.querySelector(selector)!.getBoundingClientRect();
+        return [x, y, width, height];
+      });
+      return JSON.stringify({ boxes, scrollTop: host.querySelector('.content')!.scrollTop });
+    };
     const selected = (n: number) => {
       if (host.querySelectorAll(preview).length !== 1 ||
           host.querySelector(thumb(n))?.getAttribute('aria-pressed') !== 'true' ||
@@ -159,14 +180,24 @@ export async function verifyLocalUI() {
       }
     };
     try {
-      bug.attachments = [single[0], { ...single[0], id: 10, source_type: 'clipboard' }, { ...single[0], id: 12 }];
+      bug.attachments = [single[0], { ...single[0], id: 10, source_type: 'full_screen' }, { ...single[0], id: 12 }];
       await open('/dashboard', '.dashboard-view');
       await open('/bugs/1', thumb(1));
-      selected(1);
-      await arrow(preview, 'ArrowRight');
-      selected(2);
-      await arrow(thumb(2), 'ArrowRight');
-      selected(3);
+      const gallery = host.querySelector<HTMLElement>('.screenshots')!;
+      // Exercise both the panel's natural 16:10 ratio and the height cap.
+      for (const maxWidth of ['320px', '']) {
+        gallery.style.maxWidth = maxWidth;
+        gallery.scrollIntoView({ block: 'center' });
+        selected(1);
+        const portrait = await measureGallery();
+        await arrow(preview, 'ArrowRight');
+        selected(2);
+        if (await measureGallery() !== portrait) throw new Error('Landscape screenshot moved the gallery or report scroll');
+        await arrow(thumb(2), 'ArrowRight');
+        selected(3);
+        if (await measureGallery() !== portrait) throw new Error('Small screenshot moved the gallery or report scroll');
+        if (maxWidth) await click(thumb(1), preview);
+      }
       if (document.activeElement !== host.querySelector(thumb(3))) throw new Error('Thumbnail keyboard focus');
       await click('[aria-label="Previous screenshot"]', thumb(2));
       selected(2);
@@ -177,7 +208,7 @@ export async function verifyLocalUI() {
       await act(async () => copy.click());
       if (images.at(-1)?.target.attachmentId !== 10 || images.at(-1)?.action !== 'copy') throw new Error('Copy button ignored selection');
       await act(async () => { host.querySelector<HTMLElement>(preview)!.focus(); });
-      await click(preview, '.spotlight-panel:modal');
+      await click(preview + ' img', '.spotlight-panel:modal .annotator-version-history');
       const dialog = document.querySelector<HTMLDialogElement>('.spotlight-panel')!;
       if (!host.inert || !dialog.contains(document.activeElement) || dialog.getAttribute('aria-modal') !== 'true') throw new Error('Viewer isolation');
       await arrow('[aria-label="Close preview"]', 'ArrowLeft');
