@@ -71,6 +71,14 @@ const referenceForeignKeys: Record<ReferenceTable, string> = {
   browser: 'browser_id',
   user_role: 'user_role_id'
 };
+
+// Local taxonomy IDs are integers, but report and preset references are TEXT
+// to accommodate workspace UUIDs. Earlier numeric bindings produced e.g. "3.0".
+function referenceKeys(id: TaxonomyId): [string, string] {
+  const key = taxonomyIdKey(id)!;
+  return [key, /^\d+$/.test(key) ? key + '.0' : key];
+}
+
 const attachmentFileNameSql =
   "CASE WHEN attachments.content_hash IS NULL OR attachments.content_hash = '' THEN 'Pruned attachment' ELSE attachments.content_hash || attachments.file_extension END AS file_name";
 const MAX_CAPTURE_PRESETS = 3;
@@ -1740,6 +1748,16 @@ export class BugPocketDatabase {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
   }
 
+  // Bind strings to TEXT columns and expose the same option values on reads,
+  // including old databases and restored backups. Leave genuine nulls alone.
+  private taxonomyReferences(row: Pick<Bug, 'application_id' | 'module_id' | 'environment_id'>) {
+    return {
+      application_id: taxonomyIdKey(this.sanitizeOptionalForeignKey(row.application_id)),
+      module_id: taxonomyIdKey(this.sanitizeOptionalForeignKey(row.module_id)),
+      environment_id: taxonomyIdKey(this.sanitizeOptionalForeignKey(row.environment_id))
+    };
+  }
+
   private bugPayload(id: number): Record<string, unknown> | null {
     return (
       (this.workspaceDataDb()
@@ -3117,9 +3135,7 @@ Attachments:
     const presets = this.localDb.prepare('SELECT * FROM presets ORDER BY id LIMIT ?').all(MAX_CAPTURE_PRESETS) as CapturePreset[];
     const taxonomy = this.taxonomyDb();
     for (const preset of presets) {
-      preset.application_id = taxonomyIdKey(preset.application_id);
-      preset.module_id = taxonomyIdKey(preset.module_id);
-      preset.environment_id = taxonomyIdKey(preset.environment_id);
+      Object.assign(preset, this.taxonomyReferences(preset));
       if (preset.application_id == null || preset.module_id != null) continue;
       const app = taxonomy.prepare('SELECT id FROM applications WHERE id = ? AND is_active = 1').get(preset.application_id) as Pick<Application, 'id'> | undefined;
       if (!app) continue; // A preset can belong to another workspace.
@@ -3152,7 +3168,8 @@ Attachments:
   private savePreset(id: number | null, input: CapturePresetInput): CapturePreset {
     const name = input.name.trim();
     if (!name) throw new UserError('PRESET_NAME');
-    this.validatePresetReferences(input);
+    const refs = this.taxonomyReferences(input);
+    this.validatePresetReferences({ ...input, ...refs });
     const stamp = now();
     const duplicate = this.db.prepare('SELECT id FROM presets WHERE name = ? AND (? IS NULL OR id != ?)').get(name, id, id) as { id: number } | undefined;
     if (duplicate) throw new UserError('DUPLICATE_PRESET');
@@ -3163,7 +3180,7 @@ Attachments:
            SET name = ?, application_id = ?, module_id = ?, environment_id = ?, user_role_id = ?, entry_type_id = ?, updated_at = ?
            WHERE id = ?`
         )
-        .run(name, input.application_id, input.module_id, input.environment_id, input.user_role_id, input.entry_type_id, stamp, id);
+        .run(name, refs.application_id, refs.module_id, refs.environment_id, input.user_role_id, input.entry_type_id, stamp, id);
       return this.db.prepare('SELECT * FROM presets WHERE id = ?').get(id) as CapturePreset;
     }
     this.db
@@ -3171,7 +3188,7 @@ Attachments:
         `INSERT INTO presets (name, application_id, module_id, environment_id, user_role_id, entry_type_id, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(name, input.application_id, input.module_id, input.environment_id, input.user_role_id, input.entry_type_id, stamp, stamp);
+      .run(name, refs.application_id, refs.module_id, refs.environment_id, input.user_role_id, input.entry_type_id, stamp, stamp);
     return this.db.prepare('SELECT * FROM presets WHERE id = last_insert_rowid()').get() as CapturePreset;
   }
 
@@ -3199,9 +3216,7 @@ Attachments:
   }
 
   private assertNotUsedByPreset(column: 'application_id' | 'module_id' | 'environment_id' | 'user_role_id' | 'entry_type_id', id: TaxonomyId): void {
-    const key = taxonomyIdKey(id)!;
-    const legacyKey = /^\d+$/.test(key) ? key + '.0' : key;
-    const row = this.localDb.prepare(`SELECT COUNT(*) AS count FROM presets WHERE ${column} IN (?, ?)`).get(key, legacyKey) as { count: number };
+    const row = this.localDb.prepare(`SELECT COUNT(*) AS count FROM presets WHERE ${column} IN (?, ?)`).get(...referenceKeys(id)) as { count: number };
     if (row.count > 0) throw new UserError('PRESET_IN_USE');
   }
 
@@ -3321,7 +3336,7 @@ Attachments:
   mergeReferenceOption(tableName: ReferenceTable | string, sourceId: TaxonomyId, targetId: TaxonomyId): void {
     return this.workspaceDataDb().transaction(() => {
       const type = this.normalizeReferenceTable(tableName);
-      if (sourceId === targetId) throw new UserError('MERGE_SAME');
+      if (taxonomyIdKey(sourceId) === taxonomyIdKey(targetId)) throw new UserError('MERGE_SAME');
       const table = referenceTables[type];
       const foreignKey = referenceForeignKeys[type];
       const referenceDb = this.referenceDb(type);
@@ -3331,21 +3346,23 @@ Attachments:
       if (!target) throw new UserError('MERGE_TARGET');
 
       const dataDb = this.workspaceDataDb();
+      const sourceKeys = referenceKeys(source.id);
+      const targetKey = taxonomyIdKey(target.id);
       const updateBugs = dataDb.transaction(() =>
-        dataDb.prepare(`UPDATE bugs SET ${foreignKey} = ?, sync_status = ?, updated_at = ? WHERE ${foreignKey} = ?`)
-          .run(targetId, this.isCloudSyncReady() ? 'Sync Pending' : 'Local Only', now(), sourceId)
+        dataDb.prepare(`UPDATE bugs SET ${foreignKey} = ?, sync_status = ?, updated_at = ? WHERE ${foreignKey} IN (?, ?)`)
+          .run(targetKey, this.isCloudSyncReady() ? 'Sync Pending' : 'Local Only', now(), ...sourceKeys)
       );
       const result = updateBugs();
 
       const updateLocalReferences = this.localDb.transaction(() => {
-        const presetResult = this.localDb.prepare(`UPDATE presets SET ${foreignKey} = ?, updated_at = ? WHERE ${foreignKey} = ?`).run(targetId, now(), sourceId);
+        const presetResult = this.localDb.prepare(`UPDATE presets SET ${foreignKey} = ?, updated_at = ? WHERE ${foreignKey} IN (?, ?)`).run(targetKey, now(), ...sourceKeys);
         return presetResult;
       });
       const presetResult = updateLocalReferences();
       referenceDb.prepare(`DELETE FROM ${table} WHERE id = ?`).run(sourceId);
 
       if (this.isCloudSyncReady()) {
-        const affected = dataDb.prepare(`SELECT id FROM bugs WHERE ${foreignKey}=?`).all(targetId) as Array<{id:number}>;
+        const affected = dataDb.prepare(`SELECT id FROM bugs WHERE ${foreignKey}=?`).all(targetKey) as Array<{id:number}>;
         for (const bug of affected) this.enqueueBugSyncEvent(bug.id,'UPDATE');
         if (type === 'environment') this.enqueueEnvironmentSyncEvent(sourceId,'DELETE', {...source, is_active: 0});
       }
@@ -3599,16 +3616,16 @@ Attachments:
       params.push(filters.entryType);
     }
     if (filters.applicationId && filters.applicationId !== 'all') {
-      clauses.push('bugs.application_id = ?');
-      params.push(filters.applicationId);
+      clauses.push('bugs.application_id IN (?, ?)');
+      params.push(...referenceKeys(filters.applicationId));
     }
     if (filters.moduleId && filters.moduleId !== 'all') {
-      clauses.push('bugs.module_id = ?');
-      params.push(filters.moduleId);
+      clauses.push('bugs.module_id IN (?, ?)');
+      params.push(...referenceKeys(filters.moduleId));
     }
     if (filters.environmentId && filters.environmentId !== 'all') {
-      clauses.push('bugs.environment_id = ?');
-      params.push(filters.environmentId);
+      clauses.push('bugs.environment_id IN (?, ?)');
+      params.push(...referenceKeys(filters.environmentId));
     }
     if (filters.status === 'Discarded') {
       clauses.push('bugs.status = ?');
@@ -3633,7 +3650,7 @@ Attachments:
 
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
     const dataDb = this.workspaceDataDb();
-    return dataDb
+    const bugs = dataDb
       .prepare(
         `
         SELECT bugs.*, COALESCE(applications.name, 'General') AS application_name, COALESCE(modules.name, 'Uncategorized') AS module_name,
@@ -3663,6 +3680,7 @@ Attachments:
       `
       )
       .all(...params) as Bug[];
+    return bugs.map(bug => ({ ...bug, ...this.taxonomyReferences(bug) }));
   }
 
   getBug(id: number): BugDetails | null {
@@ -3713,7 +3731,7 @@ Attachments:
       SELECT captured_at, ai_triaged, title, note, steps_to_reproduce, expected_result, actual_result
       FROM bug_ai_originals WHERE bug_id = ?
     `).get(id) as AiOriginal | undefined;
-    return { ...bug, attachments, ...(original && { ai_original: original }) };
+    return { ...bug, ...this.taxonomyReferences(bug), attachments, ...(original && { ai_original: original }) };
   }
 
   getAttachment(id: number): Attachment | null {
@@ -3794,10 +3812,8 @@ Attachments:
     const stamp = now();
     const title = this.makeTitle(input.note);
     const dataDb = this.workspaceDataDb();
+    const refs = this.taxonomyReferences(input);
     const sanitized = {
-      applicationId: this.sanitizeOptionalForeignKey(input.application_id),
-      moduleId: this.sanitizeOptionalForeignKey(input.module_id),
-      environmentId: this.sanitizeOptionalForeignKey(input.environment_id),
       deviceId: this.sanitizeOptionalForeignKey(input.device_id),
       browserId: this.sanitizeOptionalForeignKey(input.browser_id),
       userRoleId: this.sanitizeOptionalForeignKey(input.user_role_id),
@@ -3805,7 +3821,7 @@ Attachments:
       createdBy: this.sanitizeOptionalForeignKey(input.created_by)
     };
     const tx = dataDb.transaction(() => {
-      const identity = this.nextIssueIdentity(sanitized.applicationId);
+      const identity = this.nextIssueIdentity(refs.application_id);
       const result = dataDb
         .prepare(
           `INSERT INTO bugs (issue_key, issue_prefix, issue_user_code, issue_number, entry_type, application_id, module_id, environment_id, device_id, browser_id, user_role_id, workspace_id, created_by, title, note, status, severity, created_at, updated_at)
@@ -3817,9 +3833,9 @@ Attachments:
           identity.issueUserCode,
           identity.issueNumber,
           input.entry_type || 'Bug',
-          sanitized.applicationId,
-          sanitized.moduleId,
-          sanitized.environmentId,
+          refs.application_id,
+          refs.module_id,
+          refs.environment_id,
           sanitized.deviceId,
           sanitized.browserId,
           sanitized.userRoleId,
@@ -3846,9 +3862,7 @@ Attachments:
     const stamp = now();
     const status = normalizeCaptureStatus(input.status);
     const dataDb = this.workspaceDataDb();
-    const applicationId = this.sanitizeOptionalForeignKey(input.application_id);
-    const moduleId = this.sanitizeOptionalForeignKey(input.module_id);
-    const environmentId = this.sanitizeOptionalForeignKey(input.environment_id);
+    const refs = this.taxonomyReferences(input);
     const deviceId = this.sanitizeOptionalForeignKey(input.device_id);
     const browserId = this.sanitizeOptionalForeignKey(input.browser_id);
     const userRoleId = this.sanitizeOptionalForeignKey(input.user_role_id);
@@ -3865,15 +3879,15 @@ Attachments:
         )
         .run(
           input.entry_type,
-          applicationId,
-          moduleId,
+          refs.application_id,
+          refs.module_id,
           input.title.trim() || this.makeTitle(input.note),
           input.note,
           input.other_details,
           input.steps_to_reproduce,
           input.expected_result,
           input.actual_result,
-          environmentId,
+          refs.environment_id,
           deviceId,
           browserId,
           userRoleId,
@@ -3884,7 +3898,7 @@ Attachments:
           input.issue_id,
           input.issue_url,
           input.tags,
-          this.pendingSyncStatusForBug(applicationId),
+          this.pendingSyncStatusForBug(refs.application_id),
           stamp,
           input.ai_triaged === undefined ? null : Number(input.ai_triaged),
           id

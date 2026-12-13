@@ -11,11 +11,46 @@ const directory = mkdtempSync(join(tmpdir(), 'bug-pocket-renderer-lifecycle-'));
 try {
   buildSync({ entryPoints: [entry], bundle: true, outfile: join(directory, 'test.js'), platform: 'browser', loader: { '.svg': 'text' }, define: { 'process.env.NODE_ENV': '"development"' } });
   writeFileSync(join(directory, 'test.html'), `<!doctype html><html><head><link rel="stylesheet" href="test.css"></head><body><script src="test.js"></script></body></html>`);
+  // Use the real database across Electron's serialization boundary. The other
+  // lifecycle tests replace window.bugPocket with their own in-memory doubles.
+  if (!dashboardKeyboard) writeFileSync(join(directory, 'selection-preload.cjs'), `
+    const { contextBridge, ipcRenderer } = require('electron');
+    contextBridge.exposeInMainWorld('selectionDb', {
+      getSettings: () => ipcRenderer.invoke('settings:get'),
+      updatePreset: (id, data) => ipcRenderer.invoke('settings:updatePreset', id, data),
+      createQuickBug: data => ipcRenderer.invoke('bugs:createQuick', data),
+      getBug: id => ipcRenderer.invoke('bugs:get', id),
+      updateBug: (id, data) => ipcRenderer.invoke('bugs:update', id, data)
+    });
+  `);
   writeFileSync(join(directory, 'main.cjs'), `
     const { app, BrowserWindow } = require('electron');
     app.setPath('userData', require('node:path').join(__dirname, 'userData'));
     app.whenReady().then(async () => {
-      const window = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+      const { join } = require('node:path');
+      const preload = ${dashboardKeyboard} ? undefined : join(__dirname, 'selection-preload.cjs');
+      if (preload) {
+        const project = require('node:module').createRequire(join(process.cwd(), 'package.json'));
+        project('tsx/cjs');
+        const { BugPocketDatabase } = project('./src/main/database.ts');
+        const db = new BugPocketDatabase(join(__dirname, 'selection'));
+        app.once('quit', () => db.close());
+        const first = db.addApplication('Array Corp');
+        const other = db.addApplication('Madison Reed');
+        const general = db.addModule('General', first.id);
+        const product = db.addModule('General', other.id);
+        db.updateModule(product.id, 'PDP', other.id);
+        db.addModule('Safari', other.id);
+        db.createPreset({ name: 'Test', application_id: first.id, module_id: general.id,
+          environment_id: null, entry_type_id: null, user_role_id: null });
+        const { ipcMain } = require('electron');
+        ipcMain.handle('settings:get', () => db.getSettings());
+        ipcMain.handle('settings:updatePreset', (_, id, data) => db.updatePreset(id, data));
+        ipcMain.handle('bugs:createQuick', (_, data) => db.createQuickBug(data));
+        ipcMain.handle('bugs:get', (_, id) => db.getBug(id));
+        ipcMain.handle('bugs:update', (_, id, data) => db.updateBug(id, data));
+      }
+      const window = new BrowserWindow({ show: false, webPreferences: { preload, backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
       await window.loadFile(require('node:path').join(__dirname, 'test.html'));
       const contents = window.webContents;
       contents.debugger.attach();

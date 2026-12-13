@@ -78,6 +78,63 @@ function native(db: BugPocketDatabase): Database.Database {
   return exposed.workspaceDb ?? exposed.localDb;
 }
 
+test('local selections round-trip as option keys and older decimal references still match', () => {
+  const { db, close } = fixture();
+  try {
+    const app = db.addApplication('PropertyCore');
+    const module = db.addModule('Feature Gaps', app.id);
+    const env = db.addEnvironment('QA site');
+    const ids = { application_id: app.id, module_id: module.id, environment_id: env.id };
+    const keys = { application_id: String(app.id), module_id: String(module.id), environment_id: String(env.id) };
+    const filters = { applicationId: app.id, moduleId: module.id, environmentId: env.id };
+    const sql = native(db);
+    const read = sql.prepare('SELECT application_id, module_id, environment_id FROM bugs WHERE id = ?');
+    const bug = db.createQuickBug({ ...input('Captured'), ...ids });
+    assert.deepEqual(read.get(bug.id), keys);
+    const preset = db.createPreset({ ...ids, name: 'Test', entry_type_id: null, user_role_id: null });
+    assert.deepEqual(sql.prepare('SELECT application_id, module_id, environment_id FROM presets WHERE id = ?').get(preset.id), keys);
+
+    const old = db.createQuickBug(input('Imported'));
+    const raw = [app.id, module.id, env.id].map(id => id + '.0');
+    sql.prepare('UPDATE bugs SET application_id = ?, module_id = ?, environment_id = ? WHERE id = ?').run(...raw, old.id);
+    const imported = db.getBug(old.id)!;
+    assert.deepEqual([imported.application_id, imported.module_id, imported.environment_id], Object.values(keys));
+    assert.deepEqual(Object.values(read.get(old.id) as object), raw, 'opening an old report must not rewrite it');
+    for (const appFilter of [app.id, String(app.id), raw[0]]) {
+      const found = db.listBugs({ ...filters, applicationId: appFilter });
+      assert.deepEqual(found.map(b => b.id).sort(), [bug.id, old.id].sort());
+      for (const b of found) assert.deepEqual([b.application_id, b.module_id, b.environment_id], Object.values(keys));
+    }
+    const target = db.addEnvironment('QA target');
+    db.mergeReferenceOption('environment', env.id, target.id);
+    assert.equal(db.listBugs({ environmentId: target.id }).length, 2);
+    assert.equal(db.getPresets()[0].environment_id, String(target.id));
+    db.updateBug(old.id, buildBugUpdateInput(db.getBug(old.id)!));
+    assert.deepEqual(read.get(old.id), { ...keys, environment_id: String(target.id) });
+    const cleared = db.updateBug(old.id, { ...buildBugUpdateInput(db.getBug(old.id)!), module_id: null });
+    assert.equal(cleared.module_id, null, 'an intentional No module selection stays empty');
+  } finally { close(); }
+});
+
+test('workspace UUIDs survive capture, report and preset edits and filtered reloads', () => {
+  const { db, close } = fixture();
+  try {
+    db.connectToWorkspace('selection');
+    const app = db.addApplication('Workspace');
+    const module = db.addModule('Checkout', app.id);
+    const env = db.addEnvironment('Test environment');
+    const ids = { application_id: app.id, module_id: module.id, environment_id: env.id };
+    const bug = db.createQuickBug({ ...input('Workspace capture'), ...ids });
+    const saved = db.updateBug(bug.id, buildBugUpdateInput(db.getBug(bug.id)!));
+    const preset = db.createPreset({ ...ids, name: 'Test', entry_type_id: null, user_role_id: null });
+    const edited = db.updatePreset(preset.id, { ...preset, name: 'Edited' });
+    const [listed] = db.listBugs({ applicationId: app.id, moduleId: module.id, environmentId: env.id });
+    for (const row of [bug, saved, listed, edited, db.getPresets()[0]]) {
+      assert.deepEqual([row.application_id, row.module_id, row.environment_id], Object.values(ids));
+    }
+  } finally { close(); }
+});
+
 for (const deletion of ['attachment', 'bug'] as const) {
   test(deletion + ' deletion preserves inactive workspace/annotation references until the last one', () => {
     const f = fixture();
