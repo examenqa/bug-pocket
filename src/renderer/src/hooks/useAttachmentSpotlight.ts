@@ -90,7 +90,8 @@ export function useAttachmentSpotlight({ bugId, bug, setBug }: UseAttachmentSpot
 
   async function saveAnnotation(dataUrl: string) {
     if (!bug || !current) return;
-    const created: Attachment = await window.bugPocket.saveAnnotatedAttachment(current.id, dataUrl);
+    const created: Attachment | null = await window.bugPocket.saveAnnotatedAttachment(current.id, dataUrl);
+    if (!created) return showToast('No changes to save', 'info');
     const updated: BugDetails | null = await window.bugPocket.getBug(bug.id);
     if (!updated) return;
     setBug(previous => previous?.id === updated.id ? { ...previous, attachments: updated.attachments } : previous);

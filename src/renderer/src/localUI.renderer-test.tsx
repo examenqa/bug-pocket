@@ -38,6 +38,7 @@ export async function verifyLocalUI() {
   let reviewsDiscarded = 0;
   const shortcutUpdates: string[] = [];
   const jiraUpdates: string[] = [];
+  const annotations: number[] = [];
   const downloads: number[] = [];
   const images: { action: ScreenshotAction; target: { attachmentId: number; workspaceId: string; png?: string } }[] = [];
   let copied = '';
@@ -102,6 +103,10 @@ export async function verifyLocalUI() {
       // Portrait, landscape and a small image that must keep its natural size.
       [canvas.width, canvas.height] = id === 7 ? [240, 960] : id === 10 ? [960, 240] : [64, 40];
       return canvas.toDataURL();
+    },
+    saveAnnotatedAttachment: async (id: number) => {
+      annotations.push(id);
+      return { id: id + 1 };
     },
     downloadAttachment: async (id: number) => { downloads.push(id); },
     deleteAttachment: async (id: number, scope: string) => {
@@ -239,6 +244,44 @@ export async function verifyLocalUI() {
       if (!images.at(-1)?.target.png?.startsWith('data:image/png;base64,')) throw new Error('Missing annotation composite');
       const originalDelete = dialog.querySelector<HTMLButtonElement>('[aria-label="Delete Original"]')!;
       if (!originalDelete.disabled || originalDelete.title !== 'Remove the whole screenshot from the gallery instead') throw new Error('Original must be protected');
+      const hint = originalDelete.getAttribute('aria-describedby');
+      if (!hint || document.getElementById(hint)?.textContent !== originalDelete.title ||
+          originalDelete.parentElement?.tabIndex !== 0 || getComputedStyle(originalDelete).pointerEvents !== 'none') {
+        throw new Error('Original delete explanation is unreachable');
+      }
+      const save = dialog.querySelector<HTMLButtonElement>('.annotator-save')!;
+      const undo = Array.from(dialog.querySelectorAll('button')).find(item => item.textContent === 'Undo')!;
+      const checkSave = (enabled: boolean) => {
+        if (save.disabled === enabled || undo.disabled === enabled || save.title !== (enabled ? '' : 'No changes to save')) {
+          throw new Error('Save and Undo must follow unsaved changes');
+        }
+      };
+      const canvas = dialog.querySelector<HTMLCanvasElement>('canvas[tabindex]')!;
+      async function typeAnnotation(x: number) {
+        const rect = canvas.getBoundingClientRect();
+        await act(async () => { canvas.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, clientX: rect.left + x, clientY: rect.top + 36
+        })); });
+        await act(async () => { canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'A', bubbles: true })); });
+      }
+      checkSave(false);
+      await act(async () => Array.from(dialog.querySelectorAll('button')).find(item => item.textContent === 'Text')!.click());
+      // A pending annotation completely outside the image renders the original PNG.
+      await typeAnnotation(-100);
+      checkSave(true);
+      await act(async () => save.click());
+      if (annotations.length || !dialog.innerText.includes('No changes to save')) throw new Error('Identical PNG was saved');
+      checkSave(false);
+      await typeAnnotation(24);
+      checkSave(true);
+      await act(async () => save.click());
+      if (annotations.join() !== '10') throw new Error('Expected one saved annotation');
+      checkSave(false);
+      await typeAnnotation(48);
+      await act(async () => { canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+      checkSave(true);
+      await act(async () => undo.click());
+      checkSave(false);
       await click('[aria-label="Delete Edit 2"]', '.confirm-dialog:modal');
       if (document.activeElement?.textContent !== 'Cancel' || document.querySelector('.confirm-dialog h2')?.textContent !== 'Delete Edit 2?' ||
           document.querySelector('.confirm-hint')?.textContent !== captions[1] ||

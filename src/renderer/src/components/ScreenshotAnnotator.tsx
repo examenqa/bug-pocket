@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { ConfirmButton } from './shared/ConfirmAction';
 import { ScreenshotViewport } from './ScreenshotViewport';
@@ -59,6 +59,10 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
   const [canUndo, setCanUndo] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const originalHintId = useId();
+  const hasChanges = canUndo || Boolean(textDraft?.text.trim());
+  const noChanges = 'No changes to save';
+
   const getContext = (canvas = canvasRef.current): CanvasRenderingContext2D | null => {
     const ctx = canvas?.getContext('2d');
     if (!ctx) return null;
@@ -76,7 +80,9 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
   const pushHistory = (): void => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    historyRef.current = [...historyRef.current, canvas.toDataURL('image/png')].slice(-30);
+    const snapshot = canvas.toDataURL('image/png');
+    if (snapshot === historyRef.current.at(-1)) return;
+    historyRef.current = [...historyRef.current, snapshot].slice(-30);
     setCanUndo(historyRef.current.length > 1);
   };
 
@@ -99,7 +105,9 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
   };
 
   const undo = (): void => {
+    if (saving) return;
     clearTextDraft();
+    if (textDraft?.text.trim()) return;
     clearCanvas(previewCanvasRef.current);
     if (historyRef.current.length <= 1) return;
     historyRef.current = historyRef.current.slice(0, -1);
@@ -153,7 +161,7 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (document.querySelector('.confirm-dialog:modal')) return;
+      if (event.defaultPrevented || document.querySelector('.confirm-dialog:modal')) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         undo();
@@ -161,7 +169,7 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [textDraft, saving]);
 
   const pointFromEvent = (event: React.PointerEvent<HTMLCanvasElement>): Point => {
     const rect = imageRef.current?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
@@ -295,7 +303,7 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>): void => {
-    if (event.button !== 0) return;
+    if (saving || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     const point = pointFromEvent(event);
@@ -403,10 +411,13 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
   const canvasActions = actions.bind(() => ({ ...reportTarget, png: composite() }));
   const saveAnnotatedImage = async (): Promise<void> => {
     const canvas = canvasRef.current;
-    if (!canvas || !imageRef.current?.naturalWidth) return;
+    if (saving || !canvas || !imageRef.current?.naturalWidth || (showSaveButton && !hasChanges)) return;
     setSaving(true);
     try {
-      await onSave(composite());
+      const rendered = composite();
+      // Quick Capture can attach the original without making an edit.
+      if (showSaveButton && rendered === imageDataUrl) showToast(noChanges, 'info');
+      else await onSave(rendered);
       clearCanvas(canvas);
       clearCanvas(previewCanvasRef.current);
       clearTextDraft();
@@ -453,13 +464,16 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
             {tool === 'freehand' ? 'Freehand' : tool === 'blur' ? 'Mask' : tool[0].toUpperCase() + tool.slice(1)}
           </button>
         ))}
-        <button disabled={!canUndo} onClick={undo}>
+        <button disabled={saving || !hasChanges} onClick={undo}>
           Undo
         </button>
         {showSaveButton && (
-          <button className="annotator-save" disabled={saving} onClick={() => void saveAnnotatedImage()}>
-            {saving ? 'Saving...' : saveLabel}
-          </button>
+          <span title={!hasChanges ? noChanges : undefined}>
+            <button className="annotator-save" disabled={saving || !hasChanges} title={!hasChanges ? noChanges : undefined}
+              onClick={() => void saveAnnotatedImage()}>
+              {saving ? 'Saving...' : saveLabel}
+            </button>
+          </span>
         )}
       </div>
       {activeAttachmentId && versionHistory.length > 1 && (
@@ -487,9 +501,10 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
                     <small>{label}</small>
                   </button>
                   {onDeleteEdit && (index === 0 ? (
-                    <span title={originalHint}>
+                    <span title={originalHint} tabIndex={0} aria-describedby={originalHintId}>
+                      <span id={originalHintId} hidden>{originalHint}</span>
                       <button type="button" className="version-delete" disabled aria-label="Delete Original"
-                        aria-description={originalHint} title={originalHint}><Trash2 size={14} /></button>
+                        aria-describedby={originalHintId} title={originalHint}><Trash2 size={14} /></button>
                     </span>
                   ) : (
                     <ConfirmButton className="version-delete" disabled={saving} title={`Delete ${label}`} aria-label={`Delete ${label}`}

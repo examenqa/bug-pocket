@@ -1026,6 +1026,7 @@ function pngBytesFromDataUrl(dataUrl: string): Buffer {
 function saveAnnotatedAttachment(parentId: number, dataUrl: string) {
   const bytes = pngBytesFromDataUrl(dataUrl);
   const contentHash = createHash('sha256').update(bytes).digest('hex');
+  if (db.getAttachment(parentId)?.content_hash === contentHash) return null;
   const fileExtension = '.png';
   const filePath = db.resolveAttachmentPath(contentHash, fileExtension);
   if (!existsSync(filePath)) writeFileSync(filePath, bytes);

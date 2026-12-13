@@ -1858,6 +1858,11 @@ dialog.spotlight-panel .image-size :focus-visible {
   border-color: var(--brand-navy) !important;
 }
 
+.annotator-save:disabled,
+.version-delete:disabled {
+  pointer-events: none;
+}
+
 .annotator-toolbar .annotator-save {
   background-color: var(--brand-green) !important;
   background-image: none !important;
