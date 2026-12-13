@@ -1,6 +1,8 @@
 import { parseAiErrorMessage, isAiErrorMessage } from './aiError';
 
 export const messages = {
+  SHORTCUT_DUPLICATE: 'Bug Pocket already uses this shortcut. Choose another combination.',
+  SHORTCUT_TAKEN: 'Another app or Windows is using this shortcut. Choose another combination.',
   LAST_MODULE: "An application needs at least one module. Add another before deleting this one.",
   PRESET_IN_USE: "An active preset uses this item. Update or delete the preset first.",
   PRESET_LIMIT: "You can have up to 3 Quick Capture presets. Delete one before adding another.",

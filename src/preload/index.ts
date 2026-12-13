@@ -67,6 +67,7 @@ const api = {
   updateConfigOption: (id: number, value: string) => invoke('settings:updateConfigOption', id, value),
   deleteConfigOption: (id: number) => invoke('settings:deleteConfigOption', id),
   saveTemplate: (id: number | null, name: string, templateText: string) => invoke('settings:saveTemplate', id, name, templateText),
+  resetShortcuts: (): Promise<void> => invoke('settings:resetShortcuts'),
   updateShortcut: (action: ShortcutAction, accelerator: string, enabled: boolean) => invoke('settings:updateShortcut', action, accelerator, enabled),
   updateJiraWorkspaceUrl: (value: string) => invoke('settings:updateJiraWorkspaceUrl', value),
   updateAutoBackupDirectoryPath: (value: string) => invoke('settings:updateAutoBackupDirectoryPath', value),

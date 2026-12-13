@@ -1,3 +1,4 @@
+import { defaultShortcuts, type ShortcutChange } from '../shared/shortcuts';
 import { UserError } from '../shared/userErrors';
 import type { CaptureContext } from '../shared/types';
 import { DEFAULT_OLLAMA_MODEL_NAME, normalizeOllamaModelName } from '../shared/ollamaModel';
@@ -72,11 +73,6 @@ const referenceForeignKeys: Record<ReferenceTable, string> = {
 };
 const attachmentFileNameSql =
   "CASE WHEN attachments.content_hash IS NULL OR attachments.content_hash = '' THEN 'Pruned attachment' ELSE attachments.content_hash || attachments.file_extension END AS file_name";
-const defaultShortcuts: Array<Pick<ShortcutSetting, 'action' | 'label' | 'accelerator' | 'is_enabled' | 'sort_order'>> = [
-  { action: 'quick_capture', label: 'Quick Capture Panel', accelerator: 'CommandOrControl+Alt+P', is_enabled: 1, sort_order: 0 },
-  { action: 'main_panel', label: 'Main App Panel', accelerator: 'CommandOrControl+Alt+M', is_enabled: 1, sort_order: 1 },
-  { action: 'global_screenshot', label: 'Global Screenshot', accelerator: 'CommandOrControl+Alt+S', is_enabled: 1, sort_order: 2 }
-];
 const MAX_CAPTURE_PRESETS = 3;
 const DATABASE_SCHEMA_VERSION = 5;
 
@@ -1934,10 +1930,11 @@ export class BugPocketDatabase {
   private normalizeShortcutActions(stamp: string): void {
     this.db
       .prepare(
-        "UPDATE shortcut_settings SET action = 'global_screenshot', label = 'Global Screenshot', sort_order = 2, updated_at = ? WHERE action = 'screenshot_capture' AND NOT EXISTS (SELECT 1 FROM shortcut_settings WHERE action = 'global_screenshot')"
+        "UPDATE shortcut_settings SET action = 'global_screenshot', sort_order = 2, updated_at = ? WHERE action = 'screenshot_capture' AND NOT EXISTS (SELECT 1 FROM shortcut_settings WHERE action = 'global_screenshot')"
       )
       .run(stamp);
-    this.db.prepare("UPDATE shortcut_settings SET label = 'Global Screenshot' WHERE action = 'global_screenshot'").run();
+    const rename = this.db.prepare('UPDATE shortcut_settings SET label = ? WHERE action = ? AND label != ?');
+    for (const { action, label } of defaultShortcuts) rename.run(label, action, label);
   }
 
   private removeLegacyShortcut(): void {
@@ -2146,12 +2143,11 @@ Attachments:
       .get() as BugStatusCounts;
   }
 
-  updateShortcut(action: ShortcutAction, accelerator: string, enabled: boolean): ShortcutSetting {
-    const cleaned = accelerator.trim();
-    this.db
-      .prepare('UPDATE shortcut_settings SET accelerator = ?, is_enabled = ?, updated_at = ? WHERE action = ?')
-      .run(cleaned, enabled ? 1 : 0, now(), action);
-    return this.db.prepare('SELECT * FROM shortcut_settings WHERE action = ?').get(action) as ShortcutSetting;
+  updateShortcuts(changes: ShortcutChange[]): void {
+    const update = this.db.prepare('UPDATE shortcut_settings SET accelerator = ?, is_enabled = ?, updated_at = ? WHERE action = ?');
+    this.db.transaction(() => {
+      for (const item of changes) update.run(item.accelerator.trim(), item.is_enabled, now(), item.action);
+    })();
   }
 
   // ---------------------------------------------------------------------------

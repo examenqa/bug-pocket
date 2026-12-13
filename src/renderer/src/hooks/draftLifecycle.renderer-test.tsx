@@ -26,9 +26,9 @@ async function testStartupPreferences() {
     toggleStartup: async enabled => { startupCalls.push(enabled); return { ...base, state: 'enabled', enabled }; },
     updateQuickCaptureAnnotationReview: async enabled => { reviewCalls.push(enabled); return enabled; }
   };
-  async function render(status: StartupStatus) {
+  async function render(status: StartupStatus, preference = false) {
     await act(async () => root.render(<CapturePreferencesPanel screenshotReviewEnabled={false}
-      runOnSystemStartup={false} startupStatus={status} refresh={async () => {}} />));
+      runOnSystemStartup={preference} startupStatus={status} refresh={async () => {}} />));
   }
   try {
     await render(base);
@@ -40,11 +40,20 @@ async function testStartupPreferences() {
     equal(startupCalls, [true], 'explicit startup label activation calls the existing bridge');
     await act(async () => container.querySelector<HTMLLabelElement>('label[for="quick-capture-review"]')!.click());
     equal(reviewCalls, [true], 'capture label toggles its independent setting');
-    for (const state of ['blocked', 'disabledByUser', 'disabledByPolicy'] as const) {
-      await render({ ...base, state, canEnable: false });
-      equal(container.querySelector('#run-on-startup'), null, 'Windows owns ' + state);
-      equal(container.textContent?.includes('Apps → Startup'), true, 'Windows Settings guidance');
+    const control = () => container.querySelector<HTMLInputElement>('#run-on-startup')!;
+    const hint = () => container.querySelector('#startup-status')?.textContent;
+    await render({ ...base, mode: 'ordinary', enabled: true, state: 'enabled' }, true);
+    equal([control().disabled, control().checked, hint()], [true, false, 'Start with Windows is available in the installed app.'], 'desktop ignores stale startup intent');
+    for (const state of ['blocked', 'disabledByUser', 'disabledByPolicy', 'unavailable'] as const) {
+      await render({ ...base, state, enabled: state === 'unavailable' ? null : false, canEnable: false }, true);
+      equal([control().disabled, control().checked, hint()],
+        [true, false, "Windows hasn't confirmed this. Check Settings > Apps > Startup."], 'Windows owns ' + state);
     }
+    await render(base, true);
+    equal([control().disabled, control().checked, hint()],
+      [false, false, "Windows hasn't confirmed this. Check Settings > Apps > Startup."], 'Windows has not approved a requested startup');
+    await render({ ...base, state: 'enabled', enabled: true });
+    equal([control().disabled, control().checked], [false, true], 'Windows state overrides a stale saved preference');
     equal(startupCalls, [true], 'Windows state changes do not request startup');
     passed.push('Startup and capture labels, explicit opt-in and Windows-managed state guidance');
   } finally {
@@ -194,7 +203,7 @@ async function run(): Promise<void> {
   passed.push('First-run backup folder accept, change, skip and reminders');
   await verifyModuleDefaults(passed);
   await verifySettingsCheckboxes();
-  passed.push('Settings checkbox borders, bounds and keyboard focus');
+  passed.push('Settings checkbox borders, focus, shortcut changes, Escape and conflicts');
   await verifyToasts();
   passed.push('Fake-clock toast duration, cap, overlap, hover and focus pause, priority and dismissal');
   await verifyLocalUI();

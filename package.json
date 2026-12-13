@@ -18,7 +18,7 @@
     "test:backup-extraction": "node --import tsx --test src/main/sync/backupArchiveReader.test.ts src/main/sync/backupExtraction.test.ts && node scripts/run-electron-test.cjs src/main/sync/backupRecovery.test.ts src/main/sync/backupZip64.test.ts",
     "test:packaged-smoke": "node scripts/smoke-test.cjs",
     "test:packaged-smoke:build": "npm run build && electron-builder --win --dir && npm run test:packaged-smoke",
-    "test:navigation": "node --import tsx --test src/shared/navigation.test.ts",
+    "test:navigation": "node --import tsx --test src/shared/navigation.test.ts src/main/shortcuts.test.ts",
     "test:workspace-selection": "node --import tsx --test src/main/sync/workspaceSelection.test.ts",
     "test:keep-alive": "node --import tsx --test src/main/sync/keepAlive.test.ts scripts/cloud-sync-startup.test.cjs",
     "test:capture-display": "node --test scripts/capture-display.test.cjs scripts/capture-overlay.test.cjs",

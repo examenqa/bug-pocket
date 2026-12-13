@@ -34,7 +34,10 @@ import { startSupabaseKeepAlive } from './sync/keepAlive';
 import { createBackupArchive, restoreBackupArchive } from './sync/backupService';
 import { getAssetPath } from './assetPaths';
 import { readTrayIcon, watchTaskbarTheme, type TrayIcon } from './trayIcon';
-import { getAppUserModelId, unpackedTaskbarDetails, isStoreExecution, readStartupStatus, requestStartupPreference, restoreStartupPreference, STORE_STARTUP_TASK_ID } from './startupPreference';
+import { changeShortcuts, installShortcuts } from './shortcuts';
+import { defaultShortcuts, type ShortcutChange } from '../shared/shortcuts';
+import { desktopStartup } from '../shared/startup';
+import { getAppUserModelId, unpackedTaskbarDetails, isStoreExecution, STORE_STARTUP_TASK_ID } from './startupPreference';
 import { createStoreStartupController, isStartupSecondInstance, loadStoreStartupBridge, shouldShowLaunchWindow } from './storeStartup';
 import { runGracefulShutdown } from './lifecycle';
 import { operationBarrier } from './OperationBarrier';
@@ -473,10 +476,6 @@ function notifySaved(message = 'Capture saved locally.'): void {
   }
 }
 
-function shortcutLabel(accelerator: string): string {
-  return accelerator.replace(/CommandOrControl/g, 'Ctrl').replace(/\+/g, '+');
-}
-
 function shortcutHandlers(): Record<ShortcutAction, () => void> {
   return {
     quick_capture: () => { void openQuickCapture(); },
@@ -490,7 +489,7 @@ function settingsWithShortcutStatus(): SettingsData {
   return {
     ...settings,
     defaultAutoBackupDirectoryPath: defaultAutoBackupDirectoryPath(),
-    startupStatus: storeStartup?.snapshot() ?? readStartupStatus(startupIdentity, app, backgroundStartArg),
+    startupStatus: storeStartup?.snapshot() ?? desktopStartup,
     startupChoiceRequired: Boolean(storeStartup && !db.hasStoreStartupChoice()),
     shortcuts: settings.shortcuts.map((shortcut) => ({
       ...shortcut,
@@ -713,29 +712,21 @@ async function pruneAutomatedBackups(directoryPath: string): Promise<void> {
   await Promise.all(staleBackups.map((backup) => unlink(backup.filePath).catch(() => undefined)));
 }
 
-function registerAppShortcuts(): void {
-  globalShortcut.unregisterAll();
-  shortcutRegistrationErrors = {};
-  const handlers = shortcutHandlers();
-  const usedAccelerators = new Set<string>();
-  db.getShortcutSettings().forEach((shortcut) => {
-    if (!shortcut.is_enabled || !shortcut.accelerator.trim()) return;
-    const accelerator = shortcut.accelerator.trim();
-    const normalized = accelerator.toLowerCase();
-    if (usedAccelerators.has(normalized)) {
-      shortcutRegistrationErrors[shortcut.action] = `${shortcutLabel(accelerator)} is already assigned to another Bug Pocket action.`;
-      return;
-    }
-    usedAccelerators.add(normalized);
-    const registered = globalShortcut.register(accelerator, handlers[shortcut.action]);
-    if (!registered) {
-      shortcutRegistrationErrors[shortcut.action] = `${shortcutLabel(accelerator)} could not be registered. Another app or Windows may already be using it.`;
-    }
-  });
+let shortcutsSuspended = false;
+function registerAppShortcuts(items: ShortcutChange[] = db.getShortcutSettings()) {
+  shortcutsSuspended = false;
+  shortcutRegistrationErrors = installShortcuts(globalShortcut, shortcutHandlers(), items);
   mainWindow?.webContents.send('shortcuts:changed');
+  return shortcutRegistrationErrors;
+}
+
+function saveShortcuts(changes: ShortcutChange[]): void {
+  assertAppAcceptingMutations();
+  changeShortcuts(db.getShortcutSettings(), changes, registerAppShortcuts, () => db.updateShortcuts(changes));
 }
 
 function suspendAppShortcuts(): void {
+  shortcutsSuspended = true;
   globalShortcut.unregisterAll();
 }
 
@@ -1250,24 +1241,21 @@ function registerIpc(): void {
         return status;
       });
     }
-    return mutateSettings(() => {
-      const status = requestStartupPreference(startupIdentity, app, backgroundStartArg, enabled);
-      if (status.enabled === enabled) db.updateRunOnSystemStartup(enabled);
-      return status;
-    });
+    return desktopStartup;
   });
   secureIpc.handle('settings:mergeReference', (_event, tableName: ReferenceTable, sourceId: TaxonomyId, targetId: TaxonomyId) => mutateWorkspaceSettings(() => db.mergeReferenceOption(tableName, sourceId, targetId)));
   secureIpc.handle('settings:createPreset', (_event, input: CapturePresetInput) => mutateSettings(() => db.createPreset(input)));
   secureIpc.handle('settings:updatePreset', (_event, id: number, input: CapturePresetInput) => mutateSettings(() => db.updatePreset(id, input)));
   secureIpc.handle('settings:deletePreset', (_event, id: number) => mutateSettings(() => db.deletePreset(id)));
   secureIpc.handle('settings:updateShortcut', (_event, action: ShortcutAction, accelerator: string, enabled: boolean) => {
-    assertAppAcceptingMutations();
-    db.updateShortcut(action, accelerator, enabled);
-    registerAppShortcuts();
+    saveShortcuts([{ action, accelerator: accelerator.trim(), is_enabled: enabled ? 1 : 0 }]);
     return settingsWithShortcutStatus().shortcuts.find((shortcut: ShortcutSetting) => shortcut.action === action);
   });
   secureIpc.handle('shortcuts:suspend', () => suspendAppShortcuts());
-  secureIpc.handle('shortcuts:resume', () => registerAppShortcuts());
+  secureIpc.handle('shortcuts:resume', () => {
+    if (shortcutsSuspended && !shutdownInProgress) registerAppShortcuts();
+  });
+  secureIpc.handle('settings:resetShortcuts', () => saveShortcuts(defaultShortcuts));
   secureIpc.handle('bugs:list', (_event, filters) => db.listBugs(filters));
   secureIpc.handle('bugs:count', () => db.getTotalBugCount());
   secureIpc.handle('bugs:statusCounts', () => db.getBugStatusCounts());
@@ -1539,7 +1527,6 @@ async function startApplication(): Promise<void> {
       return;
     }
     await initializeCloudSync();
-    restoreStartupPreference(startupIdentity, app, backgroundStartArg, db.getRunOnSystemStartup());
     registerIpc();
     const captureCleanup = setInterval(() => {
       if (db?.isOpen() && !shutdownInProgress && !operationBarrier.isInMaintenance) {

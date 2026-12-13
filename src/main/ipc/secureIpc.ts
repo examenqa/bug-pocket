@@ -357,7 +357,7 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   const validators: Record<string, IpcArgumentValidator> = {};
   const noArgs = [
     'window:openQuickCapture', 'window:expandQuickCaptureForReview',
-    'window:restoreQuickCaptureCompact', 'settings:get', 'get-ai-config', 'ai:getTriageTarget', 'shortcuts:suspend',
+    'window:restoreQuickCaptureCompact', 'settings:get', 'settings:resetShortcuts', 'get-ai-config', 'ai:getTriageTarget', 'shortcuts:suspend',
     'shortcuts:resume', 'bugs:count', 'bugs:statusCounts', 'capture:context', 'screenshot:getSource',
     'screenshot:cancel',
     'backup:export', 'backup:import', 'backup:chooseDirectory', 'settings:skipBackupFolderPrompt', 'app:clearCurrentWorkspace', 'app:factoryReset',

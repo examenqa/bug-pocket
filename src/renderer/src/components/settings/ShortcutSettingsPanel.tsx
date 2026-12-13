@@ -1,16 +1,11 @@
-import { friendlyError } from '../../../../shared/userErrors';
-import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Keyboard, RefreshCw } from 'lucide-react';
+import { friendlyError, messages } from '../../../../shared/userErrors';
+import { conflictsWithShortcut, shortcutDefaults } from '../../../../shared/shortcuts';
 import type { ShortcutAction, ShortcutSetting } from '../../../../shared/types';
 import { shortcutDisplay } from '../../utils/display';
 import { eventToAccelerator, isModifierOnlyKey } from '../../utils/shortcuts';
-
-const DEFAULT_SHORTCUTS: Record<ShortcutAction, { accelerator: string; enabled: boolean }> = {
-  quick_capture: { accelerator: 'CommandOrControl+Alt+P', enabled: true },
-  global_screenshot: { accelerator: 'CommandOrControl+Alt+S', enabled: true },
-  main_panel: { accelerator: 'CommandOrControl+Alt+M', enabled: true }
-};
+import { ConfirmButton } from '../shared/ConfirmAction';
 
 export function ShortcutSettingsPanel({
   shortcuts,
@@ -20,109 +15,107 @@ export function ShortcutSettingsPanel({
   refresh: () => Promise<void>;
 }) {
   const [recordingAction, setRecordingAction] = useState<ShortcutAction | null>(null);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const shortcutDescriptions: Record<ShortcutAction, string> = {
-    quick_capture: 'Opens the Quick Capture Panel',
-    global_screenshot: 'Starts global screenshot snip directly',
-    main_panel: 'Opens the Main App Panel'
-  };
+  const modified = shortcuts.some(item =>
+    item.accelerator !== shortcutDefaults[item.action].accelerator || !item.is_enabled);
 
-  const areShortcutsModified = shortcuts.some((shortcut) => {
-    const defaultShortcut = DEFAULT_SHORTCUTS[shortcut.action];
-    if (!defaultShortcut) return false;
-    return shortcut.accelerator !== defaultShortcut.accelerator || Boolean(shortcut.is_enabled) !== defaultShortcut.enabled;
-  });
-
-  const updateShortcut = async (shortcut: ShortcutSetting, accelerator: string, enabled = true): Promise<void> => {
+  const updateShortcut = async (action: ShortcutAction, accelerator: string, enabled: boolean): Promise<void> => {
     setError('');
+    if (conflictsWithShortcut(shortcuts, { action, accelerator, is_enabled: Number(enabled) })) {
+      setError(messages.SHORTCUT_DUPLICATE);
+      return;
+    }
+    setSaving(true);
     try {
-      await window.bugPocket.updateShortcut(shortcut.action, accelerator, enabled);
+      await window.bugPocket.updateShortcut(action, accelerator, enabled);
       await refresh();
-    } catch (error) {
-      setError(friendlyError(error));
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setSaving(false);
     }
   };
 
   const resetShortcuts = async (): Promise<void> => {
-    setRecordingAction(null);
     setError('');
-    await Promise.all(
-      Object.entries(DEFAULT_SHORTCUTS).map(([action, shortcut]) =>
-        window.bugPocket.updateShortcut(action as ShortcutAction, shortcut.accelerator, shortcut.enabled)
-      )
-    );
+    await window.bugPocket.resetShortcuts();
     await refresh();
   };
 
   useEffect(() => {
     if (!recordingAction) return;
-    void window.bugPocket.suspendShortcuts();
+    let active = true;
+    const cancel = () => { setRecordingAction(null); setError(''); };
+    void window.bugPocket.suspendShortcuts().catch(caught => {
+      if (active) { setRecordingAction(null); setError(friendlyError(caught)); }
+    });
     const handleKeyDown = (event: KeyboardEvent): void => {
       event.preventDefault();
       event.stopPropagation();
-      if (isModifierOnlyKey(event.key)) return;
-      if (event.key === 'Escape') {
-        setRecordingAction(null);
-        setError('');
-        return;
-      }
+      if (event.repeat || isModifierOnlyKey(event.key)) return;
+      if (event.key === 'Escape') return cancel();
       const accelerator = eventToAccelerator(event);
       if (!accelerator) {
-        setError('Use at least one modifier key plus a letter, number, or function key.');
+        setError('Press a modifier key together with a letter, number or function key.');
         return;
       }
-      const shortcut = shortcuts.find((item) => item.action === recordingAction);
-      if (!shortcut) return;
       setRecordingAction(null);
-      void updateShortcut(shortcut, accelerator, true);
+      void updateShortcut(recordingAction, accelerator, true);
     };
     window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('blur', cancel);
     return () => {
+      active = false;
       window.removeEventListener('keydown', handleKeyDown, true);
-      void window.bugPocket.resumeShortcuts();
+      window.removeEventListener('blur', cancel);
+      void window.bugPocket.resumeShortcuts().catch(caught => setError(friendlyError(caught)));
     };
-  }, [recordingAction, shortcuts]);
+  }, [recordingAction]);
 
   return (
     <div className="panel shortcuts-panel">
-      <div className="panel-heading">
-        <h2><Keyboard size={16} /> Global Shortcuts</h2>
-      </div>
       <div className="shortcut-helper-row">
-        <p className="settings-helper">Recommended defaults: Ctrl+Alt+P for Quick Capture, Ctrl+Alt+S for Global Screenshot, and Ctrl+Alt+M for the Main App Panel.</p>
-        <ConfirmButton className="shortcut-reset-button" disabled={!areShortcutsModified || !!recordingAction}
-          question="Reset all global shortcuts?" details="This replaces your custom shortcuts with the defaults."
+        <h2><Keyboard size={16} /> Shortcuts</h2>
+        <ConfirmButton className="shortcut-reset-button" disabled={!modified || !!recordingAction || saving}
+          question="Reset all shortcuts?" details="This replaces your custom shortcuts with the defaults."
           confirmLabel="Reset shortcuts" success="Shortcuts reset" onConfirm={resetShortcuts}>
           <RefreshCw size={14} />
-          Reset Shortcuts
+          Reset shortcuts
         </ConfirmButton>
       </div>
       <div className="shortcut-list">
-        {shortcuts.map((shortcut) => (
-          <div className="shortcut-row" key={shortcut.action}>
-            <div className="shortcut-copy">
-              <strong>{shortcut.label}</strong>
-              <span>{shortcutDescriptions[shortcut.action]}</span>
-              {shortcut.registration_error && (
-                <em className="shortcut-warning"><AlertTriangle size={14} /> {shortcut.registration_error}</em>
-              )}
+        {shortcuts.map(shortcut => {
+          const { action, accelerator, is_enabled } = shortcut;
+          const { label, change } = shortcutDefaults[action];
+          const recording = recordingAction === action;
+          return (
+            <div className="shortcut-row" key={action}>
+              <div className="shortcut-copy">
+                <strong>{label}</strong>
+                {shortcut.registration_error && (
+                  <em className="shortcut-warning"><AlertTriangle size={14} /> {shortcut.registration_error}</em>
+                )}
+              </div>
+              <kbd aria-live="polite" className={recording ? 'shortcut-kbd recording' : is_enabled ? 'shortcut-kbd' : 'shortcut-kbd disabled'}>
+                {recording ? 'Press new shortcut… (Esc to cancel)' : shortcutDisplay(shortcut)}
+              </kbd>
+              <button type="button" aria-label={recording ? 'Cancel shortcut change' : change}
+                disabled={saving || (!!recordingAction && !recording)}
+                onClick={() => { setError(''); setRecordingAction(recording ? null : action); }}>
+                {recording ? 'Cancel' : 'Change'}
+              </button>
+              <label className="shortcut-toggle">
+                <input type="checkbox" aria-label={label + ' shortcut enabled'} checked={!!is_enabled}
+                  disabled={saving || !!recordingAction}
+                  onChange={event => void updateShortcut(action, accelerator, event.target.checked)} />
+                Enabled
+              </label>
             </div>
-            <kbd className={shortcut.is_enabled ? 'shortcut-kbd' : 'shortcut-kbd disabled'}>{shortcut.is_enabled ? shortcutDisplay(shortcut, 'Not set') : 'Disabled'}</kbd>
-            <button onClick={() => setRecordingAction(shortcut.action)}>
-              {recordingAction === shortcut.action ? 'Press keys...' : 'Record'}
-            </button>
-            <label className="shortcut-toggle">
-              <input
-                type="checkbox"
-                checked={!!shortcut.is_enabled}
-                onChange={(event) => void updateShortcut(shortcut, shortcut.accelerator, event.target.checked)}
-              />
-              Enabled
-            </label>
-          </div>
-        ))}
+          );
+        })}
       </div>
-      {error && <p className="settings-error">{error}</p>}
+      {error && <p className="settings-error" role="alert">{error}</p>}
     </div>
   );
 }

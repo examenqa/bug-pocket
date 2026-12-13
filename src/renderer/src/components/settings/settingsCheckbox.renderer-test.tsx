@@ -1,5 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { defaultShortcuts } from '../../../../shared/shortcuts';
+import { messages } from '../../../../shared/userErrors';
 import type { SettingsData } from '../../../../shared/types';
 import { NativeOllamaSettings } from './AiSettings';
 import { CapturePreferencesPanel } from './CapturePreferencesPanel';
@@ -59,10 +61,41 @@ export async function verifySettingsCheckboxes(): Promise<void> {
     const focus = getComputedStyle(review);
     if (focus.outlineStyle === 'none' || parseFloat(focus.outlineWidth) < 1) throw new Error('Checkbox keyboard focus outline is missing');
 
-    await act(async () => root.render(<ShortcutSettingsPanel shortcuts={[{
-      id: 1, action: 'quick_capture', label: 'Quick Capture', accelerator: 'CommandOrControl+Alt+P', is_enabled: 1, sort_order: 0, updated_at: ''
-    }]} refresh={noop} />));
-    inspect('.shortcut-toggle input', 1, 'General & Hotkeys');
+    const items = defaultShortcuts.map((shortcut, id) => ({
+      ...shortcut, id, updated_at: '', label: id === 0 ? 'Quick Capture Panel' : 'Main App Panel'
+    }));
+    let suspended = 0, resumed = 0;
+    const calls: string[] = [];
+    window.bugPocket.suspendShortcuts = async () => { suspended++; };
+    window.bugPocket.resumeShortcuts = async () => { resumed++; };
+    window.bugPocket.updateShortcut = async (_action, accelerator) => {
+      calls.push(accelerator);
+      if (accelerator === 'Alt+F8') throw new Error(messages.SHORTCUT_TAKEN);
+      items[0].accelerator = accelerator;
+    };
+    const renderShortcuts = () => root.render(<ShortcutSettingsPanel shortcuts={items} refresh={async () => renderShortcuts()} />);
+    await act(async () => renderShortcuts());
+    inspect('.shortcut-toggle input', 3, 'General');
+    const changes = [...host.querySelectorAll<HTMLButtonElement>('.shortcut-row button')];
+    const names = ['Change Quick Capture shortcut', 'Change dashboard shortcut', 'Change screenshot shortcut'];
+    if (!changes.every((button, i) => button.textContent === 'Change' && button.getAttribute('aria-label') === names[i]) ||
+        /Quick Capture Panel|Main App Panel/.test(host.innerText)) throw new Error('Shortcut names must replace old database labels');
+    const chip = () => host.querySelector('.shortcut-kbd')?.textContent;
+    const change = async (key: string, ctrlKey = false) => {
+      await act(async () => changes[0].click());
+      if (chip() !== 'Press new shortcut… (Esc to cancel)') throw new Error('Expected shortcut prompt');
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, ctrlKey, bubbles: true })); });
+    };
+    await change('Escape');
+    if (chip() !== 'Ctrl+Alt+P' || calls.length) throw new Error('Escape changed shortcut');
+    await change('m', true);
+    if (calls.length || chip() !== 'Ctrl+Alt+P' || !host.innerText.includes(messages.SHORTCUT_DUPLICATE)) throw new Error('Internal shortcut conflict');
+    await change('F8');
+    if (chip() !== 'Ctrl+Alt+P' || !host.innerText.includes(messages.SHORTCUT_TAKEN)) throw new Error('Windows shortcut conflict');
+    await change('k');
+    if (chip() !== 'Alt+K' || calls.join() !== 'Alt+F8,Alt+K' || suspended !== 4 || resumed !== 4 || host.querySelector('[role=alert]')) {
+      throw new Error('The accepted shortcut should replace the old one and resume global shortcuts');
+    }
 
     await act(async () => root.render(<OptionManager title="Applications" open onToggle={noop} mutationReady
       items={[{ id: 1, label: 'Example' }]} onAdd={noop} onDelete={noop} onUpdate={noop} onToggleSync={noop} />));

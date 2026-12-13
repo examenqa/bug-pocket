@@ -72,7 +72,7 @@ export async function verifyLocalUI() {
     updateConfigOption: noop, deleteConfigOption: noop, createPreset: noop, updatePreset: noop,
     deletePreset: async (id: number) => { deleted.push(id); },
     updateJiraWorkspaceUrl: async (url: string) => { jiraUpdates.push(url); },
-    updateShortcut: async (action: string) => { shortcutUpdates.push(action); },
+    resetShortcuts: async () => { shortcutUpdates.push('reset'); },
     setDetailsDirty: noop, onDetailsFlushRequest: subscribe, onDetailsResume: subscribe,
     onToast: subscribe, onNavigate: subscribe, onSettingsChanged: subscribe,
     onShortcutsChanged: subscribe, onBugsChanged: subscribe, onAppShutdownStarted: subscribe,
@@ -270,7 +270,7 @@ export async function verifyLocalUI() {
     if (shortcutUpdates.length) throw new Error('Cancelling reset must keep custom shortcuts');
     await click('.shortcut-reset-button', '.confirm-dialog');
     await click('.confirm-submit', '.toast-message');
-    if (shortcutUpdates.length !== 3) throw new Error('Confirmed reset must restore all three shortcuts');
+    if (shortcutUpdates.join() !== 'reset') throw new Error('Confirmed reset must restore all three shortcuts');
     for (const route of ['sync', 'workspace', 'sync?card=cloud-sync', 'general?card=sync']) {
       await open('/settings/' + route, '#settings-system-heading');
     }

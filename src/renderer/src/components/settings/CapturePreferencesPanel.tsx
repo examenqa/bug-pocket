@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { desktopStartup } from '../../../../shared/startup';
+import { friendlyError, safeNotice } from '../../../../shared/userErrors';
 import type { StartupStatus } from '../../../../shared/types';
+
+const windowsGuidance = "Windows hasn't confirmed this. Check Settings > Apps > Startup.";
 
 export function CapturePreferencesPanel({
   screenshotReviewEnabled,
@@ -13,16 +17,18 @@ export function CapturePreferencesPanel({
   refresh: () => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
-  const [startupFeedback, setStartupFeedback] = useState('');
-  useEffect(() => {
-    setStartupFeedback('');
-  }, [startupStatus?.mode, startupStatus?.state, startupStatus?.enabled]);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<StartupStatus>();
+  useEffect(() => setResult(undefined), [startupStatus]);
 
   const updatePreference = async (nextEnabled: boolean): Promise<void> => {
     setSaving(true);
+    setError('');
     try {
       await window.bugPocket.updateQuickCaptureAnnotationReview(nextEnabled);
       await refresh();
+    } catch (caught) {
+      setError(friendlyError(caught));
     } finally {
       setSaving(false);
     }
@@ -30,23 +36,40 @@ export function CapturePreferencesPanel({
 
   const updateStartupPreference = async (nextEnabled: boolean): Promise<void> => {
     setSaving(true);
-    setStartupFeedback('');
+    setError('');
     try {
-      const status = await window.bugPocket.toggleStartup(nextEnabled);
-      setStartupFeedback(status.message);
+      setResult(await window.bugPocket.toggleStartup(nextEnabled));
       await refresh();
-    } catch {
-      setStartupFeedback('The startup change could not be confirmed. Refresh settings before trying again.');
+    } catch (caught) {
+      setError(friendlyError(caught));
     } finally {
       setSaving(false);
     }
   };
 
-  const blockedByUser = startupStatus?.state === 'blocked' || startupStatus?.state === 'disabledByUser';
-  const blockedByPolicy = startupStatus?.state === 'disabledByPolicy';
-  const enabled = startupStatus?.enabled ?? runOnSystemStartup;
+  // Never infer Windows approval from the preference saved in the database.
+  const status = startupStatus?.mode === 'store' ? result ?? startupStatus : desktopStartup;
+  const blocked = ['blocked', 'disabledByUser', 'disabledByPolicy'].includes(status.state);
+  const enabled = !blocked && status.enabled === true;
+  const unavailable = status.enabled === null || status.state === 'unsupported';
+  const disabled = saving || blocked || unavailable || status.state === 'enabledByPolicy' ||
+    (enabled ? status.canDisable === false : status.canEnable === false);
+  const unconfirmed = status.mode === 'store' && (blocked || unavailable ||
+    (!enabled && (runOnSystemStartup || status.canEnable === false)));
+
   return (
     <div className="settings-compact-toggle-list">
+      <section className="panel" aria-labelledby="startup-title">
+        <h2 id="startup-title">Startup</h2>
+        <div className="settings-compact-toggle">
+          <input id="run-on-startup" type="checkbox" checked={enabled} disabled={disabled}
+            aria-describedby="startup-status" onChange={event => void updateStartupPreference(event.target.checked)} />
+          <span>
+            <label htmlFor="run-on-startup">Start with Windows</label>
+            <small id="startup-status" role="status">{unconfirmed ? windowsGuidance : safeNotice(status.message)}</small>
+          </span>
+        </div>
+      </section>
       <section className="panel" aria-labelledby="capture-preferences-title">
         <h2 id="capture-preferences-title">Capture Preferences</h2>
         <div className="settings-compact-toggle">
@@ -58,25 +81,7 @@ export function CapturePreferencesPanel({
           </span>
         </div>
       </section>
-      <section className="panel" aria-labelledby="startup-title">
-        <h2 id="startup-title">Startup</h2>
-        {blockedByUser || blockedByPolicy ? (
-          <p className="settings-helper" role="status">{blockedByPolicy
-            ? 'Windows policy disables startup. Check Settings → Apps → Startup or contact your administrator.'
-            : 'To enable Bug Pocket at sign-in, turn it on in Windows Settings → Apps → Startup.'}</p>
-        ) : (
-          <div className="settings-compact-toggle">
-            <input id="run-on-startup" type="checkbox" checked={enabled}
-              disabled={saving || !startupStatus || startupStatus.enabled === null ||
-                (enabled ? startupStatus.canDisable === false : startupStatus.canEnable === false)}
-              aria-describedby="startup-status" onChange={event => void updateStartupPreference(event.target.checked)} />
-            <span>
-              <label htmlFor="run-on-startup">Run on System Startup</label>
-              <small id="startup-status" role="status">{startupFeedback || startupStatus?.message || 'Reading startup status…'}</small>
-            </span>
-          </div>
-        )}
-      </section>
+      {error && <p role="alert" className="settings-error">{error}</p>}
     </div>
   );
 }
