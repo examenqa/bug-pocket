@@ -434,7 +434,7 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
       <canvas
         ref={previewCanvasRef}
         {...canvasActions}
-        aria-label="Annotation canvas"
+        aria-label={fileName ? `Annotation canvas for ${fileName}` : 'Annotation canvas'}
         tabIndex={0}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -493,7 +493,7 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
                     </span>
                   ) : (
                     <ConfirmButton className="version-delete" disabled={saving} title={`Delete ${label}`} aria-label={`Delete ${label}`}
-                      question={`Delete ${label}?`} details="The other versions stay." confirmLabel={`Delete ${label}`}
+                      question={`Delete ${label}?`} details="The other versions stay." hint={fileName} confirmLabel={`Delete ${label}`}
                       success={`${label} deleted`} onConfirm={() => onDeleteEdit(attachment.id)}><Trash2 size={14} /></ConfirmButton>
                   ))}
                 </div>

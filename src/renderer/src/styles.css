@@ -1984,11 +1984,11 @@ dialog.spotlight-panel .image-size :focus-visible {
   z-index: 1;
 }
 
-.annotator-canvas-wrap canvas[aria-label="Annotation canvas"] {
+.annotator-canvas-wrap canvas[tabindex] {
   z-index: 2;
 }
 
-.annotator-canvas-wrap canvas[aria-label="Annotation canvas"]:focus-visible,
+.annotator-canvas-wrap canvas[tabindex]:focus-visible,
 .ai-screenshot-choice img:focus-visible,
 .spotlight-readonly-image:focus-visible {
   outline: 3px solid var(--sky-blue);
@@ -5730,6 +5730,11 @@ dialog[aria-modal="true"] :focus-visible {
 
 .ai-screenshot-row .ai-screenshot-title span {
   font-size: 14px;
+}
+
+.ai-screenshot-name {
+  display: block;
+  color: var(--muted);
 }
 
 .ai-screenshot-row .ai-screenshot-hint {

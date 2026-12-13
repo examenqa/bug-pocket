@@ -57,11 +57,12 @@ export async function verifyLocalUI() {
     reportTemplates: [{ id: 1, name: 'Full Bug Report', template_text: 'Custom template' }],
     jiraWorkspaceUrl: 'https://example.atlassian.net'
   } as unknown as SettingsData;
+  const captions = ['Snip · 2 Dec 2020, 11:55 PM', 'Full screen · 2 Dec 2020, 11:56 PM', 'Snip · 2 Dec 2020, 11:57 PM'];
   const bug = {
     id: 1, title: 'Checkout', note: 'Verify totals', entry_type: 'Bug', status: 'Draft', severity: 'High',
     created_at: '2026-11-20', updated_at: '2026-11-20', issue_id: '', issue_url: '', steps_to_reproduce: '',
     sync_status: 'Sync Pending', attachment_count: 1,
-    attachments: [{ id: 7, original_id: 7, version_count: 1, file_name: '7b666233'.repeat(8) + '.png', source_type: 'snip', created_at: '2026-12-02T23:55:00', sync_status: 'Synced' }]
+    attachments: [{ id: 7, original_id: 7, version_count: 1, file_name: '7b666233'.repeat(8) + '.png', source_type: 'snip', created_at: '2020-12-02T23:55:00', sync_status: 'Synced' }]
   };
   const subscribe = () => () => {};
   let finishImport!: () => void;
@@ -150,7 +151,7 @@ export async function verifyLocalUI() {
   async function verifyScreenshotGallery() {
     const single = bug.attachments;
     const preview = '.screenshot-preview-button';
-    const thumb = (n: number) => `.screenshot-strip [aria-label="Screenshot ${n} of 3"]`;
+    const thumb = (n: number) => `.screenshot-strip [aria-label="${captions[n - 1]}"]`;
     const arrow = async (selector: string, key: string) => {
       const element = document.querySelector<HTMLElement>(selector)!;
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
@@ -181,14 +182,15 @@ export async function verifyLocalUI() {
       if (host.querySelectorAll(preview).length !== 1 ||
           host.querySelector(thumb(n))?.getAttribute('aria-pressed') !== 'true' ||
           host.querySelector('.screenshots > .screenshot-navigation span')?.textContent !== n + ' / 3' ||
-          !host.querySelector('figcaption')?.textContent?.startsWith('Screenshot ' + n + ' ·') ||
+          host.querySelector('figcaption span')?.textContent !== captions[n - 1] ||
+          host.querySelector(thumb(n))?.getAttribute('title') !== captions[n - 1] ||
           host.querySelector(preview + ' img')?.getAttribute('src') !== host.querySelector(thumb(n) + ' img')?.getAttribute('src')) {
         throw new Error('Gallery out of step for screenshot ' + n);
       }
     };
     try {
-      bug.attachments = [single[0], { ...single[0], id: 10, original_id: 8, version_count: 3, source_type: 'full_screen' },
-        { ...single[0], id: 12, original_id: 12 }];
+      bug.attachments = [single[0], { ...single[0], id: 10, original_id: 8, version_count: 3, source_type: 'full_screen', created_at: '2020-12-02T23:56:00' },
+        { ...single[0], id: 12, original_id: 12, created_at: '2020-12-02T23:57:00' }];
       await open('/dashboard', '.dashboard-view');
       await open('/bugs/1', thumb(1));
       const gallery = host.querySelector<HTMLElement>('.screenshots')!;
@@ -220,13 +222,13 @@ export async function verifyLocalUI() {
       const dialog = document.querySelector<HTMLDialogElement>('.spotlight-panel')!;
       if (!host.inert || !dialog.contains(document.activeElement) || dialog.getAttribute('aria-modal') !== 'true') throw new Error('Viewer isolation');
       await arrow('[aria-label="Close preview"]', 'ArrowLeft');
-      if (!dialog.querySelector('p')?.textContent?.startsWith('Screenshot 1 ·')) throw new Error('Viewer navigation');
+      if (dialog.querySelector('p')?.textContent !== captions[0]) throw new Error('Viewer navigation');
       await click('.spotlight-panel [aria-label="Next screenshot"]', '.image-size img');
       const next = dialog.querySelector<HTMLButtonElement>('[aria-label="Next screenshot"]')!;
       await act(async () => { next.focus(); next.click(); });
       if (!next.disabled || !dialog.contains(document.activeElement)) throw new Error('Lost keyboard focus on last screenshot');
       await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); });
-      if (!dialog.querySelector('p')?.textContent?.startsWith('Screenshot 2 ·')) throw new Error('Arrow key after last screenshot');
+      if (dialog.querySelector('p')?.textContent !== captions[1]) throw new Error('Arrow key after last screenshot');
       const img = dialog.querySelector<HTMLImageElement>('.image-size img')!;
       await act(async () => { await img.decode(); });
       await click('[title="View at actual size"]', '.image-size');
@@ -239,6 +241,7 @@ export async function verifyLocalUI() {
       if (!originalDelete.disabled || originalDelete.title !== 'Remove the whole screenshot from the gallery instead') throw new Error('Original must be protected');
       await click('[aria-label="Delete Edit 2"]', '.confirm-dialog:modal');
       if (document.activeElement?.textContent !== 'Cancel' || document.querySelector('.confirm-dialog h2')?.textContent !== 'Delete Edit 2?' ||
+          document.querySelector('.confirm-hint')?.textContent !== captions[1] ||
           !document.querySelector('.confirm-dialog p')?.textContent?.includes('The other versions stay.')) throw new Error('Wrong edit prompt');
       await click('.confirm-submit', '.version-preview.active');
       if (dialog.querySelector('.version-preview.active')?.textContent !== 'Edit 1') throw new Error('Viewer did not switch to surviving edit');
@@ -248,11 +251,11 @@ export async function verifyLocalUI() {
       selected(2);
       await click('[title="Remove attachment"]', '.confirm-dialog');
       if (document.activeElement?.textContent !== 'Cancel' ||
-          document.querySelector('.confirm-dialog h2')?.textContent !== 'Remove the 11:55 PM full screen and its 1 earlier version from BUG-1?') throw new Error('Wrong remove prompt');
-      await click('.confirm-submit', '[aria-label="Screenshot 2 of 2"][aria-pressed="true"]');
+          document.querySelector('.confirm-dialog h2')?.textContent !== `Remove “${captions[1]}” and its 1 earlier version from BUG-1?`) throw new Error('Wrong remove prompt');
+      await click('.confirm-submit', `${thumb(3)}[aria-pressed="true"]`);
       if (bug.attachments.map(item => item.id).join() !== '7,12') throw new Error('Removed wrong screenshot');
       await click('[title="Remove attachment"]', '.confirm-dialog');
-      if (document.querySelector('.confirm-dialog h2')?.textContent !== 'Remove the 11:55 PM snip from BUG-1?') throw new Error('Single version prompt');
+      if (document.querySelector('.confirm-dialog h2')?.textContent !== `Remove “${captions[2]}” from BUG-1?`) throw new Error('Single version prompt');
       await click('.confirm-submit', preview);
       if (host.querySelector('.screenshot-strip, .screenshot-navigation')) throw new Error('Navigation left on single image');
     } finally {
@@ -338,7 +341,7 @@ export async function verifyLocalUI() {
     if (getActiveFilterChips({ syncStatus: 'Sync Pending' }, settings).length) throw new Error('Unexpected sync chip');
     await click('.support-nav', '#help-backup-note');
     await open('/bugs/1', '.screenshots figcaption');
-    const name = 'Screenshot 1 · Snip · 2 Dec, 11:55 PM';
+    const name = captions[0];
     if (host.querySelector('figcaption span')?.textContent !== name ||
         host.querySelector('.screenshot-preview-button img')?.getAttribute('alt') !== name) throw new Error('Expected readable screenshot name');
     for (const key of ['mouse', 'F10', 'ContextMenu']) await imageShortcut('.screenshot-preview-button', key, 7);

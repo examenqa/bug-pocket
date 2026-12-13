@@ -5,7 +5,7 @@ import type { AiTriageTarget } from '../../../../shared/types';
 interface AiSendConfirmationModalProps {
   opener?: HTMLButtonElement | null;
   target: AiTriageTarget;
-  firstScreenshot: { preview?: string; imageProps?: React.ImgHTMLAttributes<HTMLImageElement> } | null;
+  firstScreenshot: { label: string; preview?: string; imageProps?: React.ImgHTMLAttributes<HTMLImageElement> } | null;
   toastSlot?: React.ReactNode;
   refining: boolean;
   refreshed: boolean;
@@ -61,11 +61,11 @@ export function AiSendConfirmationModal({
                   aria-describedby={`${dialogId}-timing`}
                   onChange={(event) => setIncludeFirstScreenshot(event.target.checked)}
                 />
-                <span id={`${dialogId}-screenshot`}>Also send the first screenshot</span>
+                <span id={`${dialogId}-screenshot`}>Also send this screenshot <span className="ai-screenshot-name">{firstScreenshot.label}</span></span>
               </span>
               <span className="ai-screenshot-hint" id={`${dialogId}-timing`}>Text only is usually ready in a few seconds. Including the screenshot takes up to a minute but gives more specific suggestions.</span>
             </span>
-            {firstScreenshot.preview && <img {...firstScreenshot.imageProps} src={firstScreenshot.preview} alt="First screenshot" width={160} height={100} />}
+            {firstScreenshot.preview && <img {...firstScreenshot.imageProps} src={firstScreenshot.preview} alt={firstScreenshot.label} width={160} height={100} />}
           </label>
         )}
         {checking && <p role="status">Checking the current request…</p>}

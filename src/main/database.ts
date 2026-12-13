@@ -1,3 +1,4 @@
+import { reportScreenshots } from '../shared/attachmentNames';
 import { defaultShortcuts, type ShortcutChange } from '../shared/shortcuts';
 import { UserError } from '../shared/userErrors';
 import type { CaptureContext } from '../shared/types';
@@ -3702,16 +3703,7 @@ Attachments:
       )
       .get(id) as Bug | undefined;
     if (!bug) return null;
-    const attachments = this.screenshotHistories(id).map(versions => {
-      const original = versions[0];
-      return {
-        ...versions[versions.length - 1],
-        original_id: original.id,
-        capture_source: original.source_type,
-        captured_at: original.created_at,
-        version_count: versions.length
-      };
-    }).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    const attachments = reportScreenshots(this.screenshotHistories(id));
     const original = dataDb.prepare(`
       SELECT captured_at, ai_triaged, title, note, steps_to_reproduce, expected_result, actual_result
       FROM bug_ai_originals WHERE bug_id = ?
@@ -3727,7 +3719,9 @@ Attachments:
   }
 
   getReportImagePath(bugId: number): string {
-    const attachments = this.getBug(bugId)?.attachments ?? [];
+    // Report-level clipboard copy prefers the most recent annotation.
+    const attachments = (this.getBug(bugId)?.attachments ?? [])
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
     const image = attachments.find(attachment => attachment.source_type === 'annotation') ?? attachments[0];
     if (!image?.content_hash) throw new UserError('SCREENSHOT_MISSING');
     return this.resolveAttachmentPath(image.content_hash, image.file_extension);
@@ -3935,12 +3929,12 @@ Attachments:
     });
   }
 
-  createAttachment(contentHash: string, fileExtension: string, mimeType = 'image/png', sourceType = 'snip', pendingCapture = false): number {
+  createAttachment(contentHash: string, fileExtension: string, mimeType = 'image/png', sourceType = 'snip', pendingCapture = false, capturedAt = now()): number {
     const dataDb = this.workspaceDataDb();
     const tx = dataDb.transaction(() => {
       const result = dataDb
         .prepare('INSERT INTO attachments (bug_id, content_hash, file_extension, mime_type, source_type, sync_status, created_at, pending_capture_until) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?)')
-        .run(contentHash, fileExtension, mimeType, sourceType, 'Local Only', now(), pendingCapture ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null);
+        .run(contentHash, fileExtension, mimeType, sourceType, 'Local Only', capturedAt, pendingCapture ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null);
       return Number(result.lastInsertRowid);
     });
     return tx();

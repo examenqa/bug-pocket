@@ -1,3 +1,4 @@
+import { screenshotLabel } from '../../../shared/attachmentNames';
 import { friendlyError } from '../../../shared/userErrors';
 import { AttachmentGallery } from '../components/AttachmentGallery';
 import { ConfirmButton } from '../components/shared/ConfirmAction';
@@ -471,6 +472,7 @@ export function BugDetailsView({
           opener={confirmationOpener.current}
           target={aiConfirmation.target}
           firstScreenshot={aiConfirmation.attachment ? {
+            label: screenshotLabel(aiConfirmation.attachment),
             preview: attachmentPreviews[aiConfirmation.attachment.id],
             imageProps: { tabIndex: 0, ...imageActions.bind(() => targetFor(aiConfirmation.attachment!.id)) }
           } : null}

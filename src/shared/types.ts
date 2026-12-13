@@ -73,6 +73,8 @@ export interface Attachment {
   capture_source?: AttachmentSourceType;
   original_id?: number;
   captured_at?: string;
+  show_seconds?: boolean;
+  capture_suffix?: string;
   version_count?: number;
   sync_status: SyncStatus;
   last_sync_at: string;

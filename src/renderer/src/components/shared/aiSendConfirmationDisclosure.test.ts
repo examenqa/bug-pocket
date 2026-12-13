@@ -42,7 +42,7 @@ function renderConfirmation(target: ModalProps['target']): string {
   const exports = loadComponent('AiSendConfirmationModal.tsx');
   assert.ok(exports.AiSendConfirmationModal);
   return renderToStaticMarkup(React.createElement(exports.AiSendConfirmationModal, {
-    target, firstScreenshot: { preview: 'data:image/png;base64,AAAA' }, refining: false, refreshed: false, checking: false,
+    target, firstScreenshot: { label: 'Snip · 13 Dec, 12:25 PM', preview: 'data:image/png;base64,AAAA' }, refining: false, refreshed: false, checking: false,
     onCancel: () => {}, onSend: () => {}
   }));
 }
@@ -65,7 +65,9 @@ test('Gemini fallback disclosure renders the preferred model, then fallbacks, wi
   const checkbox = markup.match(/<input[^>]*type="checkbox"[^>]*>/)?.[0];
   assert.ok(checkbox, 'first screenshot opt-in is available');
   assert.doesNotMatch(checkbox, /\bchecked\b/);
-  assert.match(markup, /Also send the first screenshot/);
+  assert.match(markup, /Also send this screenshot/);
+  assert.match(markup, /Snip · 13 Dec, 12:25 PM<\/span>/);
+  assert.match(markup, /alt="Snip · 13 Dec, 12:25 PM"/);
   assert.match(markup, /Text only is usually ready in a few seconds\. Including the screenshot takes up to a minute but gives more specific suggestions\./);
   assert.match(checkbox, /aria-describedby="[^"]*-timing/);
   assert.match(markup, /Send text only/);

@@ -1,3 +1,4 @@
+import { screenshotLabel } from '../../../shared/attachmentNames';
 import React, { act, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useAiTriage } from './useAiTriage';
@@ -15,7 +16,7 @@ const passed:string[]=[];
 function equal(a:unknown,b:unknown,message:string){if(JSON.stringify(a)!==JSON.stringify(b))throw new Error(message+JSON.stringify({a,b}));}
 function deferred<T>(){let resolve!:(v:T)=>void;const promise=new Promise<T>(yes=>{resolve=yes;});return {promise,resolve};}
 const target: AiTriageTarget = { provider: 'Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'test-model', fallbackModels: [], workspaceId: 'A' };
-const screenshot = { id: 41, bug_id: 1, content_hash: 'a'.repeat(64), file_extension: 'png', file_name: 'a'.repeat(64) + '.png' } as Attachment;
+const screenshot = { id: 41, bug_id: 1, source_type: 'snip', created_at: '2020-12-13T12:25:08', content_hash: 'a'.repeat(64), file_extension: 'png', file_name: 'a'.repeat(64) + '.png' } as Attachment;
 const preview = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF5kAAAAASUVORK5CYII=';
 const initial={id:1,title:'original',note:'tester note',steps_to_reproduce:'old steps',expected_result:'expected',actual_result:'actual',severity:'Medium',status:'Draft',attachments:[]} as unknown as BugDetails;
 const settings={applications:[],modules:[],currentWorkspaceId:'A',aiTriageEnabled:false,ollamaModelName:'qwen3-vl:8b'} as unknown as SettingsData;
@@ -41,7 +42,7 @@ function Host() {
   {review && <AiSendConfirmationModal
    key={review.version}
    target={review.target}
-   firstScreenshot={review.attachment ? { preview } : null}
+   firstScreenshot={review.attachment ? { label: screenshotLabel(review.attachment), preview } : null}
    refining={Boolean(review.refinementNote.trim())}
    refreshed={review.refreshed}
    checking={api.checkingAiConfirmation}
@@ -227,7 +228,7 @@ async function run(){
   const checkbox = screenshotChoice();
   if (!checkbox) throw new Error('Missing screenshot checkbox');
   const label = checkbox.labels?.[0];
-  if (!label || label.control !== checkbox || !label.textContent?.includes('Also send the first screenshot')) {
+  if (!label || label.control !== checkbox || !label.textContent?.includes('Also send this screenshot')) {
    throw new Error('Screenshot checkbox must be associated with its visible label');
   }
   await act(async () => label.click());

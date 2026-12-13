@@ -1,6 +1,6 @@
 import { withFriendlyErrors, publicFailure } from './ipc/friendlyErrors';
 import { friendlyError, messages, UserError } from '../shared/userErrors';
-import { screenshotDownloadName } from '../shared/attachmentNames';
+import { captureStamp, screenshotDownloadName } from '../shared/attachmentNames';
 import { AiRequestRegistry } from './ai/aiRequestRegistry';
 import { createTriageDispatchGuard, type AiDispatchGuard } from './ai/triageDispatchGuard';
 import { assertAiProviderAvailable, assertConfiguredAiTriageAvailable } from './ai/providerAvailability';
@@ -77,7 +77,7 @@ let isQuitting = false;
 let shutdownInProgress = false;
 let gracefulShutdownComplete = false;
 let gracefulShutdownPromise: Promise<void> | null = null;
-let pendingQuickScreenshotDataUrl = '';
+let pendingQuickScreenshot: { dataUrl: string; capturedAt: string } | null = null;
 let screenshotStarting = false;
 const aiRequests = new AiRequestRegistry();
 let screenshotBugId: number | null = null;
@@ -341,7 +341,7 @@ function discardQuickCaptures(finish = true): void {
   db.assertCaptureContext(context);
   db.discardPendingCaptures();
   if (finish) db.finishCapture(context);
-  pendingQuickScreenshotDataUrl = '';
+  pendingQuickScreenshot = null;
   restoreQuickCaptureCompactSize();
 }
 
@@ -392,7 +392,7 @@ async function openQuickCapture(): Promise<void> {
   const target = quickWindow;
   if (!target) return;
   const canFocus = () => !shutdownInProgress && !isQuitting && target === quickWindow && !target.isDestroyed();
-  if (!pendingQuickScreenshotDataUrl) restoreQuickCaptureCompactSize();
+  if (!pendingQuickScreenshot) restoreQuickCaptureCompactSize();
   quickWindow?.show();
   quickWindow?.moveTop();
   quickWindow?.setAlwaysOnTop(true);
@@ -882,7 +882,7 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
     target?.window.focus();
     return;
   }
-  if (!bugId && pendingQuickScreenshotDataUrl) {
+  if (!bugId && pendingQuickScreenshot) {
     await openQuickCapture();
     quickWindow?.webContents.send('quickScreenshot:reviewReady');
     return;
@@ -983,14 +983,14 @@ async function startScreenshotCapture(bugId?: number): Promise<void> {
   }
 }
 
-function persistScreenshotDataUrl(dataUrl: string): { id: number; fileName: string; contentHash: string } {
+function persistScreenshotDataUrl(dataUrl: string, capturedAt?: string): { id: number; fileName: string; contentHash: string } {
   const bytes = pngBytesFromDataUrl(dataUrl);
   const contentHash = createHash('sha256').update(bytes).digest('hex');
   const fileExtension = '.png';
   const fileName = `${contentHash}${fileExtension}`;
   const filePath = db.resolveAttachmentPath(contentHash, fileExtension);
   if (!existsSync(filePath)) writeFileSync(filePath, bytes);
-  const id = db.createAttachment(contentHash, fileExtension, 'image/png', 'snip', true);
+  const id = db.createAttachment(contentHash, fileExtension, 'image/png', 'snip', true, capturedAt);
   return { id, fileName, contentHash };
 }
 
@@ -1009,7 +1009,7 @@ async function saveScreenshot(dataUrl: string): Promise<{ id: number; fileName: 
   }
   const review = db.getQuickCaptureAnnotationReview();
   const result = review ? null : persistScreenshotDataUrl(dataUrl);
-  if (review) pendingQuickScreenshotDataUrl = dataUrl;
+  if (review) pendingQuickScreenshot = { dataUrl, capturedAt: new Date().toISOString() };
   if (!quickWindow || !isWindowOnScreen(quickWindow)) await openQuickCapture();
   else await quickWindowReady;
   if (result) quickWindow?.webContents.send('screenshot:captured', result);
@@ -1093,9 +1093,9 @@ async function exportScreenshot(owner: BrowserWindow, action: ScreenshotAction, 
     }
     image = target.png ? nativeImage.createFromDataURL(target.png) : nativeImage.createFromPath(file.sourcePath);
   } else {
-    if (owner !== quickWindow || !pendingQuickScreenshotDataUrl) throw new UserError('CAPTURE_REOPEN');
+    if (owner !== quickWindow || !pendingQuickScreenshot) throw new UserError('CAPTURE_REOPEN');
     requireCapture(context);
-    name = `Quick Capture Screenshot ${db.listPendingCaptures().length + 1}.png`;
+    name = `Quick Capture ${captureStamp(new Date(pendingQuickScreenshot.capturedAt))}.png`;
     image = nativeImage.createFromDataURL(target.png);
   }
   if (image.isEmpty()) throw new UserError('IMAGE_INVALID');
@@ -1118,9 +1118,9 @@ async function downloadAttachment(id: number): Promise<AttachmentDownloadResult>
 }
 
 async function attachPendingQuickScreenshot(dataUrl: string): Promise<{ id: number; fileName: string; contentHash: string }> {
-  if (!pendingQuickScreenshotDataUrl) throw new UserError('CAPTURE_REOPEN');
-  const result = persistScreenshotDataUrl(dataUrl);
-  pendingQuickScreenshotDataUrl = '';
+  if (!pendingQuickScreenshot) throw new UserError('CAPTURE_REOPEN');
+  const result = persistScreenshotDataUrl(dataUrl, pendingQuickScreenshot.capturedAt);
+  pendingQuickScreenshot = null;
   restoreQuickCaptureCompactSize();
   await openQuickCapture();
   quickWindow?.webContents.send('screenshot:captured', result);
@@ -1128,7 +1128,7 @@ async function attachPendingQuickScreenshot(dataUrl: string): Promise<{ id: numb
 }
 
 async function discardPendingQuickScreenshot(): Promise<void> {
-  pendingQuickScreenshotDataUrl = '';
+  pendingQuickScreenshot = null;
   restoreQuickCaptureCompactSize();
   await openQuickCapture();
 }
@@ -1169,7 +1169,7 @@ function requireCapture(context: CaptureContext | null): void {
 
 function assertCaptureTransition(): void {
   db.assertCaptureTransition();
-  if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new UserError('CAPTURE_BUSY');
+  if (screenshotStarting || snipOverlays || pendingQuickScreenshot) throw new UserError('CAPTURE_BUSY');
 }
 
 function logUnexpected(error: unknown): void {
@@ -1308,7 +1308,7 @@ function registerIpc(): void {
   secureIpc.handle('bugs:statusCounts', () => db.getBugStatusCounts());
   secureIpc.handle('bugs:get', (_event, id: number) => db.getBug(id));
   secureIpc.handle('bugs:createQuick', (_event, input) => {
-    if (screenshotStarting || snipOverlays || pendingQuickScreenshotDataUrl) throw new UserError('CAPTURE_BUSY');
+    if (screenshotStarting || snipOverlays || pendingQuickScreenshot) throw new UserError('CAPTURE_BUSY');
     if (!input.capture_context) throw new UserError('CAPTURE_REOPEN');
     db.assertCaptureContext(input.capture_context);
     const bug = mutateWorkspace(() => db.createQuickBug(input));
@@ -1413,7 +1413,7 @@ function registerIpc(): void {
   secureIpc.handle('screenshot:cancel', (event) => {
     if (snipOverlays?.has(event.sender)) return cancelScreenshotCapture();
   });
-  secureIpc.handle('quickScreenshot:getPending', (_event, context: CaptureContext | null) => { if (pendingQuickScreenshotDataUrl) requireCapture(context); return pendingQuickScreenshotDataUrl; });
+  secureIpc.handle('quickScreenshot:getPending', (_event, context: CaptureContext | null) => { if (pendingQuickScreenshot) requireCapture(context); return pendingQuickScreenshot?.dataUrl ?? ''; });
   secureIpc.handle('quickScreenshot:attachPending', (_event, dataUrl: string, context: CaptureContext | null) => { requireCapture(context); return mutateWorkspace(() => attachPendingQuickScreenshot(dataUrl)); });
   secureIpc.handle('quickScreenshot:discardPending', (_event, context: CaptureContext | null) => { requireCapture(context); return discardPendingQuickScreenshot(); });
   secureIpc.handle('backup:export', () => exportBackup());

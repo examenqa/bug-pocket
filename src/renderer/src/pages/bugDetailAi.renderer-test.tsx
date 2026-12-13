@@ -1,3 +1,4 @@
+import { screenshotLabel } from '../../../shared/attachmentNames';
 import React, { act } from 'react';
 import { installFakeClock } from '../utils/fakeClock.renderer-test';
 import { createRoot } from 'react-dom/client';
@@ -98,9 +99,9 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     check(document.activeElement === button('Cancel'), 'Inert opener cannot take focus');
     const checkbox = dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     const row = checkbox.labels?.[0];
-    check(row?.control === checkbox && document.getElementById(checkbox.getAttribute('aria-labelledby')!)?.textContent === 'Also send the first screenshot', label + ' screenshot label');
+    check(row?.control === checkbox && document.getElementById(checkbox.getAttribute('aria-labelledby')!)?.textContent === `Also send this screenshot ${screenshotLabel(screenshot)}`, label + ' screenshot label');
     const thumb = row.querySelector('img');
-    check(thumb?.src === preview && !dialog.textContent?.includes(screenshot.content_hash!), label + ' uses the local thumbnail');
+    check(thumb?.src === preview && thumb.alt === screenshotLabel(screenshot) && !dialog.textContent?.includes(screenshot.content_hash!), label + ' uses the local thumbnail');
     const caption = document.getElementById(checkbox.getAttribute('aria-labelledby')!)!;
     const hint = document.getElementById(checkbox.getAttribute('aria-describedby')!)!;
     const box = checkbox.getBoundingClientRect();

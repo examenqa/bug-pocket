@@ -47,7 +47,7 @@ export function AttachmentGallery({ gallery, workspaceId, title, reportId, readO
   }, [selected?.id, current?.id]);
 
   if (!selected) return <p className="muted">No screenshots attached.</p>;
-  const name = screenshotLabel(selected, index + 1);
+  const name = screenshotLabel(selected);
   const target = { attachmentId: selected.id, workspaceId };
   const source = () => target;
   const dataUrl = attachmentPreviews[selected.id];
@@ -94,26 +94,29 @@ export function AttachmentGallery({ gallery, workspaceId, title, reportId, readO
           )}
           {count > 1 && (
             <div className="screenshot-strip" ref={strip} role="group" aria-label="Screenshots">
-              {attachments.map((attachment, i) => (
-                <button type="button" key={attachment.id} aria-label={`Screenshot ${i + 1} of ${count}`}
-                  aria-pressed={i === index} title={screenshotLabel(attachment, i + 1)}
-                  onClick={() => select(i)}
-                  {...images.bind(() => {
-                    select(i);
-                    return { attachmentId: attachment.id, workspaceId };
-                  })}>
-                  {attachmentPreviews[attachment.id] ? <img src={attachmentPreviews[attachment.id]} alt="" /> : i + 1}
-                </button>
-              ))}
+              {attachments.map((attachment, i) => {
+                const label = screenshotLabel(attachment);
+                return (
+                  <button type="button" key={attachment.id} aria-label={label}
+                    aria-pressed={i === index} title={label}
+                    onClick={() => select(i)}
+                    {...images.bind(() => {
+                      select(i);
+                      return { attachmentId: attachment.id, workspaceId };
+                    })}>
+                    {attachmentPreviews[attachment.id] ? <img src={attachmentPreviews[attachment.id]} alt="" /> : '…'}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
         <figcaption>
           <span>{name}</span>
           <span className="attachment-actions">
-            <button type="button" className="icon-button" title="Download screenshot" aria-label="Download screenshot"
+            <button type="button" className="icon-button" title="Download screenshot" aria-label={`Download ${name}`}
               onClick={() => void download()}><Download size={15} /></button>
-            {!readOnly && <ConfirmButton className="icon-button danger" title="Remove attachment"
+            {!readOnly && <ConfirmButton className="icon-button danger" title="Remove attachment" aria-label={`Remove ${name}`}
               question={removalQuestion(selected, reportId)}
               confirmLabel="Remove screenshot" success="Screenshot removed" onConfirm={() => onRemove(selected.id, 'screenshot')}>
               <Trash2 size={15} /></ConfirmButton>}
@@ -122,7 +125,7 @@ export function AttachmentGallery({ gallery, workspaceId, title, reportId, readO
       </figure>
       {controls}
       {open && (
-        <ModalDialog className="spotlight-panel" aria-label="Screenshot preview" onDismiss={closeViewer}
+        <ModalDialog className="spotlight-panel" aria-label={`${name} preview`} onDismiss={closeViewer}
           initialFocus={close} dismissOnBackdrop onKeyDown={navigate}>
           <header className="spotlight-header">
             <div>

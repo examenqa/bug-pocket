@@ -20,26 +20,86 @@ function fixture() {
   return { dir, db, close: () => { db.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 
-test('report screenshot captions, order and PNG download names agree for saved and annotated images', () => {
-  const f = fixture();
+test('capture order, labels and filenames survive adding, editing and removing other screenshots', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 13, 15) });
+  const { db, close } = fixture();
   try {
-    const sources = ['snip', 'screenshot', 'clipboard', 'uploaded_image'];
-    const ids = sources.map(source => f.db.createAttachment(hash, '.png', 'image/png', source));
-    const bug = f.db.createQuickBug(input('check captions', ids));
-    const edit = f.db.createAnnotatedAttachment(ids[2], hash, '.png');
-    const latest = f.db.createAnnotatedAttachment(edit.id, hash, '.png');
-    native(f.db).prepare('UPDATE attachments SET created_at = ? WHERE bug_id = ?').run('2026-12-02T23:55:00', bug.id);
-    const report = f.db.getBug(bug.id)!;
-    assert.deepEqual(report.attachments.map(item => item.id), [latest.id, ids[3], ids[1], ids[0]]);
-    const labels = ['Pasted', 'Imported', 'Full screen', 'Snip'];
-    report.attachments.forEach((item, i) => {
-      assert.equal(screenshotLabel(item, i + 1), `Screenshot ${i + 1} · ${labels[i]} · 2 Dec, 11:55 PM`);
-      assert.equal(screenshotDownloadName(report, item.id), `${report.issue_key} Screenshot ${i + 1}.png`);
-    });
-    assert.equal(screenshotLabel({ ...report.attachments[3], created_at: '2026-01-01T00:05:00' }, 1), 'Screenshot 1 · Snip · 1 Jan, 12:05 AM');
-    assert.equal(screenshotDownloadName(report, edit.id), null);
-    assert.equal(screenshotDownloadName({ ...report, issue_key: '../wrong' }, latest.id), `BUG-${report.id} Screenshot 1.png`);
-  } finally { f.close(); }
+    const year = 2026;
+    const add = (source: string, minute: number) => db.createAttachment(
+      hash, '.png', 'image/png', source, false, new Date(year, 11, 13, 12, minute, 8).toISOString()
+    );
+    const pasted = add('clipboard', 28);
+    const snip = add('snip', 25);
+    const bug = db.createQuickBug(input('capture order', [pasted, snip]));
+    const report = () => db.getBug(bug.id)!;
+    const labels = () => report().attachments.map(screenshotLabel);
+    const initial = ['Snip · 13 Dec, 12:25 PM', 'Pasted · 13 Dec, 12:28 PM'];
+    assert.deepEqual(labels(), initial);
+    const full = add('screenshot', 26);
+    db.attachScreenshotToBug(bug.id, full);
+    const edit = db.createAnnotatedAttachment(snip, hash, '.png');
+    const latest = db.createAnnotatedAttachment(edit.id, hash, '.png');
+    assert.deepEqual(report().attachments.map(item => item.id), [latest.id, full, pasted]);
+    assert.deepEqual(labels(), [initial[0], 'Full screen · 13 Dec, 12:26 PM', initial[1]]);
+    assert.equal(screenshotDownloadName(report(), latest.id), `${bug.issue_key} ${year}-12-13 1225.png`);
+    assert.equal(screenshotDownloadName(report(), edit.id), null);
+    assert.equal(screenshotDownloadName({ ...report(), issue_key: '../wrong' }, latest.id), `BUG-${bug.id} ${year}-12-13 1225.png`);
+    db.deleteAttachment(full);
+    db.deleteAttachment(latest.id, 'edit');
+    assert.deepEqual(labels(), initial);
+    db.deleteAttachment(edit.id);
+    assert.deepEqual(labels(), [initial[1]]);
+    assert.equal(screenshotDownloadName(report(), pasted), `${bug.issue_key} ${year}-12-13 1228.png`);
+  } finally { close(); }
+});
+
+test('only matching local minutes show seconds and only identical seconds get stable suffixes', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 13, 15) });
+  const { db, close } = fixture();
+  try {
+    const year = 2026;
+    const add = (second: number) => db.createAttachment(hash, '.png', 'image/png', 'snip', false,
+      new Date(year, 11, 13, 12, 25, second).toISOString());
+    const first = add(8);
+    const second = add(51);
+    const bug = db.createQuickBug(input('same minute', [first, second]));
+    const report = () => db.getBug(bug.id)!;
+    const labels = () => report().attachments.map(screenshotLabel);
+    const base = `${bug.issue_key} ${year}-12-13 1225`;
+    assert.deepEqual(labels(), ['Snip · 13 Dec, 12:25:08 PM', 'Snip · 13 Dec, 12:25:51 PM']);
+    assert.equal(screenshotDownloadName(report(), first), base + '08.png');
+    const same = add(8);
+    db.attachScreenshotToBug(bug.id, same);
+    const extra = add(8);
+    db.attachScreenshotToBug(bug.id, extra);
+    const names = labels();
+    assert.equal(new Set(names).size, 4);
+    assert.match(names[0], /^Snip · 13 Dec, 12:25:08 PM · [A-Z0-9]+$/);
+    assert.equal(names[3], 'Snip · 13 Dec, 12:25:51 PM');
+    const filename = screenshotDownloadName(report(), same)!;
+    assert.ok(filename.startsWith(base + '08-') && filename.endsWith('.png'));
+    assert.notEqual(filename, screenshotDownloadName(report(), first));
+    const edit = db.createAnnotatedAttachment(same, hash, '.png');
+    db.deleteAttachment(first);
+    assert.deepEqual(labels(), names.slice(1));
+    assert.equal(screenshotDownloadName(report(), edit.id), filename);
+    const other = db.createQuickBug(input('different report', [add(8)]));
+    assert.equal(screenshotLabel(db.getBug(other.id)!.attachments[0]), 'Snip · 13 Dec, 12:25 PM');
+  } finally { close(); }
+});
+
+test('older captures show the year and fall back to attachment creation time without an original timestamp', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 13, 15) });
+  const { db, close } = fixture();
+  try {
+    const year = 2025;
+    const id = db.createAttachment(hash, '.png', 'image/png', 'uploaded_image', false, `${year}-01-01T00:05:00`);
+    const bug = db.createQuickBug(input('earlier year', [id]));
+    const report = db.getBug(bug.id)!;
+    const item = { ...report.attachments[0], captured_at: '' };
+    assert.equal(screenshotLabel(item), `Imported · 1 Jan ${year}, 12:05 AM`);
+    assert.equal(screenshotDownloadName({ ...report, attachments: [item] }, id), `${report.issue_key} ${year}-01-01 0005.png`);
+  } finally { close(); }
 });
 
 test('gallery removal deletes all three versions, their queue entries and unreferenced files', () => {

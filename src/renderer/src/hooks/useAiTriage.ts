@@ -1,3 +1,4 @@
+import { screenshotLabel } from '../../../shared/attachmentNames';
 import { Dispatch, MutableRefObject, SetStateAction, useEffect, useRef, useState } from 'react';
 import { messages } from '../../../shared/userErrors';
 import type { ToastAction } from '../components/shared/ToastBanner';
@@ -243,7 +244,7 @@ export function useAiTriage({
   const sendAiRequest = async (currentBug: BugDetails, review: AiConfirmation, includeFirstScreenshot: boolean): Promise<void> => {
     const screenshot = includeFirstScreenshot ? review.attachment : null;
     if (screenshot && !screenshot.content_hash) {
-      showToast('The first screenshot is unavailable. Try sending text only.', 'error');
+      showToast(`${screenshotLabel(screenshot)} is unavailable. Try sending text only.`, 'error');
       return;
     }
     const refining = Boolean(review.refinementNote.trim());
