@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ConfirmButton } from './ConfirmAction';
 import { ModalDialog } from './ModalDialog';
 import { submitSupportFeedback } from '../../utils/supportFeedback';
@@ -72,6 +72,10 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
   const messageRef = useRef<HTMLTextAreaElement | null>(null);
   const reportRef = useRef<HTMLTextAreaElement | null>(null);
   const formId = useId();
+
+  useLayoutEffect(() => {
+    if (open) controller.reopen();
+  }, [open, controller]);
 
   const closeAndKeepDraft = (): void => {
     setSelectedIds([]);

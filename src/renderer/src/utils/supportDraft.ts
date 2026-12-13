@@ -125,6 +125,11 @@ export function createSupportDraftController(initialCategory: SupportDraftMode) 
 
   return {
     getSnapshot: (): SupportDraftSnapshot => snapshot,
+    reopen: (): void => {
+      // A submission already owns its payload. Reopening must keep its lock
+      // and any delivery warning while restoring the entry point's category.
+      if (snapshot.category !== initialCategory) publish({ ...snapshot, category: initialCategory });
+    },
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

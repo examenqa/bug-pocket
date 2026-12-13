@@ -61,7 +61,7 @@ export async function verifyLocalUI() {
   const captions = ['Snip · 2 Dec 2020, 11:55 PM', 'Full screen · 2 Dec 2020, 11:56 PM', 'Snip · 2 Dec 2020, 11:57 PM'];
   const bug = {
     id: 1, title: 'Checkout', note: 'Verify totals', entry_type: 'Bug', status: 'Draft', severity: 'High',
-    created_at: '2026-11-20', updated_at: '2026-11-20', issue_id: '', issue_url: '', steps_to_reproduce: '',
+    created_at: '2026-11-20', updated_at: '2026-11-20', issue_id: '', issue_url: '', steps_to_reproduce: '', expected_result: '', actual_result: '',
     sync_status: 'Sync Pending', attachment_count: 1,
     attachments: [{ id: 7, original_id: 7, version_count: 1, file_name: '7b666233'.repeat(8) + '.png', source_type: 'snip', created_at: '2020-12-02T23:55:00', sync_status: 'Synced' }]
   };
@@ -89,6 +89,7 @@ export async function verifyLocalUI() {
     getPendingQuickScreenshot: async () => reviewImage,
     expandQuickCaptureForReview: noop, restoreQuickCaptureCompact: noop,
     discardPendingQuickScreenshot: async () => { reviewsDiscarded++; reviewImage = ''; },
+    getSupportVersions: async () => ({ app_version: '1.1.1', windows_version: '10.0.26100' }),
     hasFfmpegSource: async () => false, getSettings: async () => settings,
     getAiConfig: async () => ({ customSystemPrompt: 'Custom prompt', hasApiKey: false, configuredProviders: {} }),
     copyText: async (text: string) => { copied = text; },
@@ -151,6 +152,28 @@ export async function verifyLocalUI() {
         last.target.workspaceId !== 'saved') throw new Error('Screenshot target or default action for ' + key);
     if (key === 'c' ? last.action !== 'copy' : typeof last.action !== 'object') throw new Error('Screenshot shortcut ' + key);
     if (key === 'mouse' && (typeof last.action !== 'object' || last.action.x !== 124 || last.action.y !== 53)) throw new Error('Menu position');
+  }
+
+  async function verifySupportRoute(action: string, expected: string, other: string) {
+    const launch = async () => {
+      if (expected !== 'ai_output') await click('.support-nav', '#help-backup-note');
+      const opener = Array.from(document.querySelectorAll<HTMLButtonElement>('.support-popover button, .report-actions-section > button'))
+        .find(button => button.textContent === action);
+      if (!opener) throw new Error('Missing support route ' + action);
+      await act(async () => opener.click());
+      const category = document.querySelector<HTMLSelectElement>('.support-modal select');
+      if (category?.value !== expected) throw new Error('Wrong support category for ' + action);
+      return category;
+    };
+    const select = await launch();
+    await act(async () => {
+      select.value = other;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    if (select.value !== other) throw new Error('Cannot change support category');
+    await click('.support-modal footer button', '.support-nav');
+    await launch();
+    await click('.support-modal footer button', '.support-nav');
   }
 
   async function verifyScreenshotGallery() {
@@ -382,8 +405,10 @@ export async function verifyLocalUI() {
     if (host.querySelector('.clear-filters')) throw new Error('Clear filters must clear the selection');
     await click('.filter-toggle', '.filter-panel-shell.open');
     if (getActiveFilterChips({ syncStatus: 'Sync Pending' }, settings).length) throw new Error('Unexpected sync chip');
-    await click('.support-nav', '#help-backup-note');
+    await verifySupportRoute('Report a Bug', 'bug', 'feature');
+    await verifySupportRoute('Request a Feature', 'feature', 'ai_output');
     await open('/bugs/1', '.screenshots figcaption');
+    await verifySupportRoute('Report inappropriate AI output', 'ai_output', 'bug');
     await document.fonts.ready;
     const form = host.querySelector('.detail-narrative-panel')!;
     const field = form.querySelector('textarea[placeholder]')!;
