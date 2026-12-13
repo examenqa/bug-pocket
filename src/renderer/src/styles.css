@@ -1650,11 +1650,12 @@ button.entry-title {
 }
 
 .spotlight-panel {
-  padding: 0;
   display: grid;
-  grid-template-rows: auto minmax(260px, 1fr) auto;
-  width: min(980px, calc(100vw - 56px));
-  max-height: calc(100vh - 56px);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 0;
+  width: calc(100vw - 48px);
+  height: calc(100vh - 48px);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 12px;
   background: #061b42;
@@ -1662,20 +1663,28 @@ button.entry-title {
   overflow: hidden;
 }
 
+.spotlight-panel .toast-stack {
+  top: 68px;
+  max-height: calc(100vh - 68px);
+}
+
 .spotlight-header {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
   gap: 16px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  color: white;
+}
+
+.spotlight-header > div:first-child {
+  min-width: 0;
+  flex: 1;
 }
 
 .spotlight-header h2 {
-  max-width: 760px;
   margin: 0;
-  color: #ffffff;
+  color: white;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1683,41 +1692,109 @@ button.entry-title {
 
 .spotlight-header p {
   margin-top: 5px;
-  color: rgba(255, 255, 255, 0.72);
+  color: #c7d9ef;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 
-.spotlight-header .icon-button {
+.spotlight-header .icon-button, .image-zoom button {
   flex: 0 0 auto;
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  color: white;
 }
 
-.spotlight-header .icon-button:hover {
-  background: rgba(255, 255, 255, 0.16);
+.spotlight-header .icon-button:hover, .image-zoom button:hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .spotlight-stage {
   display: grid;
-  place-items: center;
-  min-height: 360px;
-  padding: 18px;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08), transparent 42%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0));
-  overflow: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  padding: 12px;
+  background: linear-gradient(180deg, #162e54, #071d40);
 }
 
-.spotlight-stage img {
+.spotlight-stage .annotator {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  min-height: 0;
+  gap: 10px;
+}
+
+.screenshot-viewport {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  gap: 10px;
+}
+
+.image-scroll {
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.image-size {
+  flex: none;
+  margin: auto;
+}
+
+.image-size img, .image-size .annotator-canvas-wrap {
   display: block;
-  max-width: 100%;
-  max-height: calc(100vh - 190px);
-  object-fit: contain;
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.34);
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+
+.image-size img {
+  background: white;
+  border-radius: 5px;
+}
+
+.image-zoom, .screenshot-navigation {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.image-zoom {
+  color: white;
+}
+
+.image-zoom button {
+  min-height: 32px;
+  padding: 0 10px;
+}
+
+.image-zoom button[aria-pressed="true"] {
+  background: #dcecff;
+  color: var(--brand-navy);
+  border-color: #dcecff;
+}
+
+.image-zoom output, .screenshot-navigation span {
+  min-width: 50px;
+  text-align: center;
+}
+
+dialog.spotlight-panel[aria-modal="true"] :focus-visible {
+  outline: 2px solid var(--sky-blue);
+  outline-offset: 2px;
+}
+
+dialog.spotlight-panel .image-size :focus-visible {
+  outline-offset: -3px;
 }
 
 .annotator {
@@ -1832,13 +1909,6 @@ button.entry-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.annotator-version-empty {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .annotator-canvas-wrap {
@@ -1956,24 +2026,6 @@ button.entry-title {
   border-radius: 10px;
   color: rgba(255, 255, 255, 0.82);
   font-weight: 700;
-}
-
-.spotlight-controls {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  padding: 12px 16px 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.spotlight-controls button {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-}
-
-.spotlight-controls button:hover {
-  background: rgba(255, 255, 255, 0.18);
 }
 
 .badge,
@@ -2801,8 +2853,53 @@ kbd {
 
 .screenshots {
   display: grid;
-  gap: 12px;
-  margin-bottom: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.screenshot-strip {
+  position: relative;
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 7px;
+  padding: 4px;
+  height: 74px;
+}
+
+.screenshot-strip button {
+  flex: 0 0 80px;
+  height: 54px;
+  padding: 2px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+.screenshot-strip button:hover {
+  border-color: #93b9e3;
+}
+
+.screenshot-strip button[aria-pressed="true"] {
+  border-color: #0b63ce;
+  box-shadow: 0 0 0 2px #d5e8ff;
+}
+
+.screenshot-strip img {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  border: none;
+  box-shadow: none;
+  object-fit: contain;
+}
+
+.screenshots > .screenshot-navigation {
+  color: var(--brand-navy);
 }
 
 figure {
@@ -5981,14 +6078,6 @@ dialog[aria-modal="true"] :focus-visible {
 
 .quick-read-only-notice {
   margin: 0;
-}
-
-.spotlight-readonly-image {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  margin: auto;
-  object-fit: contain;
 }
 
 .issue-key {

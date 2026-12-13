@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ComponentPropsWithoutRef, type KeyboardEv
 import { createPortal } from 'react-dom';
 
 type ModalDialogProps = Pick<ComponentPropsWithoutRef<'dialog'>,
-  'children' | 'className' | 'style' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'> & {
+  'children' | 'onKeyDown' | 'className' | 'style' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'> & {
   role?: 'dialog' | 'alertdialog';
   opener?: HTMLElement | null;
   initialFocus?: RefObject<HTMLElement>;
@@ -56,7 +56,7 @@ function containTab(event: KeyboardEvent<HTMLDialogElement>): void {
   }
 }
 
-export function ModalDialog({ initialFocus, opener, role = 'dialog', onDismiss, dismissOnBackdrop, children, ...props }: ModalDialogProps) {
+export function ModalDialog({ initialFocus, opener, role = 'dialog', onDismiss, dismissOnBackdrop, children, onKeyDown, ...props }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -87,6 +87,7 @@ export function ModalDialog({ initialFocus, opener, role = 'dialog', onDismiss, 
         if (dialogs.at(-1) !== event.currentTarget) return;
         if (event.key === 'Escape') event.stopPropagation();
         if (event.key === 'Tab') containTab(event);
+        onKeyDown?.(event);
       }}
       onMouseDown={event => {
         if (!dismissOnBackdrop || event.target !== event.currentTarget) return;

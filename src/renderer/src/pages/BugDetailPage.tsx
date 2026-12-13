@@ -1,16 +1,15 @@
 import { friendlyError } from '../../../shared/userErrors';
-import { screenshotLabel } from '../../../shared/attachmentNames';
+import { AttachmentGallery } from '../components/AttachmentGallery';
 import { ConfirmButton } from '../components/shared/ConfirmAction';
 import { ModalDialog } from '../components/shared/ModalDialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Camera, Check, Copy, ChevronLeft, ChevronRight, Clipboard, Download, Gauge, Save, Trash2, X } from 'lucide-react';
-import type { AttachmentDownloadResult, BugDetails, CaptureStatus, SettingsData, TaxonomyId } from '../../../shared/types';
+import { ArrowLeft, Camera, Check, Copy, ChevronRight, Clipboard, Gauge, Save, Trash2 } from 'lucide-react';
+import type { BugDetails, CaptureStatus, SettingsData, TaxonomyId } from '../../../shared/types';
 import { Badge } from '../components/shared/Badge';
 import { PillDropdown } from '../components/shared/PillDropdown';
 import { useScreenshotActions } from '../hooks/useScreenshotActions';
 import { ToastDestination, useToast } from '../components/shared/ToastContext';
 import { OptionSelect, ReferenceSelect } from '../components/shared/OptionSelect';
-import { ScreenshotAnnotator } from '../components/ScreenshotAnnotator';
 import { formatDate, generateReport, openTrackerIssue, IssuePlatformLink } from '../services/reports';
 import {
   getEntryDisplay,
@@ -66,17 +65,8 @@ export function BugDetailsView({
   } = useAutoSave({ bug, setBug, saveCallback: saveBugCallback, showToast: showDetailsToast, pauseAutoSave: backRequested });
 
   const developerReadOnly = !settings.currentWorkspaceCanWrite;
-  const {
-    attachmentPreviews,
-    closeSpotlight,
-    currentSpotlightAttachment,
-    currentSpotlightPreview,
-    openAttachmentSpotlight,
-    saveSpotlightAnnotation,
-    selectSpotlightVersion,
-    showSpotlightIndex,
-    spotlight
-  } = useAttachmentSpotlight({ bugId, bug, setBug });
+  const gallery = useAttachmentSpotlight({ bugId, bug, setBug });
+  const { attachmentPreviews, selected } = gallery;
   const {
     cancelAi,
     restoreOriginal,
@@ -180,9 +170,7 @@ export function BugDetailsView({
     if (developerReadOnly) return;
     try { await flushSync(); showDetailsToast('Details saved successfully.'); } catch { /* Save owner reports the failure. */ }
   };
-  const spotlightTarget = spotlight && bug.attachments[spotlight.index] ? targetFor(bug.attachments[spotlight.index].id) : undefined;
-  const spotlightName = currentSpotlightAttachment && spotlight
-    ? screenshotLabel(currentSpotlightAttachment, spotlight.index + 1) : 'Attachment preview';
+
   const original = bug.ai_original;
   const previouslyTriaged = original?.ai_triaged === 1;
   const restoreLabel = previouslyTriaged ? 'Restore saved note' : 'Restore original';
@@ -225,14 +213,6 @@ export function BugDetailsView({
     setCopied(name);
     setTimeout(() => setCopied(''), 1200);
   };
-  const copyImage = async (): Promise<void> => {
-    try {
-      await window.bugPocket.copyReportImage(bug.id, settings.currentWorkspaceId);
-      showDetailsToast('Image copied.');
-    } catch (error) {
-      showDetailsToast(friendlyError(error), 'error');
-    }
-  };
   const openIssuePlatform = async (platform: IssuePlatformLink): Promise<void> => {
     try {
       const template = settings.reportTemplates.find(item => item.name === `${platform} Format`);
@@ -264,9 +244,7 @@ export function BugDetailsView({
         return merged;
       });
     }
-    closeSpotlight();
   };
-  const downloadAttachment = async (attachmentId: number): Promise<void> => { await window.bugPocket.downloadAttachment(attachmentId) as AttachmentDownloadResult; };
   const deleteReport = async (): Promise<void> => {
     if (developerReadOnly) return;
     try { await flushSync(); } catch { return; } // Autosave reports failures.
@@ -427,31 +405,8 @@ export function BugDetailsView({
               <h2>Attachments</h2>
               {!developerReadOnly && <button onClick={addScreenshot}><Camera size={16} /> Add Screenshot</button>}
             </div>
-            <div className="screenshots">
-              {bug.attachments.map((attachment, index) => {
-                const name = screenshotLabel(attachment, index + 1);
-                return <figure key={attachment.id}>
-                  {attachmentPreviews[attachment.id] ? (
-                    <button {...imageActions.bind(() => targetFor(attachment.id))} className="screenshot-preview-button" type="button" onClick={() => void openAttachmentSpotlight(index)} aria-label={`Open ${name} preview`}>
-                      <img src={attachmentPreviews[attachment.id]} alt={name} />
-                    </button>
-                  ) : (
-                    <div className="screenshot-placeholder">Preview loading...</div>
-                  )}
-                  <figcaption>
-                    <span>{name}</span>
-                    <span className="attachment-actions">
-                      <button className="icon-button" title="Download screenshot" onClick={() => void downloadAttachment(attachment.id)}><Download size={15} /></button>
-                      {!developerReadOnly && <ConfirmButton className="icon-button danger" title="Remove attachment"
-                        question={`Remove Screenshot ${index + 1} from ${reportId}?`}
-                        confirmLabel="Remove screenshot" success="Screenshot removed" onConfirm={() => removeAttachment(attachment.id)}>
-                        <Trash2 size={15} /></ConfirmButton>}
-                    </span>
-                  </figcaption>
-                </figure>;
-              })}
-              {!bug.attachments.length && <p className="muted">No screenshots attached.</p>}
-            </div>
+            <AttachmentGallery gallery={gallery} workspaceId={settings.currentWorkspaceId ?? null} title={entryDisplay.title}
+              reportId={reportId} readOnly={developerReadOnly} onRemove={removeAttachment} />
           </div>
           <fieldset className="detail-sidebar-section external-tracking read-only-fieldset" disabled={developerReadOnly} aria-label="External tracking">
             <h2>External Tracking</h2>
@@ -497,7 +452,7 @@ export function BugDetailsView({
                 </div>
               )}
               <button type="button" onClick={() => void copy('Full Bug Report')}>{copied === 'Full Bug Report' ? <Check size={16} /> : <Clipboard size={16} />} Copy report</button>
-              <button type="button" onClick={() => void copyImage()} disabled={!bug.attachments.length}>Copy image</button>
+              <button type="button" disabled={!selected} onClick={() => void imageActions.copy(() => targetFor(selected.id))}>Copy image</button>
               {['Quick Report', 'Linear Format', 'Jira Format'].map((name) => (
                 <button key={name} onClick={() => copy(name)}>{copied === name ? <Check size={16} /> : <Clipboard size={16} />} Copy {name}</button>
               ))}
@@ -537,43 +492,6 @@ export function BugDetailsView({
           { id: 'actual', label: 'Current actual result', text: bug.actual_result }
         ] : undefined}
       />
-      {spotlight && (
-        <ModalDialog className="spotlight-panel" aria-label="Screenshot preview" onDismiss={() => closeSpotlight()} dismissOnBackdrop>
-            <header className="spotlight-header">
-              <div>
-                <h2>{spotlight.bugTitle}</h2>
-                <p>{spotlightName} ({spotlight.index + 1} of {spotlight.attachments.length})</p>
-              </div>
-              <button className="icon-button" aria-label="Close preview" onClick={() => closeSpotlight()}><X size={18} /></button>
-            </header>
-            <div className="spotlight-stage">
-              {spotlight.loading && <div className="spotlight-message">Loading preview...</div>}
-              {!spotlight.loading && spotlight.error && <div className="spotlight-message">{spotlight.error}</div>}
-              {!spotlight.loading && currentSpotlightPreview && currentSpotlightAttachment && (developerReadOnly ? (
-                <img tabIndex={0} {...imageActions.bind(() => targetFor(currentSpotlightAttachment.id))} className="spotlight-readonly-image" src={currentSpotlightPreview} alt={spotlightName} />
-              ) : (
-                <ScreenshotAnnotator
-                  key={currentSpotlightAttachment.id}
-                  reportTarget={spotlightTarget}
-                  activeAttachmentId={currentSpotlightAttachment.id}
-                  imageDataUrl={currentSpotlightPreview}
-                  fileName={spotlightName}
-                  versionHistory={spotlight.lineage}
-                  versionPreviews={spotlight.lineagePreviews}
-                  onSelectVersion={(attachment) => void selectSpotlightVersion(attachment)}
-                  onSave={saveSpotlightAnnotation}
-                />
-              ))}
-            </div>
-            {spotlight.attachments.length > 1 && (
-              <div className="spotlight-controls">
-                <button disabled={spotlight.index === 0} onClick={() => showSpotlightIndex(spotlight.index - 1)}><ChevronLeft size={16} /> Previous</button>
-                <button disabled={spotlight.index === spotlight.attachments.length - 1} onClick={() => showSpotlightIndex(spotlight.index + 1)}>Next <ChevronRight size={16} /></button>
-              </div>
-            )}
-            <ToastDestination />
-        </ModalDialog>
-      )}
     </section>
   );
 }

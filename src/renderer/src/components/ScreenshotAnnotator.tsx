@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ScreenshotViewport } from './ScreenshotViewport';
 import { useScreenshotActions } from '../hooks/useScreenshotActions';
 import { UserError, friendlyError } from '../../../shared/userErrors';
 import { useToast } from './shared/ToastContext';
@@ -116,8 +117,9 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
       const previewCanvas = previewCanvasRef.current;
       if (!image || !canvas || !previewCanvas) return;
       const rect = image.getBoundingClientRect();
-      const width = Math.max(1, Math.round(rect.width));
-      const height = Math.max(1, Math.round(rect.height));
+      const width = reportTarget ? image.naturalWidth / getDpr() : Math.round(rect.width);
+      const height = reportTarget ? image.naturalHeight / getDpr() : Math.round(rect.height);
+      if (!width || !height) return;
       resizeDrawingCanvas(canvas, width, height, true);
       resizeDrawingCanvas(previewCanvas, width, height, false);
       if (!historyRef.current.length) resetHistory();
@@ -161,8 +163,8 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
   const pointFromEvent = (event: React.PointerEvent<HTMLCanvasElement>): Point => {
     const rect = imageRef.current?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
     return {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top
+      x: (event.clientX - rect.left) * event.currentTarget.width / (getDpr() * rect.width),
+      y: (event.clientY - rect.top) * event.currentTarget.height / (getDpr() * rect.height)
     };
   };
 
@@ -422,6 +424,24 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
     setMode(tool);
   };
 
+  const drawing = (
+    <div className={mode === 'text' ? 'annotator-canvas-wrap text-mode' : 'annotator-canvas-wrap'}>
+      <img onContextMenu={canvasActions.onContextMenu} ref={imageRef} src={imageDataUrl} alt={fileName ?? 'Attachment preview'} onLoad={() => window.dispatchEvent(new Event('resize'))} />
+      <canvas ref={canvasRef} aria-hidden="true" />
+      <canvas
+        ref={previewCanvasRef}
+        {...canvasActions}
+        aria-label="Annotation canvas"
+        tabIndex={0}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onKeyDown={handleKeyDown}
+      />
+    </div>
+  );
+
   return (
     <div className="annotator">
       <div className="annotator-toolbar" aria-label="Annotation tools">
@@ -439,49 +459,31 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
           </button>
         )}
       </div>
-      {activeAttachmentId && (
+      {activeAttachmentId && versionHistory.length > 1 && (
         <div className="annotator-version-history" aria-label="Version History">
           <div>
             <strong>Version History</strong>
-            <span>{versionHistory.length > 1 ? `${versionHistory.length} versions` : 'No previous edits'}</span>
+            <span>{versionHistory.length} versions</span>
           </div>
-          {versionHistory.length > 0 ? (
-            <div className="annotator-version-strip">
-              {versionHistory.map((attachment, index) => (
-                <button
-                  className={attachment.id === activeAttachmentId ? 'active' : ''}
-                  key={attachment.id}
-                  {...(reportTarget && versionPreviews[attachment.id]?.startsWith('data:image/png;')
-                    ? actions.bind(() => ({ ...reportTarget, png: versionPreviews[attachment.id] }))
-                    : {})}
-                  onClick={() => onSelectVersion?.(attachment)}
-                  type="button"
-                >
-                  {versionPreviews[attachment.id] ? <img src={versionPreviews[attachment.id]} alt={`Version ${index + 1}`} /> : <span>{index + 1}</span>}
-                  <small>{index === 0 ? 'Original' : `Edit ${index}`}</small>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="annotator-version-empty">Version history will appear here after you save annotated copies.</p>
-          )}
+          <div className="annotator-version-strip">
+            {versionHistory.map((attachment, index) => (
+              <button
+                className={attachment.id === activeAttachmentId ? 'active' : ''}
+                key={attachment.id}
+                {...(reportTarget && versionPreviews[attachment.id]?.startsWith('data:image/png;')
+                  ? actions.bind(() => ({ ...reportTarget, png: versionPreviews[attachment.id] }))
+                  : {})}
+                onClick={() => onSelectVersion?.(attachment)}
+                type="button"
+              >
+                {versionPreviews[attachment.id] ? <img src={versionPreviews[attachment.id]} alt={`Version ${index + 1}`} /> : <span>{index + 1}</span>}
+                <small>{index === 0 ? 'Original' : `Edit ${index}`}</small>
+              </button>
+            ))}
+          </div>
         </div>
       )}
-      <div className={mode === 'text' ? 'annotator-canvas-wrap text-mode' : 'annotator-canvas-wrap'}>
-        <img onContextMenu={canvasActions.onContextMenu} ref={imageRef} src={imageDataUrl} alt={fileName ?? 'Attachment preview'} onLoad={() => window.dispatchEvent(new Event('resize'))} />
-        <canvas ref={canvasRef} aria-hidden="true" />
-        <canvas
-          ref={previewCanvasRef}
-          {...canvasActions}
-          aria-label="Annotation canvas"
-          tabIndex={0}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onKeyDown={handleKeyDown}
-        />
-      </div>
+      {reportTarget ? <ScreenshotViewport>{drawing}</ScreenshotViewport> : drawing}
     </div>
   );
 });
@@ -503,8 +505,6 @@ function resizeDrawingCanvas(canvas: HTMLCanvasElement, width: number, height: n
 
   canvas.width = nextWidth;
   canvas.height = nextHeight;
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return;

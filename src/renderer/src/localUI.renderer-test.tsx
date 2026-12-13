@@ -38,6 +38,7 @@ export async function verifyLocalUI() {
   let reviewsDiscarded = 0;
   const shortcutUpdates: string[] = [];
   const jiraUpdates: string[] = [];
+  const downloads: number[] = [];
   const images: { action: ScreenshotAction; target: { attachmentId: number; workspaceId: string; png?: string } }[] = [];
   let copied = '';
   const writes: string[] = [];
@@ -95,7 +96,13 @@ export async function verifyLocalUI() {
       if (input.note === 'Already writing') await new Promise<void>(resolve => { finishSave = resolve; });
       return { ...bug, ...input };
     },
-    getBug: async () => bug, listBugs: async () => [bug], getAttachmentPreview: async () => document.createElement('canvas').toDataURL(),
+    getBug: async () => bug, listBugs: async () => [bug], getAttachmentPreview: async (id: number) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 300 + id;
+      return canvas.toDataURL();
+    },
+    downloadAttachment: async (id: number) => { downloads.push(id); },
+    deleteAttachment: async (id: number) => { bug.attachments = bug.attachments.filter(item => item.id !== id); },
     getAttachmentLineage: async () => bug.attachments,
     screenshotAction: async (action: ScreenshotAction, target: typeof images[number]['target']) => {
       images.push({ action, target });
@@ -130,6 +137,79 @@ export async function verifyLocalUI() {
         last.target.workspaceId !== 'saved') throw new Error('Screenshot target or default action for ' + key);
     if (key === 'c' ? last.action !== 'copy' : typeof last.action !== 'object') throw new Error('Screenshot shortcut ' + key);
     if (key === 'mouse' && (typeof last.action !== 'object' || last.action.x !== 124 || last.action.y !== 53)) throw new Error('Menu position');
+  }
+
+  async function verifyScreenshotGallery() {
+    const single = bug.attachments;
+    const preview = '.screenshot-preview-button';
+    const thumb = (n: number) => `.screenshot-strip [aria-label="Screenshot ${n} of 3"]`;
+    const arrow = async (selector: string, key: string) => {
+      const element = document.querySelector<HTMLElement>(selector)!;
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      await act(async () => { element.focus(); element.dispatchEvent(event); });
+      if (!event.defaultPrevented) throw new Error('Missed ' + key + ' on ' + selector);
+    };
+    const selected = (n: number) => {
+      if (host.querySelectorAll(preview).length !== 1 ||
+          host.querySelector(thumb(n))?.getAttribute('aria-pressed') !== 'true' ||
+          host.querySelector('.screenshots > .screenshot-navigation span')?.textContent !== n + ' / 3' ||
+          !host.querySelector('figcaption')?.textContent?.startsWith('Screenshot ' + n + ' ·') ||
+          host.querySelector(preview + ' img')?.getAttribute('src') !== host.querySelector(thumb(n) + ' img')?.getAttribute('src')) {
+        throw new Error('Gallery out of step for screenshot ' + n);
+      }
+    };
+    try {
+      bug.attachments = [single[0], { ...single[0], id: 10, source_type: 'clipboard' }, { ...single[0], id: 12 }];
+      await open('/dashboard', '.dashboard-view');
+      await open('/bugs/1', thumb(1));
+      selected(1);
+      await arrow(preview, 'ArrowRight');
+      selected(2);
+      await arrow(thumb(2), 'ArrowRight');
+      selected(3);
+      if (document.activeElement !== host.querySelector(thumb(3))) throw new Error('Thumbnail keyboard focus');
+      await click('[aria-label="Previous screenshot"]', thumb(2));
+      selected(2);
+      await imageShortcut(preview, 'mouse', 10);
+      await click('[title="Download screenshot"]', thumb(2));
+      if (downloads.join() !== '10') throw new Error('Downloaded wrong screenshot');
+      const copy = Array.from(host.querySelectorAll('button')).find(item => item.textContent === 'Copy image')!;
+      await act(async () => copy.click());
+      if (images.at(-1)?.target.attachmentId !== 10 || images.at(-1)?.action !== 'copy') throw new Error('Copy button ignored selection');
+      await act(async () => { host.querySelector<HTMLElement>(preview)!.focus(); });
+      await click(preview, '.spotlight-panel:modal');
+      const dialog = document.querySelector<HTMLDialogElement>('.spotlight-panel')!;
+      if (!host.inert || !dialog.contains(document.activeElement) || dialog.getAttribute('aria-modal') !== 'true') throw new Error('Viewer isolation');
+      await arrow('[aria-label="Close preview"]', 'ArrowLeft');
+      if (!dialog.querySelector('p')?.textContent?.startsWith('Screenshot 1 ·')) throw new Error('Viewer navigation');
+      await click('.spotlight-panel [aria-label="Next screenshot"]', '.image-size img');
+      const next = dialog.querySelector<HTMLButtonElement>('[aria-label="Next screenshot"]')!;
+      await act(async () => { next.focus(); next.click(); });
+      if (!next.disabled || !dialog.contains(document.activeElement)) throw new Error('Lost keyboard focus on last screenshot');
+      await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); });
+      if (!dialog.querySelector('p')?.textContent?.startsWith('Screenshot 2 ·')) throw new Error('Arrow key after last screenshot');
+      const img = dialog.querySelector<HTMLImageElement>('.image-size img')!;
+      await act(async () => { await img.decode(); });
+      await click('[title="View at actual size"]', '.image-size');
+      const width = img.getBoundingClientRect().width;
+      await click('[aria-label="Zoom in"]', '.image-size');
+      if (width !== img.naturalWidth || img.getBoundingClientRect().width <= width) throw new Error('Viewer zoom');
+      await imageShortcut('.spotlight-panel canvas[tabindex]', 'c', 10);
+      if (!images.at(-1)?.target.png?.startsWith('data:image/png;base64,')) throw new Error('Missing annotation composite');
+      // Escape fires cancel on the native modal.
+      await act(async () => { dialog.dispatchEvent(new Event('cancel', { cancelable: true })); });
+      if (host.inert || dialog.isConnected || document.activeElement !== host.querySelector(preview)) throw new Error('Viewer focus restoration');
+      selected(2);
+      await click('[title="Remove attachment"]', '.confirm-dialog');
+      if (!document.querySelector('.confirm-dialog h2')?.textContent?.includes('Screenshot 2')) throw new Error('Wrong remove prompt');
+      await click('.confirm-submit', '[aria-label="Screenshot 2 of 2"][aria-pressed="true"]');
+      if (bug.attachments.map(item => item.id).join() !== '7,12') throw new Error('Removed wrong screenshot');
+      await click('[title="Remove attachment"]', '.confirm-dialog');
+      await click('.confirm-submit', preview);
+      if (host.querySelector('.screenshot-strip, .screenshot-navigation')) throw new Error('Navigation left on single image');
+    } finally {
+      bug.attachments = single;
+    }
   }
 
   async function verifyReportHeader() {
@@ -210,6 +290,7 @@ export async function verifyLocalUI() {
     for (const key of ['mouse', 'F10', 'ContextMenu']) await imageShortcut('.screenshot-preview-button', key, 7);
     if (host.querySelector('.toast')) throw new Error('Dismissed image menu showed a toast');
     await click('.screenshot-preview-button', '.spotlight-readonly-image');
+    if (document.querySelector('.screenshot-strip, .screenshot-navigation')) throw new Error('Unexpected single screenshot navigation');
     await imageShortcut('.spotlight-readonly-image', 'c', 7);
     if (!document.querySelector('.spotlight-panel .toast')?.textContent?.includes('Image copied')) throw new Error('Missing copy toast in viewer');
     if (document.body.innerHTML.includes('7b666233') ||
@@ -221,6 +302,7 @@ export async function verifyLocalUI() {
     await open('/settings/general?card=applications', '.settings-option-body');
     settings.currentWorkspaceCanWrite = true;
     await verifyReportHeader();
+    await verifyScreenshotGallery();
     await open('/capture', '.quick-window textarea');
     const note = host.querySelector('textarea')!;
     await act(async () => {
