@@ -5,7 +5,8 @@ import type { AiTriageTarget } from '../../../../shared/types';
 interface AiSendConfirmationModalProps {
   opener?: HTMLButtonElement | null;
   target: AiTriageTarget;
-  firstScreenshot: { preview?: string } | null;
+  firstScreenshot: { preview?: string; imageProps?: React.ImgHTMLAttributes<HTMLImageElement> } | null;
+  toastSlot?: React.ReactNode;
   refining: boolean;
   refreshed: boolean;
   checking: boolean;
@@ -14,7 +15,7 @@ interface AiSendConfirmationModalProps {
 }
 
 export function AiSendConfirmationModal({
-  target, firstScreenshot, refining, refreshed, checking, onCancel, onSend, opener
+  target, firstScreenshot, toastSlot, refining, refreshed, checking, onCancel, onSend, opener
 }: AiSendConfirmationModalProps) {
   const [includeFirstScreenshot, setIncludeFirstScreenshot] = useState(false);
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -64,7 +65,7 @@ export function AiSendConfirmationModal({
               </span>
               <span className="ai-screenshot-hint" id={`${dialogId}-timing`}>Text only is usually ready in a few seconds. Including the screenshot takes up to a minute but gives more specific suggestions.</span>
             </span>
-            {firstScreenshot.preview && <img src={firstScreenshot.preview} alt="" width={160} height={100} />}
+            {firstScreenshot.preview && <img {...firstScreenshot.imageProps} src={firstScreenshot.preview} alt="First screenshot" width={160} height={100} />}
           </label>
         )}
         {checking && <p role="status">Checking the current request…</p>}
@@ -74,6 +75,7 @@ export function AiSendConfirmationModal({
             {willSendScreenshot ? 'Send with screenshot' : 'Send text only'}
           </button>
         </footer>
+        {toastSlot}
       </ModalDialog>
   );
 }

@@ -6,7 +6,7 @@ import { createTriageDispatchGuard, type AiDispatchGuard } from './ai/triageDisp
 import { assertAiProviderAvailable, assertConfiguredAiTriageAvailable } from './ai/providerAvailability';
 import { assertAiTriageApproval, getConfiguredAiTriageTarget } from './ai/triageApproval';
 import { AiPublicError, parseAiErrorCode } from '../shared/aiError';
-import type { CaptureContext } from '../shared/types';
+import type { CaptureContext, ScreenshotAction, ScreenshotTarget } from '../shared/types';
 import { DetailsFlushGate } from './detailsFlush';
 import { app, BrowserWindow, Tray, nativeTheme, powerMonitor, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, ClipboardItem, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
 import log from 'electron-log/main';
@@ -1035,36 +1035,83 @@ function saveAnnotatedAttachment(parentId: number, dataUrl: string) {
   return attachment;
 }
 
-async function downloadAttachment(id: number): Promise<AttachmentDownloadResult> {
+function imageMenu(owner: BrowserWindow, x: number, y: number): Promise<'copy' | 'save' | null> {
+  return new Promise(resolve => {
+    const menu = Menu.buildFromTemplate([
+      { label: 'Copy image', click: () => resolve('copy') },
+      { label: 'Save image as…', click: () => resolve('save') }
+    ]);
+    const zoom = owner.webContents.getZoomFactor();
+    menu.popup({
+      window: owner, x: Math.round(x * zoom), y: Math.round(y * zoom),
+      // Electron can close the menu immediately before delivering the item click.
+      callback: () => setImmediate(() => resolve(null))
+    });
+  });
+}
+
+function writeImage(image: Electron.NativeImage): Promise<void> {
+  if (image.isEmpty()) throw new UserError('IMAGE_INVALID');
+  // Electron 45 replaced clipboard.writeImage with the asynchronous ClipboardItem API.
+  const png = new Blob([Uint8Array.from(image.toPNG())], { type: 'image/png' });
+  return clipboard.write([new ClipboardItem({ 'image/png': png })]);
+}
+
+function reportScreenshot(id: number) {
   const attachment = db.getAttachment(id);
-  if (!attachment?.content_hash) {
-    return { success: false, error: messages.SCREENSHOT_MISSING };
-  }
+  if (!attachment?.content_hash) throw new UserError('SCREENSHOT_MISSING');
   const report = attachment.bug_id ? db.getBug(attachment.bug_id) : null;
   const name = report && screenshotDownloadName(report, id);
-  if (!name) return { success: false, error: messages.SCREENSHOT_DETACHED };
+  if (!name) throw new UserError('SCREENSHOT_DETACHED');
   const sourcePath = db.resolveAttachmentPath(attachment.content_hash, attachment.file_extension);
-  if (!sourcePath || !existsSync(sourcePath)) {
-    return { success: false, error: messages.SCREENSHOT_MISSING };
-  }
-  const saveDialogOptions = {
-    title: 'Download Screenshot',
+  if (!sourcePath || !existsSync(sourcePath)) throw new UserError('SCREENSHOT_MISSING');
+  return { name, sourcePath, isPng: attachment.file_extension.toLowerCase() === '.png' };
+}
+
+async function savePngAs(owner: BrowserWindow, name: string, write: (destination: string) => void): Promise<AttachmentDownloadResult> {
+  const result = await dialog.showSaveDialog(owner, {
+    title: 'Save image as…',
     defaultPath: join(app.getPath('downloads'), name),
     filters: [{ name: 'PNG Image', extensions: ['png'] }]
-  };
-  const result = mainWindow
-    ? await dialog.showSaveDialog(mainWindow, saveDialogOptions)
-    : await dialog.showSaveDialog(saveDialogOptions);
+  });
   if (result.canceled || !result.filePath) return { success: false, canceled: true };
-  try {
-    if (attachment.file_extension.toLowerCase() === '.png') {
-      copyFileSync(sourcePath, result.filePath);
-    } else {
-      const image = nativeImage.createFromPath(sourcePath);
-      if (image.isEmpty()) throw new UserError('IMAGE_INVALID');
-      writeFileSync(result.filePath, image.toPNG());
+  write(result.filePath);
+  return { success: true, filePath: result.filePath };
+}
+
+async function exportScreenshot(owner: BrowserWindow, action: ScreenshotAction, target: ScreenshotTarget, context: CaptureContext | null) {
+  const command = typeof action === 'string' ? action : await imageMenu(owner, action.x, action.y);
+  if (!command || owner.isDestroyed()) return null;
+  let name: string;
+  let image: Electron.NativeImage;
+  if ('attachmentId' in target) {
+    if (owner !== mainWindow || db.getCurrentWorkspaceId() !== target.workspaceId) throw new UserError('REPORT_CHANGED');
+    const file = reportScreenshot(target.attachmentId);
+    name = file.name;
+    if (command === 'save' && !target.png && file.isPng) {
+      return savePngAs(owner, name, destination => copyFileSync(file.sourcePath, destination));
     }
-    return { success: true, filePath: result.filePath };
+    image = target.png ? nativeImage.createFromDataURL(target.png) : nativeImage.createFromPath(file.sourcePath);
+  } else {
+    if (owner !== quickWindow || !pendingQuickScreenshotDataUrl) throw new UserError('CAPTURE_REOPEN');
+    requireCapture(context);
+    name = `Quick Capture Screenshot ${db.listPendingCaptures().length + 1}.png`;
+    image = nativeImage.createFromDataURL(target.png);
+  }
+  if (image.isEmpty()) throw new UserError('IMAGE_INVALID');
+  if (command === 'copy') {
+    await writeImage(image);
+    return 'copied' as const;
+  }
+  return savePngAs(owner, name, destination => writeFileSync(destination, image.toPNG()));
+}
+
+async function downloadAttachment(id: number): Promise<AttachmentDownloadResult> {
+  try {
+    if (!mainWindow) throw new UserError('REPORT_CHANGED');
+    const result = await exportScreenshot(mainWindow, 'save', { attachmentId: id, workspaceId: db.getCurrentWorkspaceId() }, null);
+    if (!result || result === 'copied') return { success: false, canceled: true };
+    return result;
   } catch (error) {
     return { success: false, error: failureMessage(error) };
   }
@@ -1292,6 +1339,13 @@ function registerIpc(): void {
     mutateWorkspace(() => db.deleteAttachment(id));
     mainWindow?.webContents.send('bugs:changed');
   });
+  secureIpc.handle('attachments:imageAction', (event, action: ScreenshotAction, target: ScreenshotTarget, context: CaptureContext | null) =>
+    operationBarrier.acquire(async () => {
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      if (!owner) throw new UserError('REPORT_CHANGED');
+      const result = await exportScreenshot(owner, action, target, context);
+      return result === 'copied' ? 'copied' : result?.success ? 'saved' : null;
+    }));
   secureIpc.handle('attachments:download', async (_event, id: number) => operationBarrier.acquire(async () => {
     const result = await downloadAttachment(id);
     if (result.success) mainWindow?.webContents.send('app:toast', 'Screenshot downloaded.');
@@ -1315,10 +1369,7 @@ function registerIpc(): void {
   secureIpc.handle('clipboard:copy', (_event, text: string) => clipboard.writeText(text));
   secureIpc.handle('clipboard:copyReportImage', (_event, bugId: number, workspaceId: string | null) => {
     if (db.getCurrentWorkspaceId() !== workspaceId) throw new UserError('REPORT_CHANGED');
-    const image = nativeImage.createFromPath(db.getReportImagePath(bugId));
-    if (image.isEmpty()) throw new UserError('IMAGE_INVALID');
-    const png = new Blob([Uint8Array.from(image.toPNG())], { type: 'image/png' });
-    return clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    return writeImage(nativeImage.createFromPath(db.getReportImagePath(bugId)));
   });
   secureIpc.handle('help:hasFfmpegSource', () =>
     process.windowsStore === true && findBundledFfmpegSource(process.resourcesPath) !== null);

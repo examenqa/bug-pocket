@@ -7,7 +7,8 @@ import { ArrowLeft, Camera, Check, Copy, ChevronLeft, ChevronRight, Clipboard, D
 import type { AttachmentDownloadResult, BugDetails, CaptureStatus, SettingsData, TaxonomyId } from '../../../shared/types';
 import { Badge } from '../components/shared/Badge';
 import { PillDropdown } from '../components/shared/PillDropdown';
-import { useToast } from '../components/shared/ToastContext';
+import { useScreenshotActions } from '../hooks/useScreenshotActions';
+import { ToastDestination, useToast } from '../components/shared/ToastContext';
 import { OptionSelect, ReferenceSelect } from '../components/shared/OptionSelect';
 import { ScreenshotAnnotator } from '../components/ScreenshotAnnotator';
 import { formatDate, generateReport, openTrackerIssue, IssuePlatformLink } from '../services/reports';
@@ -50,6 +51,8 @@ export function BugDetailsView({
   const confirmationOpener = useRef<HTMLButtonElement | null>(null);
   const [lastEditedField, setLastEditedField] = useState<keyof BugDetails | null>(null);
   const showDetailsToast = useToast();
+  const imageActions = useScreenshotActions();
+  const targetFor = (attachmentId: number) => ({ attachmentId, workspaceId: settings.currentWorkspaceId ?? null });
   const saveBugCallback = useCallback((bugToSave: BugDetails) => window.bugPocket.updateBug(bugToSave.id, buildBugUpdateInput(bugToSave)) as Promise<BugDetails>, []);
   const {
     flushSync,
@@ -177,6 +180,7 @@ export function BugDetailsView({
     if (developerReadOnly) return;
     try { await flushSync(); showDetailsToast('Details saved successfully.'); } catch { /* Save owner reports the failure. */ }
   };
+  const spotlightTarget = spotlight && bug.attachments[spotlight.index] ? targetFor(bug.attachments[spotlight.index].id) : undefined;
   const spotlightName = currentSpotlightAttachment && spotlight
     ? screenshotLabel(currentSpotlightAttachment, spotlight.index + 1) : 'Attachment preview';
   const original = bug.ai_original;
@@ -428,7 +432,7 @@ export function BugDetailsView({
                 const name = screenshotLabel(attachment, index + 1);
                 return <figure key={attachment.id}>
                   {attachmentPreviews[attachment.id] ? (
-                    <button className="screenshot-preview-button" type="button" onClick={() => void openAttachmentSpotlight(index)} aria-label={`Open ${name} preview`}>
+                    <button {...imageActions.bind(() => targetFor(attachment.id))} className="screenshot-preview-button" type="button" onClick={() => void openAttachmentSpotlight(index)} aria-label={`Open ${name} preview`}>
                       <img src={attachmentPreviews[attachment.id]} alt={name} />
                     </button>
                   ) : (
@@ -508,7 +512,11 @@ export function BugDetailsView({
           key={aiConfirmation.version}
           opener={confirmationOpener.current}
           target={aiConfirmation.target}
-          firstScreenshot={aiConfirmation.attachment ? { preview: attachmentPreviews[aiConfirmation.attachment.id] } : null}
+          firstScreenshot={aiConfirmation.attachment ? {
+            preview: attachmentPreviews[aiConfirmation.attachment.id],
+            imageProps: { tabIndex: 0, ...imageActions.bind(() => targetFor(aiConfirmation.attachment!.id)) }
+          } : null}
+          toastSlot={<ToastDestination />}
           refining={Boolean(aiConfirmation.refinementNote.trim())}
           refreshed={aiConfirmation.refreshed}
           checking={checkingAiConfirmation}
@@ -542,9 +550,11 @@ export function BugDetailsView({
               {spotlight.loading && <div className="spotlight-message">Loading preview...</div>}
               {!spotlight.loading && spotlight.error && <div className="spotlight-message">{spotlight.error}</div>}
               {!spotlight.loading && currentSpotlightPreview && currentSpotlightAttachment && (developerReadOnly ? (
-                <img className="spotlight-readonly-image" src={currentSpotlightPreview} alt={spotlightName} />
+                <img tabIndex={0} {...imageActions.bind(() => targetFor(currentSpotlightAttachment.id))} className="spotlight-readonly-image" src={currentSpotlightPreview} alt={spotlightName} />
               ) : (
                 <ScreenshotAnnotator
+                  key={currentSpotlightAttachment.id}
+                  reportTarget={spotlightTarget}
                   activeAttachmentId={currentSpotlightAttachment.id}
                   imageDataUrl={currentSpotlightPreview}
                   fileName={spotlightName}
@@ -561,6 +571,7 @@ export function BugDetailsView({
                 <button disabled={spotlight.index === spotlight.attachments.length - 1} onClick={() => showSpotlightIndex(spotlight.index + 1)}>Next <ChevronRight size={16} /></button>
               </div>
             )}
+            <ToastDestination />
         </ModalDialog>
       )}
     </section>

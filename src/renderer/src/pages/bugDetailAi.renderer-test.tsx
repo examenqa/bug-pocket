@@ -114,11 +114,11 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     const cancel = button('Cancel');
     const send = button('Send text only');
     cancel.focus();
-    for (const expected of [send, summary, checkbox, cancel]) {
+    for (const expected of [send, summary, checkbox, thumb, cancel]) {
       await window.pressModalTestKey('Tab');
       check(document.activeElement === expected, 'Tab cycles through every enabled dialog control');
     }
-    for (const expected of [checkbox, summary, send, cancel]) {
+    for (const expected of [thumb, checkbox, summary, send, cancel]) {
       await window.pressModalTestKey('Tab', true);
       check(document.activeElement === expected, 'Shift+Tab cycles in reverse');
     }

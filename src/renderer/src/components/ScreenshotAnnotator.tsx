@@ -1,10 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useScreenshotActions } from '../hooks/useScreenshotActions';
+import { UserError, friendlyError } from '../../../shared/userErrors';
+import { useToast } from './shared/ToastContext';
 import type { Attachment } from '../../../shared/types';
 
 type AnnotationMode = 'arrow' | 'freehand' | 'text' | 'blur';
 
 interface ScreenshotAnnotatorProps {
   activeAttachmentId?: number;
+  reportTarget?: { attachmentId: number; workspaceId: string | null };
   imageDataUrl: string;
   fileName?: string;
   saveLabel?: string;
@@ -37,9 +41,10 @@ function annotationColor(): string {
 const strokeShadow = 'rgba(6, 27, 66, 0.18)';
 
 export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, ScreenshotAnnotatorProps>(function ScreenshotAnnotator(
-  { activeAttachmentId, imageDataUrl, fileName, saveLabel = 'Save annotated copy', showSaveButton = true, versionHistory = [], versionPreviews = {}, onSelectVersion, onSave },
+  { activeAttachmentId, reportTarget, imageDataUrl, fileName, saveLabel = 'Save annotated copy', showSaveButton = true, versionHistory = [], versionPreviews = {}, onSelectVersion, onSave },
   ref
 ) {
+  const showToast = useToast();
   const imageRef = useRef<HTMLImageElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -285,6 +290,7 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>): void => {
+    if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     const point = pointFromEvent(event);
@@ -341,6 +347,8 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>): void => {
+    canvasActions.onKeyDown(event);
+    if (event.defaultPrevented) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       undo();
@@ -366,24 +374,40 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
     }
   };
 
-  const saveAnnotatedImage = async (): Promise<void> => {
+  // Render the original pixels and current overlay at source resolution, independent
+  // of display scaling. The text caret and temporary drawing guides are UI only.
+  const composite = (): string => {
     const image = imageRef.current;
     const canvas = canvasRef.current;
-    if (!image || !canvas) return;
-    commitTextDraft();
+    if (!image?.naturalWidth || !canvas) throw new UserError('IMAGE_INVALID');
     const merged = document.createElement('canvas');
-    merged.width = canvas.width;
-    merged.height = canvas.height;
+    merged.width = image.naturalWidth;
+    merged.height = image.naturalHeight;
     const ctx = merged.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(image, 0, 0, merged.width, merged.height);
-    ctx.drawImage(canvas, 0, 0);
+    if (!ctx) throw new UserError('IMAGE_INVALID');
+    ctx.drawImage(image, 0, 0);
+    ctx.drawImage(canvas, 0, 0, merged.width, merged.height);
+    if (textDraft?.text.trim()) {
+      ctx.scale(merged.width * getDpr() / canvas.width, merged.height * getDpr() / canvas.height);
+      drawText(textDraft.text.trim(), textDraft.point, merged);
+    }
+    return merged.toDataURL('image/png');
+  };
+
+  const actions = useScreenshotActions();
+  const canvasActions = actions.bind(() => ({ ...reportTarget, png: composite() }));
+  const saveAnnotatedImage = async (): Promise<void> => {
+    const canvas = canvasRef.current;
+    if (!canvas || !imageRef.current?.naturalWidth) return;
     setSaving(true);
     try {
-      await onSave(merged.toDataURL('image/png'));
+      await onSave(composite());
       clearCanvas(canvas);
       clearCanvas(previewCanvasRef.current);
+      clearTextDraft();
       resetHistory();
+    } catch (error) {
+      showToast(friendlyError(error), 'error');
     } finally {
       setSaving(false);
     }
@@ -427,6 +451,9 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
                 <button
                   className={attachment.id === activeAttachmentId ? 'active' : ''}
                   key={attachment.id}
+                  {...(reportTarget && versionPreviews[attachment.id]?.startsWith('data:image/png;')
+                    ? actions.bind(() => ({ ...reportTarget, png: versionPreviews[attachment.id] }))
+                    : {})}
                   onClick={() => onSelectVersion?.(attachment)}
                   type="button"
                 >
@@ -441,10 +468,11 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
         </div>
       )}
       <div className={mode === 'text' ? 'annotator-canvas-wrap text-mode' : 'annotator-canvas-wrap'}>
-        <img ref={imageRef} src={imageDataUrl} alt={fileName ?? 'Attachment preview'} onLoad={() => window.dispatchEvent(new Event('resize'))} />
+        <img onContextMenu={canvasActions.onContextMenu} ref={imageRef} src={imageDataUrl} alt={fileName ?? 'Attachment preview'} onLoad={() => window.dispatchEvent(new Event('resize'))} />
         <canvas ref={canvasRef} aria-hidden="true" />
         <canvas
           ref={previewCanvasRef}
+          {...canvasActions}
           aria-label="Annotation canvas"
           tabIndex={0}
           onPointerDown={handlePointerDown}

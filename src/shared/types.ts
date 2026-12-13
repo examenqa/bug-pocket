@@ -273,6 +273,11 @@ export interface BugFilters {
   reported?: 'all' | 'reported' | 'unreported';
 }
 
+export type ScreenshotAction = 'copy' | 'save' | { x: number; y: number };
+export type ScreenshotTarget =
+  | { attachmentId: number; workspaceId: string | null; png?: string }
+  | { png: string }; // Quick Capture review, before a report ID exists.
+
 export interface ScreenshotResult {
   id: number;
   fileName: string;

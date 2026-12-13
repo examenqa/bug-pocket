@@ -10,6 +10,7 @@ export interface ToastAction {
 }
 
 interface ToastBannerProps {
+  hidden?: boolean;
   action?: ToastAction;
   message: string;
   id: number;
@@ -17,7 +18,7 @@ interface ToastBannerProps {
   onClose: (id: number) => void;
 }
 
-export function ToastBanner({ id, message, variant, action, onClose }: ToastBannerProps) {
+export function ToastBanner({ id, hidden, message, variant, action, onClose }: ToastBannerProps) {
   const text = safeNotice(message);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -47,6 +48,7 @@ export function ToastBanner({ id, message, variant, action, onClose }: ToastBann
   return (
     <div
       className={`toast ${variant}`}
+      style={hidden ? { display: 'none' } : undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}

@@ -4,7 +4,7 @@ import { App } from './App';
 import { installFakeClock } from './utils/fakeClock.renderer-test';
 import { getActiveFilterChips } from './utils/filters';
 import { restorePendingKey, restoreSettingsSegmentKey, restoreSuccessKey } from './utils/settingsKeys';
-import type { SettingsData } from '../../shared/types';
+import type { ScreenshotAction, SettingsData } from '../../shared/types';
 
 // Scan rendered copy (including portalled dialogs), not CSS classes or data model keys.
 function checkLocalUI(expected: string) {
@@ -38,6 +38,7 @@ export async function verifyLocalUI() {
   let reviewsDiscarded = 0;
   const shortcutUpdates: string[] = [];
   const jiraUpdates: string[] = [];
+  const images: { action: ScreenshotAction; target: { attachmentId: number; workspaceId: string; png?: string } }[] = [];
   let copied = '';
   const writes: string[] = [];
   let failSave = false;
@@ -96,6 +97,10 @@ export async function verifyLocalUI() {
     },
     getBug: async () => bug, listBugs: async () => [bug], getAttachmentPreview: async () => document.createElement('canvas').toDataURL(),
     getAttachmentLineage: async () => bug.attachments,
+    screenshotAction: async (action: ScreenshotAction, target: typeof images[number]['target']) => {
+      images.push({ action, target });
+      return action === 'copy' ? 'copied' : null;
+    },
     getBugStatusCounts: async () => ({ total: 1, draft: 1, reported: 0, discarded: 0 }),
     exportBackup: async () => ({ success: true }),
     importBackup: () => new Promise(resolve => { finishImport = () => resolve({ success: true }); })
@@ -111,6 +116,20 @@ export async function verifyLocalUI() {
     if (!button || button.disabled) throw new Error('Missing or disabled ' + selector);
     await act(async () => button.click());
     checkLocalUI(expected);
+  }
+
+  async function imageShortcut(selector: string, key: string, id: number) {
+    const element = document.querySelector<HTMLElement>(selector)!;
+    const event = key === 'mouse'
+      ? new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 124, clientY: 53 })
+      : new KeyboardEvent('keydown', { key, ctrlKey: key === 'c', shiftKey: key === 'F10', bubbles: true, cancelable: true });
+    const before = images.length;
+    await act(async () => { element.focus(); element.dispatchEvent(event); });
+    const last = images.at(-1);
+    if (!event.defaultPrevented || images.length !== before + 1 || last?.target.attachmentId !== id ||
+        last.target.workspaceId !== 'saved') throw new Error('Screenshot target or default action for ' + key);
+    if (key === 'c' ? last.action !== 'copy' : typeof last.action !== 'object') throw new Error('Screenshot shortcut ' + key);
+    if (key === 'mouse' && (typeof last.action !== 'object' || last.action.x !== 124 || last.action.y !== 53)) throw new Error('Menu position');
   }
 
   async function verifyReportHeader() {
@@ -188,10 +207,16 @@ export async function verifyLocalUI() {
     const name = 'Screenshot 1 · Snip · 2 Dec, 11:55 PM';
     if (host.querySelector('figcaption span')?.textContent !== name ||
         host.querySelector('.screenshot-preview-button img')?.getAttribute('alt') !== name) throw new Error('Expected readable screenshot name');
+    for (const key of ['mouse', 'F10', 'ContextMenu']) await imageShortcut('.screenshot-preview-button', key, 7);
+    if (host.querySelector('.toast')) throw new Error('Dismissed image menu showed a toast');
     await click('.screenshot-preview-button', '.spotlight-readonly-image');
+    await imageShortcut('.spotlight-readonly-image', 'c', 7);
+    if (!document.querySelector('.spotlight-panel .toast')?.textContent?.includes('Image copied')) throw new Error('Missing copy toast in viewer');
     if (document.body.innerHTML.includes('7b666233') ||
         !document.querySelector('.spotlight-header p')?.textContent?.includes(name)) throw new Error('Preview exposed an internal attachment filename');
     await click('[aria-label="Close preview"]', '.screenshots figcaption');
+    if (!host.querySelector('.toast')?.textContent?.includes('Image copied')) throw new Error('Lost toast when closing viewer');
+    await imageShortcut('.screenshot-preview-button', 'c', 7);
     await open('/capture', '.quick-read-only-notice');
     await open('/settings/general?card=applications', '.settings-option-body');
     settings.currentWorkspaceCanWrite = true;

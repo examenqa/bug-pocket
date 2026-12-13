@@ -1,6 +1,6 @@
 import { friendlyError, safeNotice } from '../shared/userErrors';
 import { contextBridge, ipcRenderer } from 'electron';
-import type { ToastVariant, AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, AiTriageApproval, AiTriageTarget, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SupportEmailResult, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
+import type { ScreenshotAction, ScreenshotTarget, ToastVariant, AiByokConfig, AiConfigSaveInput, AiIssueProcessPayload, AiProvider, AiTriageApproval, AiTriageTarget, BugFilters, BugStatusCounts, BugUpdateInput, CapturePresetInput, FeedbackPayload, QuickBugInput, ReferenceTable, ShortcutAction, SupportEmailResult, SyncAccountSetup, SyncRuntimeStatus, TaxonomyId, TeamInvitePayload } from '../shared/types';
 
 // A single boundary for both current structured failures and Electron rejections.
 async function invoke(channel: string, ...args: unknown[]) {
@@ -111,6 +111,8 @@ const api = {
   updateBug: (id: number, input: BugUpdateInput) => invoke('bugs:update', id, input),
   deleteBug: (id: number) => invoke('bugs:delete', id),
   deleteAttachment: (id: number) => invoke('attachments:delete', id),
+  screenshotAction: (action: ScreenshotAction, target: ScreenshotTarget): Promise<'copied' | 'saved' | null> =>
+    invoke('attachments:imageAction', action, target, 'attachmentId' in target ? null : captureContext),
   downloadAttachment: (id: number) => invoke('attachments:download', id),
   saveAnnotatedAttachment: (parentId: number, dataUrl: string) => invoke('attachments:saveAnnotated', parentId, dataUrl),
   getAttachmentPreview: (id: number) => invoke('attachments:previewDataUrl', id),

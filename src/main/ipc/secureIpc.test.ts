@@ -7,6 +7,19 @@ import { createIpcArgumentValidators, createSecureIpcRegistrar } from './secureI
 
 const payload = { type: 'Bug', message: 'Disposable synthetic report' };
 
+test('image actions accept scoped attachments and PNG overlays but never paths, free-form commands or invalid positions', () => {
+  const validate = createIpcArgumentValidators()['attachments:imageAction'];
+  const target = { attachmentId: 9, workspaceId: null };
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  for (const args of [['copy', target, null], [{ x: 24, y: 49 }, { ...target, png }, null], ['save', { png }, null]]) {
+    assert.doesNotThrow(() => validate(args));
+  }
+  for (const args of [
+    ['copy', { ...target, path: 'file.png' }, null], ['copy', { attachmentId: 2 }, null],
+    ['copy', { png: 'file:///private.png' }, null], ['print', target, null], [{ x: 1.2, y: 0 }, target, null]
+  ]) assert.throws(() => validate(args), TypeError);
+});
+
 test('support IPC shares category, UTF-8, escaping and explicit image restrictions', () => {
   const validate = createIpcArgumentValidators()['support:sendFeedback'];
   for (const value of [payload, { ...payload, type: 'Feature' }, { ...payload, report_kind: 'ai_output' }]) {

@@ -406,6 +406,12 @@ export function createIpcArgumentValidators(): Record<string, IpcArgumentValidat
   for (const channel of ['attachments:delete', 'attachments:download', 'attachments:previewDataUrl', 'attachments:lineage']) {
     validators[channel] = args(positiveInteger);
   }
+  validators['attachments:imageAction'] = args(
+    oneOf(enumeration(['copy', 'save']), plainObject({ x: integerValue, y: integerValue })),
+    oneOf(plainObject({ attachmentId: positiveInteger, workspaceId: nullable(nonEmptyString(128)) }, { png: pngDataUrl }),
+      plainObject({ png: pngDataUrl })),
+    nullable(captureContext)
+  );
   validators['attachments:saveAnnotated'] = args(positiveInteger, pngDataUrl);
   validators['clipboard:copy'] = args(stringValue(maxTextLength));
   validators['clipboard:copyReportImage'] = args(positiveInteger, nullable(nonEmptyString(128)));

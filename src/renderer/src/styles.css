@@ -1875,8 +1875,11 @@ button.entry-title {
   z-index: 2;
 }
 
-.annotator-canvas-wrap canvas[aria-label="Annotation canvas"]:focus {
-  outline: none;
+.annotator-canvas-wrap canvas[aria-label="Annotation canvas"]:focus-visible,
+.ai-screenshot-choice img:focus-visible,
+.spotlight-readonly-image:focus-visible {
+  outline: 3px solid var(--sky-blue);
+  outline-offset: -3px;
 }
 
 .quick-review-page {
