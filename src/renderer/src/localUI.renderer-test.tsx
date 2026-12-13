@@ -384,6 +384,24 @@ export async function verifyLocalUI() {
     if (getActiveFilterChips({ syncStatus: 'Sync Pending' }, settings).length) throw new Error('Unexpected sync chip');
     await click('.support-nav', '#help-backup-note');
     await open('/bugs/1', '.screenshots figcaption');
+    await document.fonts.ready;
+    const form = host.querySelector('.detail-narrative-panel')!;
+    const field = form.querySelector('textarea[placeholder]')!;
+    await document.fonts.load('400 14px "Plus Jakarta Sans"');
+    if (![...document.fonts].some(font => font.family.includes('Plus Jakarta Sans') && font.status === 'loaded')) {
+      throw new Error('Bundled Plus Jakarta Sans did not load');
+    }
+    for (const [selector, weight] of Object.entries({
+      '.report-heading h1': '600', '.detail-narrative-panel label': '500', '.detail-narrative-panel textarea': '400',
+      '.detail-narrative-panel select': '400', '.detail-narrative-panel input': '400', '.report-preview': '400'
+    })) {
+      const element = host.querySelector(selector);
+      if (!element || getComputedStyle(element).fontWeight !== weight) throw new Error('Unexpected type weight for ' + selector);
+    }
+    const placeholder = getComputedStyle(field, '::placeholder');
+    if (placeholder.color !== 'rgb(100, 116, 139)' || placeholder.fontWeight !== '400') {
+      throw new Error('Unexpected placeholder style ' + placeholder.color + ' ' + placeholder.fontWeight);
+    }
     const name = captions[0];
     if (host.querySelector('figcaption span')?.textContent !== name ||
         host.querySelector('.screenshot-preview-button img')?.getAttribute('alt') !== name) throw new Error('Expected readable screenshot name');
@@ -518,6 +536,9 @@ export async function verifyLocalUI() {
     if (deleted.join() !== '42' || host.querySelector('.toast-message')?.textContent !== 'Preset deleted') throw new Error('Expected one deletion and feedback');
     async function verifyEditorReset(panel: string, custom: string) {
       const editor = host.querySelector<HTMLTextAreaElement>(panel + ' textarea')!;
+      if (!getComputedStyle(editor).fontFamily.includes('monospace') || getComputedStyle(editor).fontWeight !== '400') {
+        throw new Error('Prompt and template editors must retain regular monospace text');
+      }
       const reset = panel + ' button[aria-haspopup="dialog"]';
       await click(reset, '.confirm-dialog');
       await click('.confirm-actions button', panel);

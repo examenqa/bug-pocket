@@ -204,6 +204,21 @@ function verifyStagedStoreFfmpegSource({ root, appOutDir }) {
 
 module.exports.verifyStagedStoreFfmpegSource = verifyStagedStoreFfmpegSource;
 
+function verifyStagedFontNotice(root, appOutDir) {
+  const manifest = JSON.parse(candidateFile(root, 'compliance/notices-inputs-sqlite13.json'));
+  const font = manifest.inputs.find(entry => entry.id === 'supplemental:plus-jakarta-sans-ofl');
+  const source = 'src/renderer/public/notices/PlusJakartaSans-OFL.txt';
+  const license = candidateFile(root, source);
+  const notices = path.join(appOutDir, 'resources', 'notices');
+  if (font?.textSha256 !== hash(license) ||
+      !candidateFile(notices, 'THIRD_PARTY_NOTICES.provisional.txt').includes(license) ||
+      !candidateFile(notices, 'originals/' + source).equals(license)) {
+    fail('CHANGED_INPUT', 'Missing or altered Plus Jakarta Sans OFL notice');
+  }
+}
+
+module.exports.verifyStagedFontNotice = verifyStagedFontNotice;
+
 if (require.main === module) {
   const [option, candidate, ...extra] = process.argv.slice(2);
   if (option !== '--verify-staged' || !candidate || extra.length !== 0) {
@@ -214,6 +229,7 @@ if (require.main === module) {
       const receipt = verifyStagedStoreFfmpegSource({
         root: path.resolve(__dirname, '..'), appOutDir: path.resolve(candidate)
       });
+      verifyStagedFontNotice(path.resolve(__dirname, '..'), path.resolve(candidate));
       require('./icon-assets.cjs').verifyStagedIcons(path.resolve(candidate));
       require('./verify-windows-icon.cjs').verifyWindowsIcon(path.resolve(candidate, 'Bug Pocket.exe'));
       console.log(JSON.stringify(receipt));

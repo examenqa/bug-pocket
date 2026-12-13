@@ -13152,6 +13152,20 @@
       "disposition": "Complete authoritative Feather-derived MIT section from Lucide correction 867c0581af76d38ce1da2940fa5d5e182bf1883f, supplementary to the unchanged lucide-react 0.468.0 ISC notice. No dependency or third-party licensing change."
     },
     {
+      "id": "supplemental:plus-jakarta-sans-ofl",
+      "kind": "supplemental",
+      "sources": [
+        {
+          "path": "src/renderer/public/notices/PlusJakartaSans-OFL.txt",
+          "sha256": "995c7199cab65954f545996326755daee7b63cc6b42b06c13da1f9502ab08a99",
+          "startByte": 0,
+          "endByte": 4402
+        }
+      ],
+      "textSha256": "995c7199cab65954f545996326755daee7b63cc6b42b06c13da1f9502ab08a99",
+      "disposition": "Plus Jakarta Sans variable webfont, bundled unmodified under the SIL Open Font License 1.1."
+    },
+    {
       "id": "supplemental:sqlite-source-dedication",
       "kind": "supplemental",
       "sources": [
@@ -13486,6 +13500,20 @@
     "excludeSourcePaths": []
   },
   "sourceSnapshots": [
+    {
+      "path": "src/renderer/public/notices/PlusJakartaSans-OFL.txt",
+      "bytes": 4402,
+      "sha256": "995c7199cab65954f545996326755daee7b63cc6b42b06c13da1f9502ab08a99",
+      "origin": {
+        "repository": "tokotype/PlusJakartaSans",
+        "revision": "18d1cd2f7ea10481919d2f05c1f7064b7307fc26",
+        "path": "OFL.txt",
+        "gitBlob": "ea69b0ca12a02556c436680ea0a159efb7a748fa",
+        "fontPath": "fonts/webfonts/PlusJakartaSans[wght].woff2",
+        "fontGitBlob": "eebac44580986b89ed54b1dfc23209ce82ebc073",
+        "fontSha256": "49c62cf1fb70f225ea113361f0134a48858c3a7d0175173aa3e38a0c6c8539d2"
+      }
+    },
     {
       "path": "compliance/notice-sources/feather-MIT-LICENSE.txt",
       "bytes": 1118,

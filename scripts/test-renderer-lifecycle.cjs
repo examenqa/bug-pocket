@@ -9,7 +9,7 @@ const entry = dashboardKeyboard
   : 'src/renderer/src/hooks/draftLifecycle.renderer-test.tsx';
 const directory = mkdtempSync(join(tmpdir(), 'bug-pocket-renderer-lifecycle-'));
 try {
-  buildSync({ entryPoints: [entry], bundle: true, outfile: join(directory, 'test.js'), platform: 'browser', loader: { '.svg': 'text' }, define: { 'process.env.NODE_ENV': '"development"' } });
+  buildSync({ entryPoints: [entry], bundle: true, outfile: join(directory, 'test.js'), platform: 'browser', loader: { '.svg': 'text', '.woff2': 'file' }, define: { 'process.env.NODE_ENV': '"development"' } });
   writeFileSync(join(directory, 'test.html'), `<!doctype html><html><head><link rel="stylesheet" href="test.css"></head><body><script src="test.js"></script></body></html>`);
   // Use the real database across Electron's serialization boundary. The other
   // lifecycle tests replace window.bugPocket with their own in-memory doubles.

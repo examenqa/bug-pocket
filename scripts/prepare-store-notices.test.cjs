@@ -132,6 +132,25 @@ test('stages original notices with exact candidate bytes and version association
   assert.deepEqual(fs.readFileSync(path.join(f.appOutDir, 'LICENSES.chromium.html')), f.chromium);
 });
 
+test('staged notices preserve the full Plus Jakarta Sans licence and copyright', t => {
+  const root = path.resolve(__dirname, '..');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'compliance/notices-inputs-sqlite13.json')));
+  const font = manifest.inputs.find(entry => entry.id === 'supplemental:plus-jakarta-sans-ofl');
+  const source = font.sources[0].path;
+  const license = fs.readFileSync(path.join(root, source));
+  assert.match(license.toString(), /Copyright 2020 The Plus Jakarta Sans Project Authors/);
+  assert.match(license.toString(), /SIL OPEN FONT LICENSE Version 1.1/);
+  const f = fixture(t);
+  f.manifest.inputs.push(font);
+  write(f.root, source, license);
+  write(f.root, 'compliance/notices-inputs-sqlite13.json', json(f.manifest));
+  prepareStoreNotices(f.options);
+  const verify = () => storeNoticeHook.verifyStagedFontNotice(f.root, f.appOutDir);
+  verify();
+  fs.writeFileSync(output(f, 'THIRD_PARTY_NOTICES.provisional.txt'), license.subarray(1));
+  assert.throws(verify, { code: 'CHANGED_INPUT' });
+});
+
 test('the current Feather supplement is included verbatim in staged notices and originals alongside existing notices', t => {
   const repository = path.resolve(__dirname, '..');
   const reviewed = JSON.parse(fs.readFileSync(path.join(repository, 'compliance/notices-inputs-sqlite13.json')));
