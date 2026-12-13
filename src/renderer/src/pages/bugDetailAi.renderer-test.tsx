@@ -49,6 +49,14 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
   let clock: ReturnType<typeof installFakeClock> | undefined;
   const aborted: string[] = [];
   window.bugPocket.cancelAiRequest = async id => { aborted.push(id); };
+  async function enterCorrection() {
+    await act(async () => button('Refine AI Draft').click());
+    const correction = container.querySelector<HTMLTextAreaElement>('.ai-refinement-box textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(correction, 'Clarify the steps');
+      correction.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
   async function dismiss(label: string, mode: 'Escape' | 'Cancel') {
     let finishPreflight!: (result: AiTriageTarget) => void;
     targetRead = new Promise(resolve => { finishPreflight = resolve; });
@@ -157,12 +165,7 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     passed.push('AI triage locks only owned fields, displays progress and the 10s hint, and unlocks on completion');
     clock.restore();
     clock = undefined;
-    await act(async () => button('Refine AI Draft').click());
-    const correction = container.querySelector<HTMLTextAreaElement>('.ai-refinement-box textarea')!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(correction, 'Clarify the steps');
-      correction.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    await enterCorrection();
     await dismiss('Submit Correction', 'Escape');
     await dismiss('Submit Correction', 'Cancel');
     if (pending.length !== 1) throw new Error('Dismissed confirmation dispatched a request');
@@ -183,7 +186,10 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     check(String(live.textContent) === 'AI refinement failed.' && !container.querySelector('[role="timer"]') && document.activeElement === editor, 'Failure clears progress and preserves focus');
     check(fields.every((f, i) => !f.readOnly && f.value === before[i]) && container.querySelector('.toast.error'), 'Failure preserves fields, unlocks and shows the error');
     passed.push('AI refinement reports start, cancellation and failure, ignoring stale results');
+    const legacyNotice = 'This report was triaged before Bug Pocket kept originals.';
     const original = container.querySelector<HTMLDetailsElement>('.ai-original')!;
+    check(original.querySelector('summary')?.textContent === 'Original note (before AI)' &&
+      !original.textContent?.includes(legacyNotice), 'A first triage identifies the tester’s original note');
     check(!original.open && original.querySelector('p')?.textContent === bug.note && !!original.querySelector('time')?.dateTime,
       'The original note is timestamped and collapsed by default');
     await act(async () => original.querySelector('summary')!.click());
@@ -218,6 +224,26 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
     await act(async () => root.render(<ToastProvider><BugDetailsView key="reopened" bugId={1} settings={settings} onBack={onBack} /></ToastProvider>));
     check(!button('Refine AI Draft').disabled, 'A reopened triaged report offers refinement without a repeat send');
     passed.push('Reopening a triaged report restores the refinement control');
+    check(!container.querySelector('.ai-original'), 'A previously triaged report has no snapshot until it changes');
+    await enterCorrection();
+    await act(async () => button('Submit Correction').click());
+    await act(async () => button('Send text only').click());
+    await act(async () => pending.at(-1)!({ status: 'completed', value: JSON.stringify(refined) }));
+    const legacy = container.querySelector<HTMLDetailsElement>('.ai-original')!;
+    check(!legacy.open && legacy.querySelector('summary')?.textContent === 'Before the latest AI change',
+      'The first refinement of an older AI draft labels the stored snapshot accurately');
+    await act(async () => legacy.querySelector('summary')!.click());
+    check(legacy.textContent?.includes(legacyNotice) && legacy.querySelector('p')?.textContent === bug.note,
+      'The legacy notice explains why the saved text may already be AI-written');
+    await act(async () => button('Restore saved note').click());
+    await act(async () => document.querySelector<HTMLButtonElement>('.confirm-submit')!.click());
+    const legacyFields = container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.ai-draft-field');
+    check(legacyFields[1].value === bug.note && legacyFields[0].value === refined.title, 'Legacy restore changes the note only');
+    await act(async () => button('Revert AI changes').click());
+    await act(async () => document.querySelector<HTMLButtonElement>('.confirm-submit')!.click());
+    check(String(legacyFields[0].value) === bug.title && !button('Refine AI Draft').disabled,
+      'Reverting a legacy snapshot keeps the previous triage state');
+    passed.push('Snapshot labels distinguish tester originals from reports triaged before migration');
   } finally {
     clock?.restore();
     await act(async () => root.unmount());
