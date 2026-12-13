@@ -1,3 +1,5 @@
+import https from 'node:https';
+import { Readable } from 'node:stream';
 import type { FeedbackPayload } from '../../shared/types';
 import {
   prepareSupportRequest,
@@ -18,7 +20,40 @@ type SupportFetchResponse = {
   text?: () => Promise<string>;
   body?: ReadableStream<Uint8Array> | null;
 };
-export type SupportFetch = (url: string, init: RequestInit) => Promise<SupportFetchResponse>;
+type SupportRequest = {
+  method: 'POST';
+  headers: Record<string, string>;
+  redirect: 'error';
+  body: string;
+  signal: AbortSignal;
+};
+export type SupportFetch = (url: string, init: SupportRequest, onBodySent: () => void) => Promise<SupportFetchResponse>;
+
+// Native fetch does not expose the write boundary. Use a fresh TLS connection
+// for this single POST, with no redirects or automatic retries.
+const postSupportReport: SupportFetch = (url, init, onBodySent) => new Promise((resolve, reject) => {
+  const request = https.request(url, {
+    agent: false,
+    method: init.method,
+    headers: { ...init.headers, 'Content-Length': Buffer.byteLength(init.body) },
+    signal: init.signal
+  }, response => {
+    const status = response.statusCode ?? 0;
+    if (status === 429) {
+      response.destroy();
+      resolve({ ok: false, status });
+      return;
+    }
+    resolve({ ok: status === 200, status, body: Readable.toWeb(response) as ReadableStream<Uint8Array> });
+  });
+  request.once('error', reject);
+  request.once('finish', onBodySent);
+  request.once('socket', socket => {
+    socket.once('secureConnect', () => {
+      if (!request.destroyed && !init.signal.aborted) request.end(init.body);
+    });
+  });
+});
 
 const MAX_SUPPORT_REPLY_BYTES = 1024;
 
@@ -61,16 +96,19 @@ async function readSupportReply(response: SupportFetchResponse, signal: AbortSig
   try { return JSON.parse(text) as unknown; } catch { return null; }
 }
 
-/** The injected transport is for offline tests. Production uses one native fetch. */
 export async function sendFeedbackToExamenQa(
   payload: FeedbackPayload,
   versions: SupportVersions,
-  transport: SupportFetch = fetch,
-  options: { timeoutMs?: number } = {}
+  transport: SupportFetch = postSupportReport,
+  options: { timeoutMs?: number; online?: boolean } = {}
 ): Promise<SupportFeedbackResult> {
   const prepared = prepareSupportRequest(payload, versions);
   if (!prepared.success) return prepared.result;
   if (!SUPPORT_FORWARDING_ENABLED) return supportFailure('unavailable');
+  if (options.online === false) return supportFailure('network');
+  let mayHaveArrived = false;
+  const markSent = (): void => { mayHaveArrived = true; };
+  const deliveryFailure = () => mayHaveArrived ? supportFailure('delivery_unknown') : supportFailure('network');
   const controller = new AbortController();
   const timeoutMs = typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs)
     ? Math.min(20_000, Math.max(1, options.timeoutMs)) : 20_000;
@@ -78,7 +116,7 @@ export async function sendFeedbackToExamenQa(
   const deadline = new Promise<SupportFeedbackResult>((resolve) => {
     timeout = setTimeout(() => {
       controller.abort();
-      resolve(supportFailure('delivery_unknown', 'unknown'));
+      resolve(deliveryFailure());
     }, timeoutMs);
   });
   try {
@@ -89,7 +127,8 @@ export async function sendFeedbackToExamenQa(
         redirect: 'error',
         body: prepared.body,
         signal: controller.signal
-      });
+      }, markSent);
+      markSent(); // A response also proves the request reached a server.
       // Regional WAF rejection can have platform-formatted non-JSON content.
       if (response.status === 429) return supportFailure('rate_limited');
       const body = await readSupportReply(response, controller.signal);
@@ -101,9 +140,7 @@ export async function sendFeedbackToExamenQa(
     };
     return await Promise.race([attempt(), deadline]);
   } catch {
-    // Once transport was invoked, a timeout or lost response cannot prove that
-    // the recipient did not receive it. Never repeat the request automatically.
-    return supportFailure('delivery_unknown', 'unknown');
+    return deliveryFailure();
   } finally {
     clearTimeout(timeout);
   }

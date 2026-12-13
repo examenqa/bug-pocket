@@ -9,9 +9,9 @@ export const MAX_SUPPORT_EMAIL_LENGTH = 254;
 
 export const SUPPORT_FEEDBACK_ERRORS = {
   generic: 'Could not send feedback right now. Please try again.',
-  network: 'Could not reach Bug Pocket Support. Check your connection and try again.',
+  network: "Couldn't send. You seem to be offline. Check your connection and try again. Your message is kept.",
   unavailable: 'Support is unavailable. Nothing was sent. Your draft has been kept.',
-  rateLimited: 'Too many support requests were sent. Please wait before trying again.',
+  rateLimited: "You've sent several reports recently. Try again in about 10 minutes, or email us instead.",
   invalidRequest: 'The support request could not be submitted. Check the form and try again.',
   invalidImage: 'Support reporting accepts text only. Remove the image before sending.',
   imageTooLarge: 'Support reporting accepts text only. Remove the image before sending.',
@@ -23,6 +23,7 @@ export const SUPPORT_FEEDBACK_ERRORS = {
 } as const;
 
 const errorForCode = {
+  network: SUPPORT_FEEDBACK_ERRORS.network,
   invalid_request: SUPPORT_FEEDBACK_ERRORS.invalidRequest,
   message_too_large: SUPPORT_FEEDBACK_ERRORS.messageTooLarge,
   body_too_large: SUPPORT_FEEDBACK_ERRORS.bodyTooLarge,

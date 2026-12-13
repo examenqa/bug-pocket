@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import https from 'node:https';
+import { EventEmitter } from 'node:events';
 import type { FeedbackPayload } from '../../shared/types';
 import { SUPPORT_FEEDBACK_ERRORS } from '../../shared/supportFeedback';
 import {
@@ -108,14 +110,70 @@ test('safe failures ignore server text and a platform non-JSON 429 needs no pars
   const limited = await sendFeedbackToExamenQa(textPayload, versions, async () => ({
     ok: false, status: 429, text: async () => { throw new Error('This must not be read.'); }
   }));
+  assert.equal(limited.error, "You've sent several reports recently. Try again in about 10 minutes, or email us instead.");
   assert.equal(limited.code, 'rate_limited');
   assert.equal(limited.delivery_status, 'not_sent');
 });
 
-test('transport failure and unrecognized server 5xx remain unknown, with one attempt', async () => {
+test('offline skips the transport and confirms non-delivery', async () => {
   let calls = 0;
   const result = await sendFeedbackToExamenQa(textPayload, versions, async () => {
+    calls++;
+    return reply(200, accepted);
+  }, { online: false });
+  assert.equal(calls, 0);
+  assert.equal(result.delivery_status, 'not_sent');
+  assert.equal(result.error, "Couldn't send. You seem to be offline. Check your connection and try again. Your message is kept.");
+});
+
+for (const [scenario, code] of [
+  ['DNS failure', 'ENOTFOUND'], ['connection refused', 'ECONNREFUSED'], ['reset', 'ECONNRESET'],
+  ['proxy failure', 'EHOSTUNREACH'], ['TLS failure', 'CERT_HAS_EXPIRED']
+]) {
+  test(scenario + ' before the HTTPS write is not sent', async t => {
+    const socket = new EventEmitter();
+    const request = Object.assign(new EventEmitter(), { end: t.mock.fn() });
+    const dispatch = t.mock.method(https, 'request', () => request);
+    const attempt = sendFeedbackToExamenQa(textPayload, versions);
+    request.emit('socket', socket);
+    request.emit('error', Object.assign(new Error('private diagnostic'), { code }));
+    const result = await attempt;
+    assert.equal(dispatch.mock.callCount(), 1);
+    assert.equal(request.end.mock.callCount(), 0);
+    assert.equal(result.delivery_status, 'not_sent');
+    assert.equal(result.error, SUPPORT_FEEDBACK_ERRORS.network);
+    assert.doesNotMatch(result.error!, /duplicate|private diagnostic/);
+  });
+}
+
+test('timeout after the HTTPS write is unknown and never retries', async t => {
+  const socket = new EventEmitter();
+  const request = Object.assign(new EventEmitter(), { end: t.mock.fn((_body: string) => {}) });
+  const dispatch = t.mock.method(https, 'request', () => request);
+  const attempt = sendFeedbackToExamenQa(textPayload, versions, undefined, { timeoutMs: 10 });
+  request.emit('socket', socket);
+  assert.equal(request.end.mock.callCount(), 0);
+  socket.emit('secureConnect');
+  assert.equal(request.end.mock.callCount(), 1);
+  assert.deepEqual(JSON.parse(request.end.mock.calls[0].arguments[0]), { category: 'bug', message: textPayload.message, ...versions });
+  request.emit('finish');
+  const result = await attempt;
+  assert.equal(result.delivery_status, 'unknown');
+  assert.match(result.error!, /duplicate/);
+  assert.equal(dispatch.mock.callCount(), 1);
+});
+
+test('timeout before writing is not sent', async () => {
+  const result = await sendFeedbackToExamenQa(textPayload, versions, async () => new Promise(() => {}), { timeoutMs: 1 });
+  assert.equal(result.delivery_status, 'not_sent');
+  assert.equal(result.error, SUPPORT_FEEDBACK_ERRORS.network);
+});
+
+test('drop after writing and unrecognized server 5xx remain unknown, with one attempt', async () => {
+  let calls = 0;
+  const result = await sendFeedbackToExamenQa(textPayload, versions, async (_url, _init, sent) => {
     calls += 1;
+    sent();
     throw new Error('socket exposed synthetic-secret.example');
   });
   assert.equal(calls, 1);

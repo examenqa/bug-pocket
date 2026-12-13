@@ -8,7 +8,7 @@ import { assertAiTriageApproval, getConfiguredAiTriageTarget } from './ai/triage
 import { AiPublicError, parseAiErrorCode } from '../shared/aiError';
 import type { CaptureContext, ScreenshotAction, ScreenshotTarget } from '../shared/types';
 import { DetailsFlushGate } from './detailsFlush';
-import { app, BrowserWindow, Tray, nativeTheme, powerMonitor, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, ClipboardItem, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
+import { app, BrowserWindow, net, Tray, nativeTheme, powerMonitor, Menu, globalShortcut, ipcMain, type OpenDialogOptions, clipboard, ClipboardItem, nativeImage, desktopCapturer, screen, Notification, shell, dialog, safeStorage } from 'electron';
 import log from 'electron-log/main';
 import { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { readdir, stat, unlink } from 'node:fs/promises';
@@ -1397,7 +1397,8 @@ function registerIpc(): void {
   });
   const supportVersions = Object.freeze({ app_version: app.getVersion(), windows_version: process.getSystemVersion() });
   secureIpc.handle('support:getVersions', () => supportVersions);
-  secureIpc.handle('support:sendFeedback', (_event, payload: FeedbackPayload) => operationBarrier.acquire(() => sendFeedbackToExamenQa(payload, supportVersions)));
+  secureIpc.handle('support:sendFeedback', (_event, payload: FeedbackPayload) => operationBarrier.acquire(() =>
+    sendFeedbackToExamenQa(payload, supportVersions, undefined, { online: net.isOnline() })));
   registerSupportEmailIpc(secureIpc, (uri) => shell.openExternal(uri), text => clipboard.writeText(text));
 
   secureIpc.handle('details:setDirty', (event, dirty: boolean) => {

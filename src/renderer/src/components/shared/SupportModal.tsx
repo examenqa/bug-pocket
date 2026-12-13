@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { ConfirmButton } from './ConfirmAction';
 import { ModalDialog } from './ModalDialog';
 import { submitSupportFeedback } from '../../utils/supportFeedback';
@@ -71,7 +72,12 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
   const handoffVersion = useRef(0);
   const messageRef = useRef<HTMLTextAreaElement | null>(null);
   const reportRef = useRef<HTMLTextAreaElement | null>(null);
+  const footer = useRef<HTMLElement>(null);
   const formId = useId();
+
+  useLayoutEffect(() => {
+    if (open && draft.result) footer.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, draft.result]);
 
   useLayoutEffect(() => {
     if (open) controller.reopen();
@@ -243,14 +249,17 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
         )}
         {failed && (
           <div className="support-fallback">
-            <p className="support-modal-error" role="alert">{draft.result?.error ?? 'Could not load versions. Your draft has been kept.'}</p>
+            <p className="support-callout" role="alert">
+              <AlertTriangle size={18} aria-hidden="true" />
+              {draft.result?.error ?? 'Could not load versions. Your draft has been kept.'}
+            </p>
             <button type="button" disabled={inputDisabled || !canCopy} onClick={() => void handoffReport('copy')}>Copy report</button>
             <button type="button" disabled={inputDisabled || !canCopy} onClick={() => void handoffReport('email')}>Email instead</button>
           </div>
         )}
         {handoff && <p className={handoff.success ? 'support-modal-success' : 'support-modal-error'}
           role={handoff.success ? 'status' : 'alert'}>{handoff.message}</p>}
-        <footer>
+        <footer ref={footer}>
           <button type="button" onClick={closeAndKeepDraft}>{draft.result?.success ? 'Close' : 'Cancel'}</button>
           <button className="primary" type="button" disabled={inputDisabled || !canCopy || !versions}
             onClick={send}>{draft.isSubmitting ? 'Sending…' : 'Send'}</button>

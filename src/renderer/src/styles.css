@@ -5694,10 +5694,6 @@ dialog[aria-modal="true"] :focus-visible {
   overflow-wrap: anywhere;
 }
 
-.support-fallback p {
-  flex-basis: 100%;
-}
-
 .support-modal a {
   color: var(--pocket-blue-dark);
   text-decoration: underline;
@@ -5707,6 +5703,25 @@ dialog[aria-modal="true"] :focus-visible {
   margin: 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+.support-modal .support-callout {
+  display: flex;
+  align-items: flex-start;
+  flex-basis: 100%;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #f1d59f;
+  border-radius: var(--radius-md);
+  background: #fff9eb;
+  color: var(--ink);
+  font-weight: var(--weight-body);
+  line-height: 1.45;
+}
+
+.support-callout svg {
+  flex: none;
+  color: #905900;
 }
 
 .support-modal label {
