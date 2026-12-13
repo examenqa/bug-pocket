@@ -1,3 +1,4 @@
+import { inputGuidance } from '../../shared/userErrors';
 import { CLOUD_SYNC_ENABLED } from '../../shared/features';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import { normalizeSupportFeedbackPayload } from '../../shared/supportFeedback';
@@ -12,8 +13,19 @@ export interface SecureIpcRegistrar {
 const maxTextLength = 100_000;
 const maxDataUrlLength = 50 * 1024 * 1024;
 
+// Keep the contract diagnostic internal. The IPC boundary sends only the code and field guidance.
+export class IpcInputError extends TypeError {
+  readonly code = 'INVALID_INPUT';
+  readonly publicMessage: string;
+
+  constructor(path: string, expectation: string) {
+    super(`Invalid IPC payload at ${path}: expected ${expectation}.`);
+    this.publicMessage = inputGuidance(path);
+  }
+}
+
 function fail(path: string, expectation: string): never {
-  throw new TypeError(`Invalid IPC payload at ${path}: expected ${expectation}.`);
+  throw new IpcInputError(path, expectation);
 }
 
 const stringValue = (maxLength = maxTextLength): ValueValidator => (value, path) => {

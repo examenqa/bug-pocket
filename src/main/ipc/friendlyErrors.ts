@@ -1,6 +1,7 @@
 import type { IpcMain } from 'electron';
 import { AiPublicError, getAiErrorMessage, parseAiErrorCode, serializeAiError } from '../../shared/aiError';
-import { messages, UserError, validationMessage } from '../../shared/userErrors';
+import { IpcInputError } from './secureIpc';
+import { messages, UserError } from '../../shared/userErrors';
 
 type LogFailure = (error: unknown) => void;
 
@@ -10,10 +11,7 @@ export function publicFailure(error: unknown, logFailure: LogFailure) {
     const code = parseAiErrorCode(serializeAiError(error)) ?? 'AI_FAILED';
     return { code, message: getAiErrorMessage(code) };
   }
-  if (error instanceof TypeError) {
-    const message = validationMessage(error.message);
-    if (message) return { code: 'INVALID_INPUT', message };
-  }
+  if (error instanceof IpcInputError) return { code: error.code, message: error.publicMessage };
   logFailure(error);
   return { code: 'UNEXPECTED', message: messages.UNEXPECTED };
 }

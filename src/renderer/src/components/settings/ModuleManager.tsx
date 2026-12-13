@@ -129,6 +129,7 @@ export function ModuleManager({
           {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady || lastModule}
             aria-label={`Remove module '${module.name}'`}
             title={lastModule ? messages.LAST_MODULE : 'Remove module'}
+            aria-description={lastModule ? messages.LAST_MODULE : undefined}
             question={`Remove module '${module.name}'?`} confirmLabel="Remove module" success="Module removed"
             onConfirm={async () => { await window.bugPocket.deleteModule(module.id); await refresh(); }}><Trash2 size={15} /></ConfirmButton>}
         </>

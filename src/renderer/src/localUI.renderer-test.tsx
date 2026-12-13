@@ -20,7 +20,8 @@ function checkLocalUI(expected: string) {
   }
   strings.push(document.body.innerText);
   const forbidden = /\b(cloud|sync(?:ed|ing|hronization)?|supabase|teams?|workspaces?|local[ -](?:mode|only)|join team|create account|log in)\b/i;
-  const found = strings.find(text => forbidden.test(text));
+  const diagnostic = /Error invoking remote method|\b[\w-]+:[a-z][\w-]*\b|\b(?:(?:get|save)-ai-config|sync-status)\b/i;
+  const found = strings.find(text => forbidden.test(text) || diagnostic.test(text));
   if (found) throw new Error(location.hash + ' exposed retired UI: ' + found.trim());
 }
 
@@ -238,15 +239,27 @@ export async function verifyLocalUI() {
     if (Number(discarded) !== 2 || nextNote.value || document.querySelector('dialog:modal')) {
       throw new Error('Clicking Cancel must discard immediately just like Esc');
     }
+    settings.applications.push({ ...settings.applications[0], id: 2, name: 'Billing' });
+    settings.modules.push({ ...settings.modules[0], id: 14, application_id: 2 });
     await open('/settings?card=modules', '.module-option-row .danger');
     const moduleButtons = host.querySelectorAll<HTMLButtonElement>('.module-option-row .danger');
     if (!moduleButtons[0]?.disabled || moduleButtons[0].title !== 'An application needs at least one module. Add another before deleting this one.' ||
-        moduleButtons[1]?.disabled) throw new Error('Only the last assigned module must be protected and explain why');
+        !moduleButtons[1]?.disabled || moduleButtons[2]?.disabled) throw new Error('Only the last assigned module must be protected and explain why');
     await act(async () => moduleButtons[0].click());
     if (document.querySelector('dialog:modal')) throw new Error('Disabled delete opened a dialog');
     settings.modules.push({ ...settings.modules[0], id: 13, name: 'Orders' });
     await open('/settings/general?card=modules', '.module-option-row .danger:enabled');
-    if (host.querySelector('.module-option-row .danger:disabled')) throw new Error('Adding a second module must allow deletion');
+    const groups = host.querySelectorAll('.module-group');
+    if (groups[0].querySelector('.danger:disabled') || !groups[1].querySelector('.danger:disabled')) {
+      throw new Error('Adding a second module must unlock deletion only for that application');
+    }
+    window.bugPocket.deleteModule = async () => {
+      throw new Error("Error invoking remote method 'settings:deleteModule': Error: An application must keep at least one module.");
+    };
+    await click('.module-option-row .danger', '.confirm-dialog');
+    await click('.confirm-submit', '.toast.error');
+    if (host.querySelector('.toast.error')?.textContent !== moduleButtons[0].title) throw new Error('Stale delete must show the same guidance');
+    await click('.toast.error .toast-close', '.module-option-row');
     window.bugPocket.deleteModule = async () => { throw new Error('Unexpected failure at C:/private/data.sqlite'); };
     await click('.module-option-row .danger', '.confirm-dialog');
     await click('.confirm-submit', '.toast.error');

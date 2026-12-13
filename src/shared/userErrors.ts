@@ -97,8 +97,11 @@ const known = new Set<string>([...Object.values(messages), ...Object.values(labe
 export function validationMessage(message: string): string | undefined {
   if (message.length > 512) return;
   const match = /^Invalid IPC payload at (arguments(?:\[\d+\])?(?:\.[a-zA-Z_][a-zA-Z0-9_]*|\[\d+\])*): expected [^\r\n]{1,200}\.$/.exec(message);
-  if (!match) return;
-  const field = match[1].split(/[.\[\]]/).filter(Boolean).pop() ?? '';
+  return match ? inputGuidance(match[1]) : undefined;
+}
+
+export function inputGuidance(path: string): string {
+  const field = path.split(/[.\[\]]/).filter(Boolean).pop() ?? '';
   return Object.hasOwn(labels, field) ? guidance(labels[field]) : messages.INVALID_INPUT;
 }
 
@@ -107,7 +110,7 @@ export function validationMessage(message: string): string | undefined {
 export function friendlyError(error: unknown, fallback: string = messages.UNEXPECTED): string {
   try {
     const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-    const text = raw.replace(/^Error invoking remote method ['"][^'"]+['"]:\s*/, '').replace(/^(?:Type)?Error:\s*/, '');
+    const text = raw.replace(/^Error:\s*/, '').replace(/^Error invoking remote method ['"][^'"]+['"]:\s*/, '').replace(/^(?:Type)?Error:\s*/, '');
     if (text === 'An application must keep at least one module.') return messages.LAST_MODULE;
     if (known.has(text) || isAiErrorMessage(text)) return text;
     return validationMessage(text) ?? parseAiErrorMessage(text) ?? fallback;

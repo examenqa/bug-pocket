@@ -62,7 +62,8 @@ test('desktop IPC returns only public guidance and logs the original unexpected 
   let invoke!: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
   const ipc = withFriendlyErrors({ handle(_channel, listener) { invoke = listener; } }, error => logged.push(error));
   const registrar = createSecureIpcRegistrar(ipc, createIpcArgumentValidators(), () => true);
-  const unexpected = new Error('Database failed at C:/private/data.sqlite');
+  // A library exception that resembles a validation message still belongs in the log.
+  const unexpected = new TypeError('Invalid IPC payload at arguments[0].note: expected C:/private/data.sqlite.');
   registrar.handle('settings:deleteModule', (_event, id) => {
     if (id === 1) throw new UserError('LAST_MODULE');
     return Promise.reject(unexpected);
@@ -70,6 +71,8 @@ test('desktop IPC returns only public guidance and logs the original unexpected 
   const sender = {} as IpcMainInvokeEvent;
   const expected = (code: string, message: string) => ({ bugPocketFailure: { code, message } });
   assert.deepEqual(await invoke(sender, 1), expected('LAST_MODULE', messages.LAST_MODULE));
+  assert.throws(() => createIpcArgumentValidators()['settings:deleteModule']([null]),
+    { code: 'INVALID_INPUT', publicMessage: messages.INVALID_INPUT });
   assert.deepEqual(await invoke(sender, null), expected('INVALID_INPUT', messages.INVALID_INPUT));
   assert.equal(logged.length, 0);
   assert.deepEqual(await invoke(sender, 2), expected('UNEXPECTED', 'Something went wrong. Try again.'));
