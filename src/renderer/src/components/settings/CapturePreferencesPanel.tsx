@@ -48,7 +48,7 @@ export function CapturePreferencesPanel({
   };
 
   // Never infer Windows approval from the preference saved in the database.
-  const status = startupStatus?.mode === 'store' ? result ?? startupStatus : desktopStartup;
+  const status = result ?? startupStatus ?? desktopStartup;
   const blocked = ['blocked', 'disabledByUser', 'disabledByPolicy'].includes(status.state);
   const enabled = !blocked && status.enabled === true;
   const unavailable = status.enabled === null || status.state === 'unsupported';

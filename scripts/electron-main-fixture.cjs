@@ -5,7 +5,7 @@ const { mkdirSync, mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { spawnSync } = require('node:child_process');
 
-async function startTestMain(userData) {
+async function startTestMain(userData, beforeStart) {
   const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Notification } = require('electron');
   // Exercise the real main entry without taking the user's hotkeys or changing Windows startup preferences.
   globalShortcut.register = () => true;
@@ -20,6 +20,7 @@ async function startTestMain(userData) {
   const handlers = new Map();
   const register = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (channel, listener) => { handlers.set(channel, listener); register(channel, listener); };
+  beforeStart?.();
   require('../src/main/index.ts');
   const deadline = Date.now() + 15000;
   while (BrowserWindow.getAllWindows().length !== 2) {
@@ -34,8 +35,9 @@ async function startTestMain(userData) {
   return { handlers, invoke, invokeFrom };
 }
 
-function electronMainTest(filename, name, exercise) {
+function electronMainTest(filename, name, exercise, args = ['--background-start']) {
   if (process.versions.electron && !process.env.ELECTRON_RUN_AS_NODE) {
+    if (process.env.BUG_POCKET_TEST_CASE !== name) return;
     const { app } = require('electron');
     const profile = process.env.BUG_POCKET_TEST_PROFILE;
     app.whenReady().then(async () => {
@@ -54,10 +56,10 @@ function electronMainTest(filename, name, exercise) {
     try {
       const profile = join(directory, 'profile');
       mkdirSync(profile);
-      const env = { ...process.env, BUG_POCKET_TEST_PROFILE: profile };
+      const env = { ...process.env, BUG_POCKET_TEST_PROFILE: profile, BUG_POCKET_TEST_CASE: name };
       delete env.ELECTRON_RUN_AS_NODE;
       delete env.ELECTRON_RENDERER_URL;
-      const result = spawnSync(require('electron'), [filename, '--user-data-dir=' + profile, '--background-start'], {
+      const result = spawnSync(require('electron'), [filename, '--user-data-dir=' + profile, ...args], {
         env, encoding: 'utf8', timeout: 40000, windowsHide: true
       });
       if (result.error) throw result.error;

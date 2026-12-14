@@ -42,8 +42,14 @@ async function testStartupPreferences() {
     equal(reviewCalls, [true], 'capture label toggles its independent setting');
     const control = () => container.querySelector<HTMLInputElement>('#run-on-startup')!;
     const hint = () => container.querySelector('#startup-status')?.textContent;
-    await render({ ...base, mode: 'ordinary', enabled: true, state: 'enabled' }, true);
-    equal([control().disabled, control().checked, hint()], [true, false, 'Start with Windows is available in the installed app.'], 'desktop ignores stale startup intent');
+    await render({ ...base, mode: 'ordinary', state: 'unsupported', message: 'Start with Windows is available in the installed app.' }, true);
+    equal([control().disabled, control().checked, hint()], [true, false, 'Start with Windows is available in the installed app.'], 'unsupported builds ignore stale startup intent');
+    await render({ ...base, mode: 'ordinary', enabled: true, state: 'enabled' });
+    equal([control().disabled, control().checked], [false, true], 'approved desktop registration is shown');
+    await act(async () => startup.click());
+    equal(startupCalls, [true, false], 'desktop opt-out uses the startup bridge');
+    await render({ ...base, mode: 'ordinary', state: 'blocked' }, true);
+    equal([control().disabled, control().checked], [true, false], 'Windows can block desktop startup');
     for (const state of ['blocked', 'disabledByUser', 'disabledByPolicy', 'unavailable'] as const) {
       await render({ ...base, state, enabled: state === 'unavailable' ? null : false, canEnable: false }, true);
       equal([control().disabled, control().checked, hint()],
@@ -54,7 +60,7 @@ async function testStartupPreferences() {
       [false, false, "Windows hasn't confirmed this. Check Settings > Apps > Startup."], 'Windows has not approved a requested startup');
     await render({ ...base, state: 'enabled', enabled: true });
     equal([control().disabled, control().checked], [false, true], 'Windows state overrides a stale saved preference');
-    equal(startupCalls, [true], 'Windows state changes do not request startup');
+    equal(startupCalls, [true, false], 'Windows state changes do not request startup');
     passed.push('Startup and capture labels, explicit opt-in and Windows-managed state guidance');
   } finally {
     await act(async () => root.unmount());

@@ -37,8 +37,11 @@ import { readTrayIcon, watchTaskbarTheme, type TrayIcon } from './trayIcon';
 import { changeShortcuts, installShortcuts } from './shortcuts';
 import { defaultShortcuts, type ShortcutChange } from '../shared/shortcuts';
 import { desktopStartup } from '../shared/startup';
-import { getAppUserModelId, unpackedTaskbarDetails, isStoreExecution, STORE_STARTUP_TASK_ID } from './startupPreference';
-import { createStoreStartupController, isStartupSecondInstance, loadStoreStartupBridge, shouldShowLaunchWindow } from './storeStartup';
+import {
+  BACKGROUND_START_ARG, getAppUserModelId, unpackedTaskbarDetails, isStoreExecution,
+  migrateDesktopStartup, readStartupStatus, requestStartupPreference
+} from './startupPreference';
+import { createStoreStartupController, isBackgroundLaunch, launchData, loadStoreStartupBridge } from './storeStartup';
 import { runGracefulShutdown } from './lifecycle';
 import { operationBarrier } from './OperationBarrier';
 import { runDestructiveMaintenance } from './destructiveLifecycle';
@@ -65,6 +68,7 @@ const storeStartup = isStoreExecution(startupIdentity)
   : null;
 
 let mainWindow: BrowserWindow | null = null;
+let deferFirstRun = false;
 let quickWindow: BrowserWindow | null = null;
 type SnipOverlay = { window: BrowserWindow; display: Electron.Display; sourceId: string; png: Buffer };
 let snipOverlays: Map<Electron.WebContents, SnipOverlay> | null = null;
@@ -93,7 +97,7 @@ const quickCaptureReviewSize = { width: 880, height: 760 };
 
 const isDev = !!process.env['ELECTRON_RENDERER_URL'];
 const resetCompleteArg = '--factory-reset-complete';
-const backgroundStartArg = '--background-start';
+const desktopLoginItems = app.isPackaged && process.platform === 'win32' && !storeStartup;
 const windowBackgroundColor = '#F8FAFC';
 
 function startSupabaseKeepAliveIfConfigured(): void {
@@ -288,10 +292,19 @@ function createMainWindow(route = DASHBOARD_ROUTE, showOnReady = true): void {
     ]);
     menu.popup({ window: mainWindow ?? undefined });
   });
+  deferFirstRun = !showOnReady;
+  if (showOnReady) {
+    mainWindow.once('ready-to-show', () => {
+      if (!snipOverlays) mainWindow?.show();
+    });
+  } else {
+    // Keep first-run dialogs out of the hidden renderer until the user opens it.
+    mainWindow.once('show', () => {
+      deferFirstRun = false;
+      mainWindow?.webContents.send('settings:changed');
+    });
+  }
   mainWindow.loadURL(rendererUrl(route));
-  mainWindow.once('ready-to-show', () => {
-    if (showOnReady && !snipOverlays) mainWindow?.show();
-  });
   mainWindow.on('close', (event) => {
     if (gracefulShutdownComplete) return;
     event.preventDefault();
@@ -489,8 +502,10 @@ function settingsWithShortcutStatus(): SettingsData {
   return {
     ...settings,
     defaultAutoBackupDirectoryPath: defaultAutoBackupDirectoryPath(),
-    startupStatus: storeStartup?.snapshot() ?? desktopStartup,
-    startupChoiceRequired: Boolean(storeStartup && !db.hasStoreStartupChoice()),
+    startupStatus: storeStartup?.snapshot() ?? (desktopLoginItems
+      ? readStartupStatus(startupIdentity, app, BACKGROUND_START_ARG) : desktopStartup),
+    backupFolderPromptPending: !deferFirstRun && settings.backupFolderPromptPending,
+    startupChoiceRequired: Boolean(!deferFirstRun && storeStartup && !db.hasStoreStartupChoice()),
     shortcuts: settings.shortcuts.map((shortcut) => ({
       ...shortcut,
       registration_error: shortcutRegistrationErrors[shortcut.action]
@@ -1289,7 +1304,12 @@ function registerIpc(): void {
         return status;
       });
     }
-    return desktopStartup;
+    if (!desktopLoginItems) return desktopStartup;
+    return mutateSettings(() => {
+      const status = requestStartupPreference(startupIdentity, app, BACKGROUND_START_ARG, enabled);
+      if (status.enabled === enabled) db.updateRunOnSystemStartup(enabled);
+      return status;
+    });
   });
   secureIpc.handle('settings:mergeReference', (_event, tableName: ReferenceTable, sourceId: TaxonomyId, targetId: TaxonomyId) => mutateWorkspaceSettings(() => db.mergeReferenceOption(tableName, sourceId, targetId)));
   secureIpc.handle('settings:createPreset', (_event, input: CapturePresetInput) => mutateSettings(() => db.createPreset(input)));
@@ -1431,7 +1451,7 @@ function registerIpc(): void {
   });
   secureIpc.handle('app:factoryReset', async () => {
     await runDestructiveDatabaseOperation(() => db.factoryReset());
-    app.relaunch({ args: [...process.argv.slice(1).filter(arg => arg !== resetCompleteArg), resetCompleteArg] });
+    app.relaunch({ args: [...process.argv.slice(1).filter(arg => arg !== resetCompleteArg && arg !== BACKGROUND_START_ARG), resetCompleteArg] });
     app.exit(0);
     return { success: true };
   });
@@ -1516,26 +1536,20 @@ function registerIpc(): void {
 
 async function startApplication(): Promise<void> {
   // Retrieve packaged activation once, early, before acquiring Electron's lock.
-  const launch = storeStartup
-    ? await storeStartup.activation()
-    : { identityVerified: false, activationKnown: true, startupActivation: false };
+  const activation = storeStartup ? await storeStartup.activation() : null;
   if (shutdownInProgress || isQuitting) return;
-  if (storeStartup && launch.identityVerified) app.setAppUserModelId(getAppUserModelId(startupIdentity));
-  if (storeStartup && !launch.activationKnown) log.warn('[startup] Packaged activation is unknown; normal window behavior will be used.');
-  const gotTheLock = app.requestSingleInstanceLock({
-    bugPocketStartup: 1, taskId: STORE_STARTUP_TASK_ID, identityVerified: launch.identityVerified, startupActivation: launch.startupActivation
-  });
-
-  if (!gotTheLock) {
+  if (activation?.identityVerified) app.setAppUserModelId(getAppUserModelId(startupIdentity));
+  if (activation && !activation.activationKnown) log.warn('[startup] Packaged activation is unknown; normal window behavior will be used.');
+  const launch = launchData(activation, process.argv);
+  let showMain = !isBackgroundLaunch(launch);
+  if (!app.requestSingleInstanceLock(launch)) {
     app.quit();
     return;
   }
-  let pendingManualLaunch = false;
-  app.on('second-instance', (_event, _argv, _directory, additionalData: unknown) => {
-    if (shutdownInProgress || isQuitting) return;
-    if (storeStartup && isStartupSecondInstance(additionalData)) return;
-    if (!mainWindow) { pendingManualLaunch = true; return; }
-    openMainWindow(storeStartup && !db.hasStoreStartupChoice() ? '/settings/general' : DASHBOARD_ROUTE);
+  app.on('second-instance', (_event, argv, _directory, additionalData: unknown) => {
+    if (shutdownInProgress || isQuitting || isBackgroundLaunch(additionalData, argv)) return;
+    if (!mainWindow) { showMain = true; return; }
+    openMainWindow(DASHBOARD_ROUTE);
   });
 
   app.whenReady().then(async () => {
@@ -1584,6 +1598,7 @@ async function startApplication(): Promise<void> {
       app.exit(0);
       return;
     }
+    if (desktopLoginItems) migrateDesktopStartup(startupIdentity, app);
     await initializeCloudSync();
     registerIpc();
     const captureCleanup = setInterval(() => {
@@ -1592,11 +1607,8 @@ async function startApplication(): Promise<void> {
       }
     }, 60 * 60 * 1000);
     captureCleanup.unref();
-    const showMain = pendingManualLaunch || shouldShowLaunchWindow(Boolean(storeStartup), launch, process.argv.includes(backgroundStartArg));
-    const initialRoute = storeStartup && !db.hasStoreStartupChoice() ? '/settings/general' : DASHBOARD_ROUTE;
-    const resetComplete = process.argv.includes(resetCompleteArg);
-    createMainWindow(initialRoute, showMain || resetComplete);
-    if (resetComplete) {
+    createMainWindow(DASHBOARD_ROUTE, showMain);
+    if (showMain && process.argv.includes(resetCompleteArg)) {
       mainWindow?.webContents.once('did-finish-load', () => {
         mainWindow?.webContents.send('app:toast', 'Local data cleared.');
       });
@@ -1623,7 +1635,7 @@ async function startApplication(): Promise<void> {
       app.exit(1);
       return;
     }
-    dialog.showErrorBox('Bug Pocket could not start', friendlyError(caught));
+    if (showMain) dialog.showErrorBox('Bug Pocket could not start', friendlyError(caught));
     app.quit();
   });
 }

@@ -1,13 +1,12 @@
-// Offline fixtures only. NOT RUN during regular-account source preparation.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   getAppUserModelId, unpackedTaskbarDetails, isStoreExecution, readStartupStatus,
-  requestStartupPreference, restoreStartupPreference, STORE_STARTUP_TASK_ID
+  requestStartupPreference, migrateDesktopStartup, STORE_STARTUP_TASK_ID
 } from './startupPreference';
 import {
-  createStoreStartupController, isStartupSecondInstance, mapStoreActivation,
-  mapStoreStartupResult, shouldShowLaunchWindow, type StoreStartupBridge
+  createStoreStartupController, isBackgroundLaunch, launchData, mapStoreActivation,
+  mapStoreStartupResult, type StoreStartupBridge
 } from './storeStartup';
 
 const ordinary = { platform: 'win32' };
@@ -66,7 +65,7 @@ test('Store reads, explicit changes and launch restoration never use registry lo
     assert.equal(status.state, 'unsupported');
     assert.equal(status.enabled, null, 'Unknown task state cannot confirm either preference.');
     assert.equal(status.taskId, STORE_STARTUP_TASK_ID);
-    restoreStartupPreference(store, api, backgroundArg, enabled);
+    migrateDesktopStartup(store, api);
   }
   assert.equal(readStartupStatus(store, api, backgroundArg).mode, 'store');
   assert.deepEqual(reads, []);
@@ -94,21 +93,39 @@ test('a silent no-op from the login setter does not report enablement', () => {
 
 test('Windows-disabled startup survives repeated launches and explicit enable retries', () => {
   const { api, writes } = fixture(true, false);
-  restoreStartupPreference(ordinary, api, backgroundArg, true);
-  restoreStartupPreference(ordinary, api, backgroundArg, true);
+  migrateDesktopStartup(ordinary, api);
+  migrateDesktopStartup(ordinary, api);
   assert.equal(requestStartupPreference(ordinary, api, backgroundArg, true).state, 'blocked');
   assert.deepEqual(writes, [], 'Do not clear Windows startup approval restrictions.');
   assert.equal(requestStartupPreference(ordinary, api, backgroundArg, false).state, 'disabled');
   assert.deepEqual(writes, [{ openAtLogin: false, args: [] }]);
 });
 
-test('ordinary launch restoration avoids redundant writes and can remove a blocked registration', () => {
-  const enabled = fixture(true, true);
-  restoreStartupPreference(ordinary, enabled.api, backgroundArg, true);
-  assert.deepEqual(enabled.writes, []);
-  const blocked = fixture(true, false);
-  restoreStartupPreference(ordinary, blocked.api, backgroundArg, false);
-  assert.deepEqual(blocked.writes, [{ openAtLogin: false, args: [] }]);
+test('an update repairs only an approved argument-free Run value for this app, once', () => {
+  const { api, writes } = fixture();
+  // Electron 45.6.1 includes positional arguments but omits switches from launchItems.args.
+  api.getLoginItemSettings = ({ args }) => ({
+    openAtLogin: writes.length === 0 ? args.length === 0 : args[0] === backgroundArg,
+    executableWillLaunchAtLogin: true,
+    launchItems: [{ name: 'com.bugpocket.app', args: [], scope: 'user', enabled: true }]
+  });
+  migrateDesktopStartup(ordinary, api);
+  migrateDesktopStartup(ordinary, api);
+  assert.deepEqual(writes, [{ openAtLogin: true, args: [backgroundArg] }]);
+  assert.equal(readStartupStatus(ordinary, api, backgroundArg).state, 'enabled');
+});
+
+test('migration leaves missing, unrelated, blocked and already correct registrations alone', () => {
+  const { api, writes } = fixture();
+  const own = { name: 'com.bugpocket.app', args: [] as string[], scope: 'user', enabled: true };
+  for (const launchItems of [[], [{ ...own, scope: 'machine' }], [{ ...own, name: 'other' }],
+    [{ ...own, enabled: false }], [{ ...own, args: ['other'] }]]) {
+    api.getLoginItemSettings = () => ({ openAtLogin: true, executableWillLaunchAtLogin: true, launchItems });
+    migrateDesktopStartup(ordinary, api);
+  }
+  api.getLoginItemSettings = () => ({ openAtLogin: false, executableWillLaunchAtLogin: true, launchItems: [own] });
+  migrateDesktopStartup(ordinary, api);
+  assert.deepEqual(writes, []);
 });
 
 test('unreadable OS status is unknown and prevents unconfirmed writes', () => {
@@ -117,7 +134,7 @@ test('unreadable OS status is unknown and prevents unconfirmed writes', () => {
   const result = requestStartupPreference(ordinary, api, backgroundArg, true);
   assert.equal(result.state, 'unavailable');
   assert.equal(result.enabled, null);
-  restoreStartupPreference(ordinary, api, backgroundArg, true);
+  migrateDesktopStartup(ordinary, api);
   assert.deepEqual(writes, []);
 });
 
@@ -133,7 +150,7 @@ test('another approved entry cannot hide Windows disabling our background-start 
       ]
     });
     assert.equal(readStartupStatus(ordinary, api, backgroundArg).state, 'blocked');
-    restoreStartupPreference(ordinary, api, backgroundArg, true);
+    migrateDesktopStartup(ordinary, api);
     assert.equal(requestStartupPreference(ordinary, api, backgroundArg, true).enabled, false);
   }
   assert.deepEqual(writes, []);
@@ -178,21 +195,25 @@ test('wrong package identity, wrong task, malformed state and bridge errors cann
 
 test('Store activation is quiet only for Windows-confirmed exact-task activation', () => {
   const activation = { taskId: STORE_STARTUP_TASK_ID, identityVerified: true, activationKnown: true, startupActivation: true };
-  const startup = mapStoreActivation(activation);
-  assert.equal(shouldShowLaunchWindow(true, startup, false), false);
-  assert.equal(shouldShowLaunchWindow(true, mapStoreActivation({ ...activation, startupActivation: false }), true), true);
-  for (const value of [null, { ...activation, identityVerified: false }, { ...activation, taskId: 'other' }, { ...activation, activationKnown: false }]) {
-    assert.equal(shouldShowLaunchWindow(true, mapStoreActivation(value), true), true);
+  const background = (value: unknown) => isBackgroundLaunch(launchData(mapStoreActivation(value), [backgroundArg]));
+  assert.equal(background(activation), true);
+  for (const value of [null, { ...activation, startupActivation: false }, { ...activation, identityVerified: false },
+    { ...activation, taskId: 'other' }, { ...activation, activationKnown: false }]) {
+    assert.equal(background(value), false);
   }
-  assert.equal(shouldShowLaunchWindow(false, startup, false), true);
-  assert.equal(shouldShowLaunchWindow(false, startup, true), false);
 });
 
-test('only a fixed startup marker suppresses an existing Store window activation', () => {
+test('both primaries recognise the other build’s sign-in without suppressing a manual launch', () => {
+  assert.equal(isBackgroundLaunch(launchData(null, [backgroundArg])), true);
+  assert.equal(isBackgroundLaunch(launchData(null, [])), false);
   const marker = { bugPocketStartup: 1, taskId: STORE_STARTUP_TASK_ID, identityVerified: true, startupActivation: true };
-  assert.equal(isStartupSecondInstance(marker), true);
-  for (const value of [null, {}, { ...marker, identityVerified: false }, { ...marker, startupActivation: false }, { ...marker, taskId: 'other' }, { ...marker, bugPocketStartup: '1' }]) {
-    assert.equal(isStartupSecondInstance(value), false);
+  assert.equal(isBackgroundLaunch(marker), true);
+  const oldDesktop = { ...marker, identityVerified: false, startupActivation: false };
+  assert.equal(isBackgroundLaunch(oldDesktop, [backgroundArg]), true);
+  assert.equal(isBackgroundLaunch(oldDesktop, []), false);
+  for (const value of [null, {}, { ...marker, identityVerified: false }, { ...marker, startupActivation: false },
+    { ...marker, taskId: 'other' }, { ...marker, bugPocketStartup: '1' }]) {
+    assert.equal(isBackgroundLaunch(value), false);
   }
 });
 

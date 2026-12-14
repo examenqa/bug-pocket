@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { StartupStatus } from '../shared/types';
-import { STORE_STARTUP_TASK_ID } from './startupPreference';
+import { BACKGROUND_START_ARG, STORE_STARTUP_TASK_ID } from './startupPreference';
 
 export interface StoreStartupBridge {
   read(): Promise<unknown>;
@@ -67,15 +67,26 @@ export function mapStoreActivation(value: unknown): StoreLaunch {
   return { identityVerified, activationKnown: known, startupActivation: known && result?.startupActivation === true };
 }
 
-export function isStartupSecondInstance(value: unknown): boolean {
-  const data = record(value);
-  return data?.bugPocketStartup === 1 && data.taskId === STORE_STARTUP_TASK_ID && data.identityVerified === true && data.startupActivation === true;
+// Desktop and MSIX can share the same Electron lock. Classify the sender
+// before requesting it, and preserve the Store marker sent by 1.1.1.
+export function launchData(activation: StoreLaunch | null, argv: string[]) {
+  if (!activation) return { bugPocketStartup: 1, desktopBackground: argv.includes(BACKGROUND_START_ARG) };
+  return {
+    bugPocketStartup: 1, taskId: STORE_STARTUP_TASK_ID, identityVerified: activation.identityVerified,
+    startupActivation: activation.activationKnown && activation.startupActivation
+  };
 }
 
-export function shouldShowLaunchWindow(storeExecution: boolean, launch: StoreLaunch, ordinaryBackgroundArgument: boolean): boolean {
-  // Store startup is classified by Windows activation, never by a command-line
-  // guess. Unknown activation retains normal manual-launch presentation.
-  return storeExecution ? !(launch.activationKnown && launch.startupActivation) : !ordinaryBackgroundArgument;
+export function isBackgroundLaunch(value: unknown, argv: string[] = []): boolean {
+  const data = record(value);
+  if (data?.bugPocketStartup === 1) {
+    if (typeof data.desktopBackground === 'boolean') return data.desktopBackground;
+    if (data.identityVerified === true) {
+      return data.taskId === STORE_STARTUP_TASK_ID && data.startupActivation === true;
+    }
+  }
+  // Earlier desktop copies didn't pass their background switch in additionalData.
+  return argv.includes(BACKGROUND_START_ARG);
 }
 
 export function createStoreStartupController(load: () => StoreStartupBridge) {

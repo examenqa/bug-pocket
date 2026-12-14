@@ -1,6 +1,7 @@
 import { win32 } from 'node:path';
 import type { StartupStatus } from '../shared/types';
 
+export const BACKGROUND_START_ARG = '--background-start';
 export const STORE_APP_USER_MODEL_ID = 'ExamenQA.BugPocket_tgn4dm49y0b56!BugPocket';
 export const STORE_STARTUP_TASK_ID = 'BugPocketStartup';
 
@@ -41,9 +42,15 @@ export function unpackedTaskbarDetails(identity: RuntimeIdentity, executable: st
   };
 }
 
+function userLoginItem(identity: RuntimeIdentity, settings: ReturnType<LoginItemApi['getLoginItemSettings']>) {
+  return settings.launchItems?.find(item =>
+    item.scope === 'user' && item.name === getAppUserModelId(identity)
+  );
+}
+
 export function readStartupStatus(identity: RuntimeIdentity, loginItems: LoginItemApi, backgroundArg: string): StartupStatus {
   if (isStoreExecution(identity)) {
-    // Electron 45.2.1's login-item APIs only address registry entries. The
+    // Electron's Windows login-item APIs only address registry entries. The
     // separate package-bound Store controller owns WinRT StartupTask access.
     // Do not substitute a registry value name or infer the Windows task state.
     return {
@@ -57,13 +64,13 @@ export function readStartupStatus(identity: RuntimeIdentity, loginItems: LoginIt
 
   try {
     const settings = loginItems.getLoginItemSettings({ args: [backgroundArg] });
-    // executableWillLaunchAtLogin aggregates other entries/arguments. Only
-    // our current-user AUMID entry can establish approval of this preference.
-    const ownItem = settings.launchItems?.find(item =>
-      item.scope === 'user' && item.name === getAppUserModelId(identity)
-    );
+    // openAtLogin compares the named Run command including switches. Electron
+    // 45 can omit switches from launchItems.args, so use that list for the
+    // current user's approval, never the aggregate executableWillLaunchAtLogin.
+    const ownItem = userLoginItem(identity, settings);
     if (identity.platform === 'win32' && settings.openAtLogin &&
-        (!ownItem || ownItem.args.length !== 1 || ownItem.args[0] !== backgroundArg)) {
+        (!ownItem || typeof ownItem.enabled !== 'boolean' ||
+          ownItem.args.length > 1 || ownItem.args.some(arg => arg !== backgroundArg))) {
       return {
         mode: 'ordinary', state: 'unavailable', enabled: null,
         message: 'Windows startup approval could not be verified. No startup change has been confirmed.'
@@ -111,10 +118,16 @@ export function requestStartupPreference(identity: RuntimeIdentity, loginItems: 
     : after;
 }
 
-export function restoreStartupPreference(identity: RuntimeIdentity, loginItems: LoginItemApi, backgroundArg: string, enabled: boolean): void {
-  const current = readStartupStatus(identity, loginItems, backgroundArg);
-  if (current.mode === 'store' || current.state === 'unavailable') return;
-  if (current.enabled !== enabled || (!enabled && current.state === 'blocked')) {
-    requestStartupPreference(identity, loginItems, backgroundArg, enabled);
+// Repair an existing opt-in on the first run after an update. A stale database
+// preference must never register a different copy or undo a Windows opt-out.
+export function migrateDesktopStartup(identity: RuntimeIdentity, loginItems: LoginItemApi): void {
+  if (identity.platform !== 'win32' || isStoreExecution(identity)) return;
+  try {
+    const legacy = loginItems.getLoginItemSettings({ args: [] });
+    const ownItem = userLoginItem(identity, legacy);
+    if (!legacy.openAtLogin || ownItem?.enabled !== true || ownItem.args.length !== 0) return;
+  } catch {
+    return; // Leave unreadable registrations alone and retry on the next launch.
   }
+  requestStartupPreference(identity, loginItems, BACKGROUND_START_ARG, true);
 }
