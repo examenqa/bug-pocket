@@ -518,6 +518,38 @@ export async function verifyLocalUI() {
     await click('[title="Edit option"]', '.option-edit-input');
     await click('.context-save-button', '.toast.success');
     if (host.querySelector('.toast-message')?.textContent !== 'Application updated') throw new Error('Expected context save feedback');
+    await open('/settings/presets-lists?card=environments', '.taxonomy-grid .list-add');
+    const add = '.taxonomy-grid .list-add';
+    if (host.querySelector('.list-add-form') || host.querySelector(add)?.textContent?.trim() !== 'Add environment') {
+      throw new Error('An empty list should start with its Add button');
+    }
+    const nameInput = '.list-add-form input';
+    const enterName = async (text: string) => {
+      const input = host.querySelector<HTMLInputElement>(nameInput)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    };
+    await click(add, nameInput);
+    await enterName('Cancelled');
+    await click('.list-cancel', add);
+    await click(add, nameInput);
+    if (host.querySelector<HTMLInputElement>(nameInput)?.value) throw new Error('Cancel retained the draft');
+    await enterName('Staging');
+    window.bugPocket.addEnvironment = async () => { throw new Error('Failed'); };
+    await click('.list-add-form [type=submit]', '.settings-error');
+    if (host.querySelector('.toast.success') || host.querySelector<HTMLInputElement>(nameInput)?.value !== 'Staging') {
+      throw new Error('Failed add announced success or dropped the draft');
+    }
+    window.bugPocket.addEnvironment = async value => {
+      const option = { id: 'new-environment', value };
+      settings.environments.push(option as typeof settings.environments[number]);
+      return option;
+    };
+    await click('.list-add-form [type=submit]', '.option-row[data-recent]');
+    if (host.querySelector('.list-add-form') || host.querySelector('.toast-message')?.textContent !== 'Environment added' ||
+        host.querySelector('[data-recent] .option-name')?.textContent !== 'Staging') throw new Error('Missing add feedback');
     const sections = ['General', 'Presets & Lists', 'AI Processing', 'Reports & Export', 'Storage & Backups'];
     const sidebarNames = () => [...host.querySelectorAll('.settings-subnav-link')].map(button => button.textContent?.trim());
     const verifySection = (name: string, hash: string) => {

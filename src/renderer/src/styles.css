@@ -3936,19 +3936,26 @@ figcaption span {
   border-color: var(--bug-green-dark);
   background: var(--bug-green-dark);
 }
-.add-row {
-  display: grid;
-  grid-template-columns: 1fr 40px;
-  gap: 8px;
+.settings-option-body > .list-add,
+.list-add-form {
   margin-bottom: 12px;
 }
 
-.add-row-with-text-button {
-  grid-template-columns: minmax(0, 1fr) auto;
+.list-add-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
 }
 
-.add-row-with-code {
-  grid-template-columns: minmax(0, 1fr) minmax(96px, 0.28fr) auto;
+.list-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .option-code-field {
@@ -3973,25 +3980,6 @@ figcaption span {
   color: var(--brand-navy);
   font-family: var(--font-mono);
   font-weight: var(--weight-body);
-}
-
-.add-option-text-button {
-  min-width: 64px;
-  padding-inline: 14px;
-  font-weight: var(--weight-label);
-}
-
-.module-add-row {
-  display: grid;
-  grid-template-columns: minmax(118px, 0.7fr) minmax(0, 1fr) 40px;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-
-.add-row-with-context,
-.module-add-row-with-context {
-  align-items: start;
 }
 
 .add-context-field {

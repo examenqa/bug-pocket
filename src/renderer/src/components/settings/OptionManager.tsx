@@ -1,9 +1,10 @@
+import { ListAddForm } from './ListAddForm';
 import { useToast } from '../shared/ToastContext';
 import { useListFeedback } from './useListFeedback';
 import { friendlyError, UserError } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Pencil, RefreshCw, Trash2, X } from 'lucide-react';
 import { CLOUD_SYNC_ENABLED } from '../../../../shared/features';
 import type { TaxonomyId } from '../../../../shared/types';
 import { getSettingsPreviewItems } from './settingsUtils';
@@ -31,7 +32,6 @@ interface OptionManagerProps<TId extends TaxonomyId> {
   onMerge?: (sourceId: TId, targetId: TId, sourceItem: SettingsOptionItem<TId>, targetItem: SettingsOptionItem<TId>) => Promise<void>;
   onToggleSync?: (id: TId, isSynced: boolean, item: SettingsOptionItem<TId>) => Promise<void>;
   addPlaceholder?: string;
-  addButtonLabel?: string;
   addContextLabel?: string;
   addContextRequired?: boolean;
   addCodeLabel?: string;
@@ -54,7 +54,6 @@ export function OptionManager<TId extends TaxonomyId>({
   onMerge,
   onToggleSync,
   addPlaceholder,
-  addButtonLabel,
   addContextLabel,
   addContextRequired = false,
   addCodeLabel,
@@ -64,6 +63,7 @@ export function OptionManager<TId extends TaxonomyId>({
 }: OptionManagerProps<TId>) {
   const feedback = useListFeedback(noun, useToast());
   const syncToggle = CLOUD_SYNC_ENABLED && !readOnly ? onToggleSync : undefined;
+  const [adding, setAdding] = useState(false);
   const [value, setValue] = useState('');
   const [addContext, setAddContext] = useState('');
   const [addCode, setAddCode] = useState('');
@@ -82,6 +82,15 @@ export function OptionManager<TId extends TaxonomyId>({
     || (addContextRequired && !addContext.trim())
     || (addCodeRequired && !addCode.trim());
 
+  const cancelAdd = () => {
+    setAdding(false);
+    setValue('');
+    setAddContext('');
+    setAddCode('');
+    setAddCodeTouched(false);
+    setError('');
+  };
+
   const run = async (action: () => Promise<void>): Promise<void> => {
     setError('');
     try {
@@ -94,6 +103,7 @@ export function OptionManager<TId extends TaxonomyId>({
   const startEdit = (item: SettingsOptionItem<TId>): void => {
     if (readOnly) { setError(readOnlyMessage); return; }
     if (!mutationReady) { setError('Restart Bug Pocket to enable editing and removing settings.'); return; }
+    cancelAdd();
     setEditingId(item.id);
     setMergingId(null);
     setEditValue(item.label);
@@ -134,6 +144,7 @@ export function OptionManager<TId extends TaxonomyId>({
     const firstTarget = items.find((option) => option.id !== item.id);
     if (!firstTarget) { setError('Add another option before merging.'); return; }
     setEditingId(null);
+    cancelAdd();
     setMergingId(item.id);
     setMergeTargetId(firstTarget.id);
     setError('');
@@ -141,7 +152,7 @@ export function OptionManager<TId extends TaxonomyId>({
 
   return (
     <div className={open ? 'panel settings-option-panel open' : 'panel settings-option-panel'}>
-      <button className="settings-option-header" aria-expanded={open} onClick={onToggle}>
+      <button className="settings-option-header" aria-expanded={open} onClick={() => { cancelAdd(); onToggle(); }}>
         <span>
           <strong>{title}</strong>
           <em>{items.length} option{items.length === 1 ? '' : 's'}</em>
@@ -159,13 +170,15 @@ export function OptionManager<TId extends TaxonomyId>({
         <div className="settings-option-body">
           {readOnly && <p className="settings-helper">{readOnlyMessage}</p>}
           {!readOnly && (
-            <div className={[
-              'add-row',
-              addContextLabel ? 'add-row-with-context' : '',
-              addButtonLabel ? 'add-row-with-text-button' : '',
-              addCodeLabel ? 'add-row-with-code' : ''
-            ].filter(Boolean).join(' ')}>
-              <input
+            <ListAddForm noun={noun} open={adding} disabled={!mutationReady} invalid={addDisabled}
+              onOpen={() => { setEditingId(null); setMergingId(null); setError(''); setAdding(true); }}
+              onCancel={cancelAdd}
+              onSave={() => run(async () => {
+                const id = await onAdd(value, addContext, addCode);
+                feedback.added(id, items.some(item => item.id === id));
+                cancelAdd();
+              })}>
+              <input autoFocus
                 value={value}
                 onChange={(event) => {
                   const nextValue = event.target.value;
@@ -191,30 +204,13 @@ export function OptionManager<TId extends TaxonomyId>({
                   />
                 </label>
               )}
-              <button
-                className={addButtonLabel ? 'add-option-text-button' : undefined}
-                type="button"
-                title={`Add ${title}`}
-                disabled={addDisabled}
-                onClick={() => run(async () => {
-                  if (addDisabled) return;
-                  const id = await onAdd(value, addContext, addCode);
-                  feedback.added(id, items.some(item => item.id === id));
-                  setValue('');
-                  setAddContext('');
-                  setAddCode('');
-                  setAddCodeTouched(false);
-                })}
-              >
-                {addButtonLabel ?? <Plus size={16} />}
-              </button>
               {addContextLabel && (
                 <label className="context-description-field add-context-field">
                   <span>{addContextLabel}{addContextRequired ? ' *' : ''}</span>
                   <textarea value={addContext} onChange={(event) => setAddContext(event.target.value)} />
                 </label>
               )}
-            </div>
+            </ListAddForm>
           )}
           <div className="option-list">
             {items.map((item) => (
@@ -303,7 +299,7 @@ export function OptionManager<TId extends TaxonomyId>({
                 )}
               </div>
             ))}
-            {!items.length && <p className="muted">No options configured.</p>}
+            {!items.length && <p className="muted">No {title.toLowerCase()} yet.</p>}
           </div>
         </div>
       )}

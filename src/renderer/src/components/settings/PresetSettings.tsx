@@ -52,7 +52,6 @@ export function PresetSettings({
             mutationReady={mutationReady}
             items={settings.applications.map((item) => ({ id: item.id, label: item.name, issuePrefix: item.issue_prefix, contextDescription: item.context_description ?? '' }))}
             addPlaceholder="Application name"
-            addButtonLabel="Add"
             addContextLabel="Application Description"
             addContextRequired={true}
             addCodeLabel="Issue Prefix"

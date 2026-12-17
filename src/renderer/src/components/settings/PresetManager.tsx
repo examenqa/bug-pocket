@@ -1,3 +1,4 @@
+import { ListAddButton } from './ListAddForm';
 import { useListFeedback } from './useListFeedback';
 import { friendlyError, messages } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
@@ -132,7 +133,7 @@ export function PresetManager({
 
   return (
     <div className={open ? 'panel settings-option-panel preset-panel open' : 'panel settings-option-panel preset-panel'}>
-      <button className="settings-option-header" aria-expanded={open} onClick={onToggle}>
+      <button className="settings-option-header" aria-expanded={open} onClick={() => { reset(); onToggle(); }}>
         <span>
           <strong>Quick Capture presets</strong>
           <em>{settings.presets.length}/3 preset{settings.presets.length === 1 ? '' : 's'} configured</em>
@@ -150,16 +151,16 @@ export function PresetManager({
         <div className="settings-option-body">
           <div className="preset-utility-row">
             <p className="settings-helper">In Quick Capture, press Alt+1, Alt+2 or Alt+3 to apply a preset.</p>
-            {!formOpen && <button className="preset-save-button" type="button" disabled={!mutationReady || presetLimitReached} onClick={startCreate}>Create Preset</button>}
+            {!formOpen && <ListAddButton noun="Preset" disabled={!mutationReady || presetLimitReached} onClick={startCreate} />}
           </div>
 
           {formOpen && (
             <div className="preset-form preset-form-shell">
               <div className="preset-form-header-row">
-                <input value={draft.name} onChange={(event) => updateDraft('name', event.target.value)} placeholder="Preset name" disabled={formDisabled} />
+                <input autoFocus value={draft.name} onChange={(event) => updateDraft('name', event.target.value)} placeholder="Preset name" disabled={formDisabled} />
                 <div className="preset-form-actions">
                   <button className="preset-cancel-button" type="button" onClick={reset}>Cancel</button>
-                  <button className="preset-save-button" type="button" disabled={formDisabled || !draft.name.trim()} onClick={() => void save()}>{editingId ? 'Save Preset' : 'Create Preset'}</button>
+                  <button className="preset-save-button" type="button" disabled={formDisabled || !draft.name.trim()} onClick={() => void save()}>{editingId ? 'Save Preset' : 'Add preset'}</button>
                 </div>
               </div>
               <div className="preset-form-grid">

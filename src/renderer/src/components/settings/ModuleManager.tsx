@@ -1,8 +1,9 @@
+import { ListAddForm } from './ListAddForm';
 import { useListFeedback } from './useListFeedback';
 import { friendlyError, messages } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Pencil, Trash2, X } from 'lucide-react';
 import type { Application, Module, TaxonomyId } from '../../../../shared/types';
 import { getSettingsPreviewItems } from './settingsUtils';
 import { resolveTaxonomyId } from '../../utils/taxonomyIds';
@@ -30,6 +31,7 @@ export function ModuleManager({
 }) {
   const feedback = useListFeedback('Module', showToast);
   const [selectedApplicationId, setSelectedApplicationId] = useState<TaxonomyId | null>(applications[0]?.id ?? null);
+  const [adding, setAdding] = useState(false);
   const [value, setValue] = useState('');
   const [addContext, setAddContext] = useState('');
   const [editingId, setEditingId] = useState<TaxonomyId | null>(null);
@@ -54,6 +56,14 @@ export function ModuleManager({
   const previewItems = getSettingsPreviewItems(modules);
   const hiddenCount = Math.max(0, modules.length - previewItems.length);
 
+  const cancelAdd = () => {
+    setAdding(false);
+    setValue('');
+    setAddContext('');
+    setSelectedApplicationId(applications[0]?.id ?? null);
+    setError('');
+  };
+
   const run = async (action: () => Promise<void>): Promise<void> => {
     setError('');
     try {
@@ -73,8 +83,7 @@ export function ModuleManager({
     const created = await window.bugPocket.addModule(value, selectedApplicationId, addContext);
     await refresh();
     feedback.added(created.id, modules.some(module => module.id === created.id));
-    setValue('');
-    setAddContext('');
+    cancelAdd();
   };
 
   const saveModule = async (module: Module, applicationId = module.application_id): Promise<void> => {
@@ -87,6 +96,7 @@ export function ModuleManager({
   const startEdit = (module: Module): void => {
     if (readOnly) { setError(readOnlyMessage); return; }
     if (!mutationReady) { setError('Restart Bug Pocket to enable editing and removing settings.'); return; }
+    cancelAdd();
     setEditingId(module.id);
     setEditValue(module.name);
     editContextRef.current = module.context_description ?? '';
@@ -144,7 +154,7 @@ export function ModuleManager({
 
   return (
     <div className={open ? 'panel settings-option-panel module-settings-panel open' : 'panel settings-option-panel module-settings-panel'}>
-      <button className="settings-option-header" aria-expanded={open} onClick={onToggle}>
+      <button className="settings-option-header" aria-expanded={open} onClick={() => { cancelAdd(); onToggle(); }}>
         <span>
           <strong>Modules</strong>
           <em>{modules.length} option{modules.length === 1 ? '' : 's'} nested under applications</em>
@@ -166,18 +176,21 @@ export function ModuleManager({
         <div className="settings-option-body">
           {readOnly && <p className="settings-helper">{readOnlyMessage}</p>}
           {!readOnly && (
-            <div className="module-add-row module-add-row-with-context">
+            <ListAddForm noun="Module" open={adding} disabled={!mutationReady || !applications.length}
+              invalid={!value.trim() || selectedApplicationId == null}
+              onOpen={() => { setEditingId(null); setError(''); setAdding(true); }}
+              onCancel={cancelAdd} onSave={() => run(addModule)}>
               <select value={selectedApplicationId ?? ''} onChange={(event) => setSelectedApplicationId(resolveTaxonomyId(event.target.value, applications))}>
                 {applications.map((application) => <option key={application.id} value={application.id}>{application.name}</option>)}
               </select>
-              <input value={value} onChange={(event) => setValue(event.target.value)} placeholder={selectedApplication ? `Add module for ${selectedApplication.name}` : 'Choose an application'} />
-              <button title="Add module" onClick={() => run(addModule)}><Plus size={16} /></button>
+              <input autoFocus value={value} onChange={(event) => setValue(event.target.value)} placeholder={selectedApplication ? `Add module for ${selectedApplication.name}` : 'Choose an application'} />
               <label className="context-description-field add-context-field module-add-context-field">
                 <span>Module Description</span>
                 <textarea value={addContext} onChange={(event) => setAddContext(event.target.value)} />
               </label>
-            </div>
+            </ListAddForm>
           )}
+          {!applications.length && <p className="muted">Add an application first to create modules.</p>}
           <div className="module-group-list">
             {groupedModules.map(({ application, modules: applicationModules }) => (
               <section className="module-group" key={application.id}>
