@@ -635,7 +635,18 @@ export async function verifyLocalUI() {
         !host.querySelector('.template-token-helper')?.textContent?.includes('Older names still work')) {
       throw new Error('Show only the canonical variable names and explain older aliases');
     }
+    const selector = host.querySelector<HTMLSelectElement>('#report-template')!;
+    if (selector.labels?.[0].textContent !== 'Template' || host.querySelector('.template-panel input')) {
+      throw new Error('Template names should only appear in the labeled selector');
+    }
+    const saves: unknown[][] = [];
+    window.bugPocket.saveTemplate = async (...args) => { saves.push(args); };
     await verifyEditorReset('.template-panel', 'Custom template');
+    const resetText = host.querySelector<HTMLTextAreaElement>('#template-text')!.value;
+    await click('.template-panel .primary', '.toast.success');
+    if (JSON.stringify(saves) !== JSON.stringify([[1, 'Full Bug Report', resetText]])) {
+      throw new Error('Reset and save must retain the selected template identity');
+    }
     const jira = host.querySelector<HTMLInputElement>('.jira-workspace-panel input')!;
     await act(async () => {
       jira.focus();

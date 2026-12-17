@@ -37,13 +37,11 @@ export function TemplateManager({
   const showToast = useToast();
   const [selectedId, setSelectedId] = useState<number | null>(templates[0]?.id ?? null);
   const selected = useMemo(() => templates.find((template) => template.id === selectedId) ?? templates[0], [templates, selectedId]);
-  const [name, setName] = useState(selected?.name ?? '');
   const [templateText, setTemplateText] = useState(selected?.template_text ?? '');
   const selectedTemplateName = selected?.name ?? '';
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    setName(selected?.name ?? '');
     setTemplateText(selected?.template_text ?? '');
   }, [selected?.id]);
 
@@ -67,10 +65,10 @@ export function TemplateManager({
   return (
     <div className="panel template-panel">
       <h2 id="settings-templates-heading">Report templates</h2>
-      <select aria-label="Report template" value={selected?.id ?? ''} onChange={(event) => setSelectedId(Number(event.target.value))}>
+      <label htmlFor="report-template">Template</label>
+      <select id="report-template" disabled={!selected} value={selected?.id ?? ''} onChange={(event) => setSelectedId(Number(event.target.value))}>
         {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
       </select>
-      <input aria-label="Template name" value={name} onChange={(event) => setName(event.target.value)} />
       <p className="settings-helper template-token-helper">Select a variable to insert it at the cursor. Older names still work.</p>
       <div className="template-token-toolbar" aria-label="Template variables">
         {availableTemplateTokens.map((token) => (
@@ -80,9 +78,10 @@ export function TemplateManager({
       <label htmlFor="template-text">Template text</label>
       <textarea id="template-text" ref={textareaRef} value={templateText} onChange={(event) => setTemplateText(event.target.value)} />
       <div className="template-action-row">
-        <button className="primary" onClick={async () => {
+        <button className="primary" disabled={!selected} onClick={async () => {
+          if (!selected) return;
           try {
-            await window.bugPocket.saveTemplate(selected?.id ?? null, name, templateText);
+            await window.bugPocket.saveTemplate(selected.id, selected.name, templateText);
             await refresh();
             showToast('Template saved');
           } catch (error) {

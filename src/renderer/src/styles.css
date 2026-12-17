@@ -3946,6 +3946,14 @@ figcaption span {
   gap: 10px;
 }
 
+.template-panel > h2 {
+  margin-bottom: 4px;
+}
+
+.template-panel > label {
+  margin-bottom: -4px;
+}
+
 .template-token-toolbar {
   display: flex;
   flex-wrap: wrap;
