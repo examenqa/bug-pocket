@@ -308,8 +308,8 @@ export function QuickCaptureForm({
               <p>Annotate this snip, then attach it to the current draft.</p>
             </div>
             <div className="quick-review-actions">
-              <button className="quick-review-discard" type="button" onClick={() => void discard('review')}>Discard</button>
-              <button className="quick-review-attach" type="button" disabled={workspaceReadOnly} onClick={attachReviewedScreenshotFromHeader}>Attach</button>
+              <button className="quick-review-discard danger" type="button" onClick={() => void discard('review')}>Discard</button>
+              <button className="quick-review-attach primary" type="button" disabled={workspaceReadOnly} onClick={attachReviewedScreenshotFromHeader}>Attach</button>
             </div>
           </div>
           <ScreenshotAnnotator
@@ -400,7 +400,7 @@ export function QuickCaptureForm({
           {attachments.length > 0 && (
             <div className="attachment-strip quick-attachment-status">
               <span title="Unsaved screenshots can be recovered for 24 hours after capture. Remove or cancel to discard them immediately. They are excluded from backups.">{attachments.length} screenshot{attachments.length === 1 ? '' : 's'} attached</span>
-              <ConfirmButton className="remove-attachment-btn" title="Remove screenshot" aria-label="Remove attached screenshots"
+              <ConfirmButton className="remove-attachment-btn danger" title="Remove screenshot" aria-label="Remove attached screenshots"
                 question={attachments.length === 1 ? 'Remove the attached screenshot?' : `Remove all ${attachments.length} attached screenshots?`}
                 confirmLabel="Remove" success={attachments.length === 1 ? 'Screenshot removed' : 'Screenshots removed'} onConfirm={onClearAttachments}>
                 &times;

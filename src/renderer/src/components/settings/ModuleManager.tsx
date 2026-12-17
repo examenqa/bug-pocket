@@ -129,7 +129,7 @@ export function ModuleManager({
           <label className="context-description-field">
             <span>Context / Business Logic</span>
             <textarea value={editContext} onChange={(event) => updateEditContext(event.target.value)} />
-            <button className="context-save-button" type="button" onClick={() => run(async () => {
+            <button className="context-save-button primary" type="button" onClick={() => run(async () => {
               await window.bugPocket.updateModuleContext(module.id, editContextRef.current);
               setEditingId(null);
               await refresh();

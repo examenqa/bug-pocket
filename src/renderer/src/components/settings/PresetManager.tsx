@@ -160,7 +160,7 @@ export function PresetManager({
                 <input autoFocus value={draft.name} onChange={(event) => updateDraft('name', event.target.value)} placeholder="Preset name" disabled={formDisabled} />
                 <div className="preset-form-actions">
                   <button className="preset-cancel-button" type="button" onClick={reset}>Cancel</button>
-                  <button className="preset-save-button" type="button" disabled={formDisabled || !draft.name.trim()} onClick={() => void save()}>{editingId ? 'Save Preset' : 'Add preset'}</button>
+                  <button className="preset-save-button primary" type="button" disabled={formDisabled || !draft.name.trim()} onClick={() => void save()}>{editingId ? 'Save Preset' : 'Add preset'}</button>
                 </div>
               </div>
               <div className="preset-form-grid">

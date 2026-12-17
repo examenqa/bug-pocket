@@ -174,7 +174,7 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
         <header>
           <h2 id={formId + '-title'}>{titleForMode(draft.category)}</h2>
           {(draft.message || draft.email) && (
-            <ConfirmButton disabled={inputDisabled} question="Discard this support draft?"
+            <ConfirmButton className="danger" disabled={inputDisabled} question="Discard this support draft?"
               confirmLabel="Discard draft" success="Support draft discarded" onConfirm={discard}>Discard draft</ConfirmButton>
           )}
         </header>

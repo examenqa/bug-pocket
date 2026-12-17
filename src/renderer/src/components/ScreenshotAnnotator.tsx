@@ -469,7 +469,7 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
         </button>
         {showSaveButton && (
           <span title={!hasChanges ? noChanges : undefined}>
-            <button className="annotator-save" disabled={saving || !hasChanges} title={!hasChanges ? noChanges : undefined}
+            <button className="annotator-save primary" disabled={saving || !hasChanges} title={!hasChanges ? noChanges : undefined}
               onClick={() => void saveAnnotatedImage()}>
               {saving ? 'Saving...' : saveLabel}
             </button>
@@ -503,11 +503,11 @@ export const ScreenshotAnnotator = forwardRef<ScreenshotAnnotatorHandle, Screens
                   {onDeleteEdit && (index === 0 ? (
                     <span title={originalHint} tabIndex={0} aria-describedby={originalHintId}>
                       <span id={originalHintId} hidden>{originalHint}</span>
-                      <button type="button" className="version-delete" disabled aria-label="Delete Original"
+                      <button type="button" className="version-delete danger" disabled aria-label="Delete Original"
                         aria-describedby={originalHintId} title={originalHint}><Trash2 size={14} /></button>
                     </span>
                   ) : (
-                    <ConfirmButton className="version-delete" disabled={saving} title={`Delete ${label}`} aria-label={`Delete ${label}`}
+                    <ConfirmButton className="version-delete danger" disabled={saving} title={`Delete ${label}`} aria-label={`Delete ${label}`}
                       question={`Delete ${label}?`} details="The other versions stay." hint={fileName} confirmLabel={`Delete ${label}`}
                       success={`${label} deleted`} onConfirm={() => onDeleteEdit(attachment.id)}><Trash2 size={14} /></ConfirmButton>
                   ))}

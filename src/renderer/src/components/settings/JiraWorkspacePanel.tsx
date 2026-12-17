@@ -59,7 +59,7 @@ export function JiraWorkspacePanel({
         {value && !draft.trim() ? (
           <ConfirmButton disabled={!mutationReady} question="Clear the saved Jira site URL?"
             confirmLabel="Clear URL" success="Jira site URL cleared" onConfirm={save}>Clear URL</ConfirmButton>
-        ) : <button onClick={() => void saveUrl()} disabled={!mutationReady || !draft.trim() || draft.trim() === value}>Save</button>}
+        ) : <button className="primary" onClick={() => void saveUrl()} disabled={!mutationReady || !draft.trim() || draft.trim() === value}>Save</button>}
       </div>
       {status && <p className="settings-save-note">{status}</p>}
     </div>

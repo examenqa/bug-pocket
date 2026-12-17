@@ -244,7 +244,7 @@ export function OptionManager<TId extends TaxonomyId>({
                       <label className="context-description-field">
                         <span>Context / Business Logic</span>
                         <textarea value={editContext} onChange={(event) => updateEditContext(event.target.value)} />
-                        <button className="context-save-button" type="button" onClick={() => run(async () => saveContextOnly(item))}>Save Context</button>
+                        <button className="context-save-button primary" type="button" onClick={() => run(async () => saveContextOnly(item))}>Save Context</button>
                       </label>
                     )}
                   </div>

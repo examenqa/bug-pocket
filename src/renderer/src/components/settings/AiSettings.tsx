@@ -367,7 +367,7 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
                 <button className="ai-prompt-action-button" type="button" disabled={saving || !mutationReady} onClick={beginPromptEdit}>Edit Context</button>
               ) : (
                 <>
-                  <button className="ai-prompt-action-button" type="button" disabled={saving || !mutationReady} onClick={() => void savePromptEdit()}>Save</button>
+                  <button className="ai-prompt-action-button primary" type="button" disabled={saving || !mutationReady} onClick={() => void savePromptEdit()}>Save</button>
                   <button className="ai-prompt-action-button" type="button" disabled={saving} onClick={cancelPromptEdit}>Cancel</button>
                 </>
               )}
