@@ -59,7 +59,7 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
       <div className="dashboard-controls">
         <nav className="capture-state-filters" aria-label="Capture state filters">
           {[
-            { label: 'Total Captures', value: 'all', count: statusCounts.total },
+            { label: 'Active', value: 'all', count: statusCounts.total, help: 'Active includes Drafts and Reported. Discarded captures appear separately.' },
             { label: 'Drafts', value: 'Draft', count: statusCounts.draft },
             { label: 'Reported', value: 'Reported', count: statusCounts.reported },
             { label: 'Discarded', value: 'Discarded', count: statusCounts.discarded }
@@ -67,11 +67,14 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
             <button
               className={(filters.status ?? 'all') === tab.value ? 'state-tab active' : 'state-tab'}
               key={tab.value}
+              aria-label={`${tab.label}, ${tab.count} ${tab.count === 1 ? 'capture' : 'captures'}`}
+              aria-pressed={(filters.status ?? 'all') === tab.value}
+              title={tab.help}
               type="button"
               onClick={() => setFilters({ ...filters, status: tab.value })}
             >
               {tab.label}
-              <span className="state-tab-count" aria-label={`${tab.count} ${tab.label.toLowerCase()}`}>{tab.count}</span>
+              <span className="state-tab-count" aria-hidden="true">{tab.count}</span>
             </button>
           ))}
         </nav>

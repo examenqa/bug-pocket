@@ -41,7 +41,7 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
     status: 'Draft', severity: 'High', created_at: '2026-11-20T12:00:00Z', attachment_count: 1
   };
   const other = {
-    ...bug, id: 42, issue_key: '', severity: 'Medium', attachment_count: 0,
+    ...bug, id: 42, issue_key: '', status: 'Reported', severity: 'Medium', attachment_count: 0,
     title: 'Delivery preferences are lost when returning to the previous step in the checkout form'
   };
   const settings = {
@@ -50,7 +50,7 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
   } as unknown as SettingsData;
   window.bugPocket = {
     listBugs: async () => [bug, other],
-    getBugStatusCounts: async () => ({ total: 2, draft: 2, reported: 0, discarded: 0 }),
+    getBugStatusCounts: async () => ({ total: 2, draft: 1, reported: 1, discarded: 3 }),
     onBugsChanged: () => () => {}
   } as unknown as typeof window.bugPocket;
   const container = document.body.appendChild(document.createElement('div'));
@@ -58,6 +58,15 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
   try {
     root.render(<Dashboard settings={settings} onSelect={id => opened.push(id)} />);
     const row = await waitForElement(container, 'tbody tr');
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>('.state-tab')];
+    check(tabs[0].ariaLabel === 'Active, 2 captures' && tabs[0].ariaPressed === 'true' &&
+      tabs[0].title.includes('Drafts and Reported') && tabs[0].textContent?.startsWith('Active'),
+      'Active must describe the two non-discarded reports');
+    check(tabs[3].ariaLabel === 'Discarded, 3 captures', 'Discarded has its own count');
+    yield clickPosition(tabs[3]);
+    check(tabs[3].ariaPressed === 'true' && tabs[0].matches('[aria-pressed=false]'), 'Discarded can be selected independently');
+    yield clickPosition(tabs[0]);
+    check(tabs[0].ariaPressed === 'true', 'Active can be selected again');
     const nextRow = row.nextElementSibling;
     check(nextRow, 'Expected two dashboard entries');
     const open = row.querySelector('button');
