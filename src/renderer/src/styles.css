@@ -204,6 +204,18 @@ button.state-pill:enabled:hover {
   outline-offset: 2px;
 }
 
+/* Keep control text inert on click, including nested heading/count spans.
+   Report descriptions and dates remain selectable for deliberate drags. */
+button, summary, [role="menuitem"], .entry-row,
+label:has(input[type="checkbox"]), input[type="checkbox"] + span > label {
+  cursor: pointer;
+  user-select: none;
+}
+
+label:has(input[type="checkbox"]:disabled), input[type="checkbox"]:disabled + span > label {
+  cursor: not-allowed;
+}
+
 .app-shell {
   display: grid;
   grid-template-columns: 228px 1fr;
@@ -1209,7 +1221,7 @@ input[type="checkbox"]:disabled {
   border-color: var(--muted);
   background-color: var(--border-light);
   color: var(--muted);
-  cursor: default;
+  cursor: not-allowed;
 }
 
 @media (forced-colors: active) {
@@ -1365,6 +1377,8 @@ td span {
 
 button.entry-title {
   all: unset;
+  cursor: pointer;
+  user-select: none;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1382,6 +1396,7 @@ button.entry-title {
 /* Native labels keep text selection and tooltip hover above the stretched
    button while forwarding a click to the same report action. */
 .entry-row label {
+  user-select: text;
   position: relative;
   cursor: inherit;
 }
@@ -1392,7 +1407,6 @@ button.entry-title {
 
 .table-note {
   display: -webkit-box;
-  user-select: text;
   font-weight: var(--weight-body);
   margin-top: 5px;
   max-width: 100%;
@@ -2867,7 +2881,6 @@ figcaption span {
 }
 
 .ai-original summary {
-  cursor: pointer;
   font-weight: var(--weight-label);
 }
 
@@ -5329,7 +5342,6 @@ dialog[aria-modal="true"] :focus-visible {
 
 .ai-send-destination summary {
   color: var(--pocket-blue);
-  cursor: pointer;
   width: fit-content;
 }
 
