@@ -420,8 +420,8 @@ export function BugDetailsView({
             <label className="field-with-status">Tags<input value={bug.tags} onChange={(event) => updateField('tags', event.target.value)} placeholder="login, regression, visual" />{fieldSaveStatus('tags')}</label>
           </fieldset>
           <div className="detail-sidebar-section report-actions-section">
-            <h2>Generated report preview</h2>
-            <textarea className="report-preview" readOnly value={generateReport(reportBug, settings.reportTemplates.find((template) => template.name === 'Full Bug Report'))} />
+            <h2 id="report-preview-label">Generated report preview</h2>
+            <textarea className="report-preview" aria-labelledby="report-preview-label" readOnly value={generateReport(reportBug, settings.reportTemplates.find((template) => template.name === 'Full Bug Report'))} />
             <button type="button" onClick={() => setIsAiReportOpen(true)}>Report inappropriate AI output</button>
             <div className="copy-grid">
               {!developerReadOnly && (
@@ -438,7 +438,8 @@ export function BugDetailsView({
                       </button>
                       {showAiRefinement && (
                         <div className="ai-refinement-box">
-                          <textarea aria-label="Correction for AI refinement" value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
+                          <label htmlFor="ai-correction">Correction for AI refinement</label>
+                          <textarea id="ai-correction" value={aiRefinementNote} onChange={(event) => setAiRefinementNote(event.target.value)} placeholder="E.g., Make the title more concise, or add step 4..." />
                           <button disabled={aiTriageDisabled || !aiRefinementNote.trim()} onClick={event => openAiConfirmation(event.currentTarget, aiRefinementNote)}>Submit Correction</button>
                         </div>
                       )}

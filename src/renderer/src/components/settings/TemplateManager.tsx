@@ -77,7 +77,8 @@ export function TemplateManager({
           <button key={token} type="button" className="template-token-pill" onClick={() => insertToken(token)}>+ {token}</button>
         ))}
       </div>
-      <textarea aria-label="Template text" ref={textareaRef} value={templateText} onChange={(event) => setTemplateText(event.target.value)} />
+      <label htmlFor="template-text">Template text</label>
+      <textarea id="template-text" ref={textareaRef} value={templateText} onChange={(event) => setTemplateText(event.target.value)} />
       <div className="template-action-row">
         <button className="primary" onClick={async () => {
           try {

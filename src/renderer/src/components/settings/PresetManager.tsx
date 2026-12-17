@@ -157,29 +157,39 @@ export function PresetManager({
           {formOpen && (
             <div className="preset-form preset-form-shell">
               <div className="preset-form-header-row">
-                <input autoFocus value={draft.name} onChange={(event) => updateDraft('name', event.target.value)} placeholder="Preset name" disabled={formDisabled} />
+                <label className="list-field"><span>Preset name *</span>
+                  <input autoFocus required value={draft.name} onChange={(event) => updateDraft('name', event.target.value)} placeholder="Preset name" disabled={formDisabled} />
+                </label>
                 <div className="preset-form-actions">
                   <button className="preset-cancel-button" type="button" onClick={reset}>Cancel</button>
                   <button className="preset-save-button primary" type="button" disabled={formDisabled || !draft.name.trim()} onClick={() => void save()}>{editingId ? 'Save Preset' : 'Add preset'}</button>
                 </div>
               </div>
               <div className="preset-form-grid">
-                <select aria-label="Preset application" value={draft.application_id ?? ''} onChange={(event) => updateDraft('application_id', resolveTaxonomyId(event.target.value, settings.applications))} disabled={formDisabled}>
-                  <option value="">Application</option>
-                  {settings.applications.map((application) => <option key={application.id} value={application.id}>{application.name}</option>)}
-                </select>
-                <select aria-label="Preset module" value={draft.module_id ?? ''} onChange={(event) => updateDraft('module_id', resolveTaxonomyId(event.target.value, moduleChoices))} disabled={formDisabled}>
-                  <option value="">Module</option>
-                  {moduleChoices.map((module) => <option key={module.id} value={module.id}>{module.name}</option>)}
-                </select>
-                <select value={draft.environment_id ?? ''} onChange={(event) => updateDraft('environment_id', resolveTaxonomyId(event.target.value, settings.environments))} disabled={formDisabled}>
-                  <option value="">Environment</option>
-                  {settings.environments.map((environment) => <option key={environment.id} value={environment.id}>{environment.value}</option>)}
-                </select>
-                <select value={draft.user_role_id ?? ''} onChange={(event) => updateDraft('user_role_id', resolveTaxonomyId(event.target.value, settings.userRoles))} disabled={formDisabled}>
-                  <option value="">User Role</option>
-                  {settings.userRoles.map((role) => <option key={role.id} value={role.id}>{role.value}</option>)}
-                </select>
+                <label className="list-field"><span>Application</span>
+                  <select aria-label="Preset application" value={draft.application_id ?? ''} onChange={(event) => updateDraft('application_id', resolveTaxonomyId(event.target.value, settings.applications))} disabled={formDisabled}>
+                    <option value="">Application</option>
+                    {settings.applications.map((application) => <option key={application.id} value={application.id}>{application.name}</option>)}
+                  </select>
+                </label>
+                <label className="list-field"><span>Module</span>
+                  <select aria-label="Preset module" value={draft.module_id ?? ''} onChange={(event) => updateDraft('module_id', resolveTaxonomyId(event.target.value, moduleChoices))} disabled={formDisabled}>
+                    <option value="">Module</option>
+                    {moduleChoices.map((module) => <option key={module.id} value={module.id}>{module.name}</option>)}
+                  </select>
+                </label>
+                <label className="list-field"><span>Environment</span>
+                  <select value={draft.environment_id ?? ''} onChange={(event) => updateDraft('environment_id', resolveTaxonomyId(event.target.value, settings.environments))} disabled={formDisabled}>
+                    <option value="">Environment</option>
+                    {settings.environments.map((environment) => <option key={environment.id} value={environment.id}>{environment.value}</option>)}
+                  </select>
+                </label>
+                <label className="list-field"><span>User role</span>
+                  <select value={draft.user_role_id ?? ''} onChange={(event) => updateDraft('user_role_id', resolveTaxonomyId(event.target.value, settings.userRoles))} disabled={formDisabled}>
+                    <option value="">User Role</option>
+                    {settings.userRoles.map((role) => <option key={role.id} value={role.id}>{role.value}</option>)}
+                  </select>
+                </label>
               </div>
             </div>
           )}
@@ -191,10 +201,12 @@ export function PresetManager({
                   <strong title={preset.name}>{preset.name}</strong>
                   <span>{presetSummary(preset, settings)} [{`Alt+${index + 1}`}]</span>
                 </div>
-                <button className="icon-button" disabled={!mutationReady} title="Edit preset" onClick={() => startEdit(preset)}><Pencil size={15} /></button>
-                <ConfirmButton className="icon-button danger" disabled={!mutationReady} title="Delete preset"
-                  question={`Delete preset '${preset.name}'?`} confirmLabel="Delete preset" success="Preset deleted"
-                  onConfirm={() => remove(preset.id)}><Trash2 size={15} /></ConfirmButton>
+                <div className="row-actions">
+                  <button className="icon-button" disabled={!mutationReady} title="Edit preset" onClick={() => startEdit(preset)}><Pencil size={15} /></button>
+                  <ConfirmButton className="icon-button danger" disabled={!mutationReady} title="Delete preset"
+                    question={`Delete preset '${preset.name}'?`} confirmLabel="Delete preset" success="Preset deleted"
+                    onConfirm={() => remove(preset.id)}><Trash2 size={15} /></ConfirmButton>
+                </div>
               </div>
             ))}
             {!settings.presets.length && <p className="muted">No presets yet.</p>}

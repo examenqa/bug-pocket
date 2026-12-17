@@ -79,6 +79,7 @@ export function PillDropdown({
       <button
         ref={buttonRef}
         className={`state-pill ${colorClass}`}
+        aria-label={`${label}: ${selectedLabel}`}
         style={{ width: pillWidth }}
         type="button"
         disabled={disabled}

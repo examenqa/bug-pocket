@@ -178,22 +178,25 @@ export function OptionManager<TId extends TaxonomyId>({
                 feedback.added(id, items.some(item => item.id === id));
                 cancelAdd();
               })}>
-              <input autoFocus
-                value={value}
-                onChange={(event) => {
-                  const nextValue = event.target.value;
-                  setValue(nextValue);
-                  if (addCodeLabel && !addCodeTouched) {
-                    const normalized = nextValue.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
-                    setAddCode((normalized || 'APP').padEnd(3, 'X'));
-                  }
-                }}
-                placeholder={addPlaceholder ?? `Add ${title.toLowerCase()}`}
-              />
+              <label className="list-field"><span>{addPlaceholder ?? noun} *</span>
+                <input autoFocus required
+                  value={value}
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
+                    setValue(nextValue);
+                    if (addCodeLabel && !addCodeTouched) {
+                      const normalized = nextValue.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+                      setAddCode((normalized || 'APP').padEnd(3, 'X'));
+                    }
+                  }}
+                  placeholder={addPlaceholder ?? noun}
+                />
+              </label>
               {addCodeLabel && (
                 <label className="option-code-field">
                   <span>{addCodeLabel}{addCodeRequired ? ' *' : ''}</span>
                   <input
+                    required={addCodeRequired}
                     value={addCode}
                     maxLength={8}
                     onChange={(event) => {
@@ -207,60 +210,66 @@ export function OptionManager<TId extends TaxonomyId>({
               {addContextLabel && (
                 <label className="context-description-field add-context-field">
                   <span>{addContextLabel}{addContextRequired ? ' *' : ''}</span>
-                  <textarea value={addContext} onChange={(event) => setAddContext(event.target.value)} />
+                  <textarea required={addContextRequired} value={addContext} onChange={(event) => setAddContext(event.target.value)} />
                 </label>
               )}
             </ListAddForm>
           )}
           <div className="option-list">
             {items.map((item) => (
-              <div className={[onMerge ? 'has-merge' : '', syncToggle ? 'has-sync-toggle' : '', 'option-row'].filter(Boolean).join(' ')} key={item.id} {...feedback.rowProps(item.id)}>
+              <div className="option-row" key={item.id} {...feedback.rowProps(item.id)}>
                 {editingId === item.id ? (
                   <div className="option-edit-stack">
-                    <div className={item.issuePrefix !== undefined ? 'option-edit-row has-code' : 'option-edit-row'}>
-                      <input
-                        className="option-edit-input"
-                        value={editValue}
-                        onChange={(event) => setEditValue(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') { void run(async () => { await saveEditedItem(item); }); }
-                          if (event.key === 'Escape') setEditingId(null);
-                        }}
-                      />
+                    <div className="option-edit-row">
+                      <label className="list-field"><span>{addPlaceholder ?? noun} *</span>
+                        <input
+                          className="option-edit-input" required
+                          value={editValue}
+                          onChange={(event) => setEditValue(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') { void run(async () => { await saveEditedItem(item); }); }
+                            if (event.key === 'Escape') setEditingId(null);
+                          }}
+                        />
+                      </label>
                       {item.issuePrefix !== undefined && (
                         <label className="option-code-field edit-code-field">
-                          <span>Prefix</span>
+                          <span>Issue Prefix *</span>
                           <input
+                            required={addCodeRequired}
                             value={editCode}
                             maxLength={8}
                             onChange={(event) => setEditCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
                           />
                         </label>
                       )}
-                      <button className="icon-button" title="Save option" onClick={() => run(async () => saveEditedItem(item))}><Check size={15} /></button>
+                      <button className="icon-button primary" title="Save option" onClick={() => run(async () => saveEditedItem(item))}><Check size={15} /></button>
                       <button className="icon-button" title="Cancel edit" onClick={() => setEditingId(null)}><X size={15} /></button>
                     </div>
                     {item.contextDescription !== undefined && (
-                      <label className="context-description-field">
-                        <span>Context / Business Logic</span>
-                        <textarea value={editContext} onChange={(event) => updateEditContext(event.target.value)} />
+                      <>
+                        <label className="context-description-field">
+                          <span>Context / Business Logic</span>
+                          <textarea value={editContext} onChange={(event) => updateEditContext(event.target.value)} />
+                        </label>
                         <button className="context-save-button primary" type="button" onClick={() => run(async () => saveContextOnly(item))}>Save Context</button>
-                      </label>
+                      </>
                     )}
                   </div>
                 ) : mergingId === item.id ? (
-                  <>
-                    <span className="option-name">Merge "{item.label}" into</span>
-                    <select
-                      className="option-merge-select"
-                      value={mergeTargetId ?? ''}
-                      onChange={(event) => setMergeTargetId(items.find((target) => String(target.id) === event.target.value)?.id ?? null)}
-                    >
-                      {items.filter((target) => target.id !== item.id).map((target) => (
-                        <option key={target.id} value={target.id}>{target.label}</option>
-                      ))}
-                    </select>
-                    <ConfirmButton className="icon-button" title="Confirm merge"
+                  <div className="option-edit-row">
+                    <label className="list-field"><span>Merge "{item.label}" into</span>
+                      <select
+                        className="option-merge-select"
+                        value={mergeTargetId ?? ''}
+                        onChange={(event) => setMergeTargetId(items.find((target) => String(target.id) === event.target.value)?.id ?? null)}
+                      >
+                        {items.filter((target) => target.id !== item.id).map((target) => (
+                          <option key={target.id} value={target.id}>{target.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <ConfirmButton className="icon-button primary" title="Confirm merge"
                       question={`Merge '${item.label}' into '${items.find(option => option.id === mergeTargetId)?.label}'?`}
                       details="References will move to the selected value and the original will be removed."
                       confirmLabel="Merge" success="Options merged"
@@ -274,7 +283,7 @@ export function OptionManager<TId extends TaxonomyId>({
                       <Check size={15} />
                     </ConfirmButton>
                     <button className="icon-button" title="Cancel merge" onClick={() => setMergingId(null)}><X size={15} /></button>
-                  </>
+                  </div>
                 ) : (
                   <>
                     <span className="option-name" title={item.label}>{item.label}</span>
@@ -290,11 +299,13 @@ export function OptionManager<TId extends TaxonomyId>({
                         Sync
                       </label>
                     )}
-                    {!readOnly && <button className="icon-button" disabled={!mutationReady} title="Edit option" onClick={() => startEdit(item)}><Pencil size={15} /></button>}
-                    {onMerge && !readOnly && <button className="icon-button" disabled={!mutationReady || items.length < 2} title="Merge option" onClick={() => startMerge(item)}><RefreshCw size={15} /></button>}
-                    {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady} title="Remove option"
-                      question={`Remove '${item.label}' from ${title}?`} confirmLabel="Remove" success={`Removed '${item.label}' from ${title}`}
-                      onConfirm={() => onDelete(item.id, item)}><Trash2 size={15} /></ConfirmButton>}
+                    <div className="row-actions">
+                      {!readOnly && <button className="icon-button" disabled={!mutationReady} title="Edit option" onClick={() => startEdit(item)}><Pencil size={15} /></button>}
+                      {onMerge && !readOnly && <button className="icon-button" disabled={!mutationReady || items.length < 2} title="Merge option" onClick={() => startMerge(item)}><RefreshCw size={15} /></button>}
+                      {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady} title="Remove option"
+                        question={`Remove '${item.label}' from ${title}?`} confirmLabel="Remove" success={`Removed '${item.label}' from ${title}`}
+                        onConfirm={() => onDelete(item.id, item)}><Trash2 size={15} /></ConfirmButton>}
+                    </div>
                   </>
                 )}
               </div>

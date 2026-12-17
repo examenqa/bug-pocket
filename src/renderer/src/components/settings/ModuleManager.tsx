@@ -47,7 +47,6 @@ export function ModuleManager({
     }
   }, [applications, selectedApplicationId]);
 
-  const selectedApplication = applications.find((application) => application.id === selectedApplicationId) ?? null;
   const groupedModules = applications.map((application) => ({
     application,
     modules: modules.filter((module) => module.application_id === application.id)
@@ -114,39 +113,43 @@ export function ModuleManager({
       {editingId === module.id ? (
         <div className="option-edit-stack">
           <div className="option-edit-row">
-            <input
-              className="option-edit-input"
-              value={editValue}
-              onChange={(event) => setEditValue(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void run(async () => saveModule(module, applicationId));
-                if (event.key === 'Escape') setEditingId(null);
-              }}
-            />
-            <button className="icon-button" title="Save module" onClick={() => run(async () => saveModule(module, applicationId))}><Check size={15} /></button>
+            <label className="list-field"><span>Module name *</span>
+              <input
+                className="option-edit-input" required
+                value={editValue}
+                onChange={(event) => setEditValue(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void run(async () => saveModule(module, applicationId));
+                  if (event.key === 'Escape') setEditingId(null);
+                }}
+              />
+            </label>
+            <button className="icon-button primary" title="Save module" onClick={() => run(async () => saveModule(module, applicationId))}><Check size={15} /></button>
             <button className="icon-button" title="Cancel edit" onClick={() => setEditingId(null)}><X size={15} /></button>
           </div>
           <label className="context-description-field">
             <span>Context / Business Logic</span>
             <textarea value={editContext} onChange={(event) => updateEditContext(event.target.value)} />
-            <button className="context-save-button primary" type="button" onClick={() => run(async () => {
-              await window.bugPocket.updateModuleContext(module.id, editContextRef.current);
-              setEditingId(null);
-              await refresh();
-              feedback.updated();
-            })}>Save Context</button>
           </label>
+          <button className="context-save-button primary" type="button" onClick={() => run(async () => {
+            await window.bugPocket.updateModuleContext(module.id, editContextRef.current);
+            setEditingId(null);
+            await refresh();
+            feedback.updated();
+          })}>Save Context</button>
         </div>
       ) : (
         <>
           <span className="option-name" title={module.name}>{module.name}</span>
-          {!readOnly && <button className="icon-button" disabled={!mutationReady} title="Edit module" onClick={() => startEdit(module)}><Pencil size={15} /></button>}
-          {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady || lastModule}
-            aria-label={`Remove module '${module.name}'`}
-            title={lastModule ? messages.LAST_MODULE : 'Remove module'}
-            aria-description={lastModule ? messages.LAST_MODULE : undefined}
-            question={`Remove module '${module.name}'?`} confirmLabel="Remove module" success="Module removed"
-            onConfirm={async () => { await window.bugPocket.deleteModule(module.id); await refresh(); }}><Trash2 size={15} /></ConfirmButton>}
+          <div className="row-actions">
+            {!readOnly && <button className="icon-button" disabled={!mutationReady} title="Edit module" onClick={() => startEdit(module)}><Pencil size={15} /></button>}
+            {!readOnly && <ConfirmButton className="icon-button danger" disabled={!mutationReady || lastModule}
+              aria-label={`Remove module '${module.name}'`}
+              title={lastModule ? messages.LAST_MODULE : 'Remove module'}
+              aria-description={lastModule ? messages.LAST_MODULE : undefined}
+              question={`Remove module '${module.name}'?`} confirmLabel="Remove module" success="Module removed"
+              onConfirm={async () => { await window.bugPocket.deleteModule(module.id); await refresh(); }}><Trash2 size={15} /></ConfirmButton>}
+          </div>
         </>
       )}
     </div>
@@ -180,10 +183,14 @@ export function ModuleManager({
               invalid={!value.trim() || selectedApplicationId == null}
               onOpen={() => { setEditingId(null); setError(''); setAdding(true); }}
               onCancel={cancelAdd} onSave={() => run(addModule)}>
-              <select value={selectedApplicationId ?? ''} onChange={(event) => setSelectedApplicationId(resolveTaxonomyId(event.target.value, applications))}>
-                {applications.map((application) => <option key={application.id} value={application.id}>{application.name}</option>)}
-              </select>
-              <input autoFocus value={value} onChange={(event) => setValue(event.target.value)} placeholder={selectedApplication ? `Add module for ${selectedApplication.name}` : 'Choose an application'} />
+              <label className="list-field"><span>Application *</span>
+                <select value={selectedApplicationId ?? ''} onChange={(event) => setSelectedApplicationId(resolveTaxonomyId(event.target.value, applications))}>
+                  {applications.map((application) => <option key={application.id} value={application.id}>{application.name}</option>)}
+                </select>
+              </label>
+              <label className="list-field"><span>Module name *</span>
+                <input autoFocus required value={value} onChange={(event) => setValue(event.target.value)} />
+              </label>
               <label className="context-description-field add-context-field module-add-context-field">
                 <span>Module Description</span>
                 <textarea value={addContext} onChange={(event) => setAddContext(event.target.value)} />

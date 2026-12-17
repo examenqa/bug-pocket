@@ -516,7 +516,13 @@ export async function verifyLocalUI() {
     await click('.confirm-submit', '.toast.error');
     if (host.querySelector('.toast.error')?.textContent !== 'Something went wrong. Try again.') throw new Error('Unexpected error leaked details');
     await open('/settings?card=applications', '.option-row button[title="Edit option"]:enabled');
+    const rowButtons = [...host.querySelectorAll('.option-row .row-actions button')].slice(0, 2);
+    if (rowButtons.length !== 2 || rowButtons[0].getBoundingClientRect().top !== rowButtons[1].getBoundingClientRect().top) {
+      throw new Error('List actions must stay on the same line');
+    }
     await click('[title="Edit option"]', '.option-edit-input');
+    const editName = host.querySelector<HTMLInputElement>('.option-edit-input')!;
+    if (!editName.labels?.[0].textContent?.includes('Application name *')) throw new Error('Application name needs a visible label');
     await click('.context-save-button', '.toast.success');
     if (host.querySelector('.toast-message')?.textContent !== 'Application updated') throw new Error('Expected context save feedback');
     await open('/settings/presets-lists?card=environments', '.taxonomy-grid .list-add');

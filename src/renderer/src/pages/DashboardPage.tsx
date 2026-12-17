@@ -76,7 +76,7 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
           ))}
         </nav>
         <div className="filter-commandbar">
-          <label className="search-field">
+          <label className="search-field">Search
             <Search size={16} />
             <input placeholder="Search note, title, or tags" value={filters.search ?? ''} onChange={(event) => setFilters({ ...filters, search: event.target.value })} />
           </label>

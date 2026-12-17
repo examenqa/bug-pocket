@@ -42,12 +42,13 @@ export function JiraWorkspacePanel({
     <div className="panel jira-workspace-panel">
       <div className="panel-heading">
         <div>
-          <h2>Jira Site URL</h2>
+          <h2 id="jira-site-label">Jira Site URL</h2>
           <p className="settings-helper">Used by Open Jira when an entry does not already have an Issue URL.</p>
         </div>
       </div>
       <div className="jira-workspace-row">
         <input
+          aria-labelledby="jira-site-label"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={event => {
