@@ -58,6 +58,9 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
   try {
     root.render(<Dashboard settings={settings} onSelect={id => opened.push(id)} />);
     const row = await waitForElement(container, 'tbody tr');
+    const search = container.querySelector<HTMLInputElement>('.search-field input');
+    check(search?.ariaLabel === 'Search captures' && search.placeholder === 'Search note, title, or tags' &&
+      !container.querySelector('.search-field')?.textContent?.trim(), 'Dashboard search needs an accessible name and a placeholder only');
     const tabs = [...container.querySelectorAll<HTMLButtonElement>('.state-tab')];
     check(tabs[0].ariaLabel === 'Active, 2 captures' && tabs[0].ariaPressed === 'true' &&
       tabs[0].title.includes('Drafts and Reported') && tabs[0].textContent?.startsWith('Active'),

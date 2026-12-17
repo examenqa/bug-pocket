@@ -79,9 +79,9 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
           ))}
         </nav>
         <div className="filter-commandbar">
-          <label className="search-field">Search
-            <Search size={16} />
-            <input placeholder="Search note, title, or tags" value={filters.search ?? ''} onChange={(event) => setFilters({ ...filters, search: event.target.value })} />
+          <label className="search-field">
+            <Search size={16} aria-hidden="true" />
+            <input aria-label="Search captures" placeholder="Search note, title, or tags" value={filters.search ?? ''} onChange={(event) => setFilters({ ...filters, search: event.target.value })} />
           </label>
           <div className="filter-actions">
             <button className="filter-toggle" aria-expanded={filtersOpen} aria-controls="dashboard-filters" onClick={() => setFiltersOpen((open) => !open)}>
