@@ -1,3 +1,4 @@
+import { useListFeedback } from './useListFeedback';
 import { friendlyError, messages } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useMemo, useState } from 'react';
@@ -44,6 +45,7 @@ export function PresetManager({
   open: boolean;
   onToggle: () => void;
 }) {
+  const feedback = useListFeedback('Preset', showToast);
   const [draft, setDraft] = useState<CapturePresetInput>(emptyPresetDraft);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -103,9 +105,12 @@ export function PresetManager({
       entry_type_id: bugEntryTypeId
     };
     try {
-      if (editingId) await window.bugPocket.updatePreset(editingId, payload);
-      else await window.bugPocket.createPreset(payload);
+      const result = editingId == null
+        ? await window.bugPocket.createPreset(payload)
+        : await window.bugPocket.updatePreset(editingId, payload);
       await refresh();
+      if (editingId == null) feedback.added(result.id);
+      else feedback.updated();
       reset();
     } catch (caught) {
       const message = friendlyError(caught);
@@ -180,7 +185,7 @@ export function PresetManager({
 
           <div className="preset-list">
             {settings.presets.map((preset, index) => (
-              <div className="preset-row" key={preset.id}>
+              <div className="preset-row" key={preset.id} {...feedback.rowProps(preset.id)}>
                 <div>
                   <strong title={preset.name}>{preset.name}</strong>
                   <span>{presetSummary(preset, settings)} [{`Alt+${index + 1}`}]</span>
@@ -201,5 +206,3 @@ export function PresetManager({
     </div>
   );
 }
-
-

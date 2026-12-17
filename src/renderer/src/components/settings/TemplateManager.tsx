@@ -83,6 +83,7 @@ export function TemplateManager({
           try {
             await window.bugPocket.saveTemplate(selected?.id ?? null, name, templateText);
             await refresh();
+            showToast('Template saved');
           } catch (error) {
             showToast(friendlyError(error), 'error');
           }
@@ -94,4 +95,3 @@ export function TemplateManager({
     </div>
   );
 }
-

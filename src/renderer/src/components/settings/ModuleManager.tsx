@@ -1,3 +1,4 @@
+import { useListFeedback } from './useListFeedback';
 import { friendlyError, messages } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useEffect, useRef, useState } from 'react';
@@ -27,6 +28,7 @@ export function ModuleManager({
   readOnly?: boolean;
   readOnlyMessage?: string;
 }) {
+  const feedback = useListFeedback('Module', showToast);
   const [selectedApplicationId, setSelectedApplicationId] = useState<TaxonomyId | null>(applications[0]?.id ?? null);
   const [value, setValue] = useState('');
   const [addContext, setAddContext] = useState('');
@@ -68,16 +70,18 @@ export function ModuleManager({
     if (!mutationReady) { setError('Restart Bug Pocket to enable editing and removing settings.'); return; }
     if (!selectedApplicationId) { setError('Choose an application before adding a module.'); return; }
     if (!value.trim()) return;
-    await window.bugPocket.addModule(value, selectedApplicationId, addContext);
+    const created = await window.bugPocket.addModule(value, selectedApplicationId, addContext);
+    await refresh();
+    feedback.added(created.id, modules.some(module => module.id === created.id));
     setValue('');
     setAddContext('');
-    await refresh();
   };
 
   const saveModule = async (module: Module, applicationId = module.application_id): Promise<void> => {
     await window.bugPocket.updateModule(module.id, editValue, applicationId ?? null, editContextRef.current);
     setEditingId(null);
     await refresh();
+    feedback.updated();
   };
 
   const startEdit = (module: Module): void => {
@@ -96,7 +100,7 @@ export function ModuleManager({
   };
 
   const renderModuleRow = (module: Module, applicationId?: TaxonomyId, lastModule = false) => (
-    <div className="option-row module-option-row" key={module.id}>
+    <div className="option-row module-option-row" key={module.id} {...feedback.rowProps(module.id)}>
       {editingId === module.id ? (
         <div className="option-edit-stack">
           <div className="option-edit-row">
@@ -119,6 +123,7 @@ export function ModuleManager({
               await window.bugPocket.updateModuleContext(module.id, editContextRef.current);
               setEditingId(null);
               await refresh();
+              feedback.updated();
             })}>Save Context</button>
           </label>
         </div>
@@ -199,5 +204,3 @@ export function ModuleManager({
     </div>
   );
 }
-
-

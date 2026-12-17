@@ -1,3 +1,4 @@
+import { useToast } from '../shared/ToastContext';
 import { settingsTitles } from '../../../../shared/navigation';
 import { AiPublicError } from '../../../../shared/aiError';
 import { friendlyError } from '../../../../shared/userErrors';
@@ -68,6 +69,7 @@ const providerPresets: Record<AiProvider, { baseUrl: string; modelId: string }> 
 
 // Keep native drafts and saves separate from every BYOK field and key operation.
 export function NativeOllamaSettings({ mutationReady, refresh }: AiSettingsProps) {
+  const showToast = useToast();
   const [enabled, setEnabled] = useState(false);
   const [modelName, setModelName] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -144,6 +146,7 @@ export function NativeOllamaSettings({ mutationReady, refresh }: AiSettingsProps
       modelEdited.current = false;
       setStatus('Native Ollama settings saved.');
       await refresh();
+      showToast('Native Ollama settings saved.');
     } catch {
       if (mounted.current) setError('Unable to save native Ollama settings. Check the model name and try again.');
     } finally {
@@ -184,6 +187,7 @@ export function NativeOllamaSettings({ mutationReady, refresh }: AiSettingsProps
 }
 
 export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
+  const showToast = useToast();
   const [provider, setProvider] = useState<AiProvider>(ENABLED_AI_PROVIDERS[0]);
   const baseUrl = providerPresets[provider].baseUrl;
   const [modelId, setModelId] = useState(providerPresets[ENABLED_AI_PROVIDERS[0]].modelId);
@@ -264,6 +268,7 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
       await refresh();
       if (clearApiKey) return;
       setStatus('AI Processing settings saved.');
+      showToast('AI Processing settings saved.');
       window.setTimeout(() => setStatus(''), 1800);
     } catch (caught) {
       if (clearApiKey) throw caught;
@@ -391,4 +396,3 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
     </div>
   );
 }
-

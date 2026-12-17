@@ -3800,6 +3800,13 @@ figcaption span {
   margin-bottom: 12px;
 }
 
+.settings-option-body [data-recent] {
+  background: var(--bug-green-soft);
+  border-color: #508000;
+  box-shadow: inset 3px 0 #508000;
+  scroll-margin-block: 12px;
+}
+
 .preset-list {
   display: grid;
   gap: 8px;

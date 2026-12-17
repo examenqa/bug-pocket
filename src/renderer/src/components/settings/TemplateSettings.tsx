@@ -28,11 +28,12 @@ export function TemplateSettings({
         <div className="settings-grid outbound-grid">
           <OptionManager
             title="Report Destinations"
+            noun="Report destination"
             open={openSettingsCard === 'issue-platforms'}
             onToggle={() => toggleSettingsCard('issue-platforms')}
             mutationReady={mutationReady}
             items={settings.issuePlatforms.map((item) => ({ id: item.id, label: item.value }))}
-            onAdd={async (value) => { await window.bugPocket.addConfigOption('issue_platform', value); await refresh(); }}
+            onAdd={async (value) => { const created = await window.bugPocket.addConfigOption('issue_platform', value); await refresh(); return created.id; }}
             onUpdate={async (id, value) => { await window.bugPocket.updateConfigOption(id, value); await refresh(); }}
             onDelete={async (id) => { await window.bugPocket.deleteConfigOption(id); await refresh(); }}
           />

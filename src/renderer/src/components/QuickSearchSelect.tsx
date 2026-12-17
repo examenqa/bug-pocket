@@ -1,3 +1,4 @@
+import { useToast } from './shared/ToastContext';
 import { friendlyError } from '../../../shared/userErrors';
 import { Plus } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -23,6 +24,7 @@ interface QuickSearchSelectProps {
 
 export const QuickSearchSelect = forwardRef<HTMLInputElement, QuickSearchSelectProps>(
   ({ label, shortcut, value, options, onChange, onCreate }, forwardedRef) => {
+    const showToast = useToast();
     const inputRef = useRef<HTMLInputElement>(null);
     const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
     const [open, setOpen] = useState(false);
@@ -96,6 +98,7 @@ export const QuickSearchSelect = forwardRef<HTMLInputElement, QuickSearchSelectP
       try {
         const createdValue = await onCreate(cleanedQuery);
         onChange(createdValue);
+        showToast(`${label} added`);
         setQuery('');
         setSearching(false);
         setOpen(false);

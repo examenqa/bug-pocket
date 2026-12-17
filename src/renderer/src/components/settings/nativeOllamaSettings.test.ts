@@ -84,6 +84,7 @@ function fixture(overrides: Record<string, unknown> = {}, update?: (enabled: boo
     setModelName: (value: string) => { state.modelName = value; },
     setSaving: (value: boolean) => { state.saving = value; },
     setStatus: (value: string) => { state.status = value; },
+    showToast: (value: string) => { state.toast = value; },
     setError: (value: string) => { state.error = value; },
     refresh: async () => { refreshes++; }, ...overrides
   }, { filename, timeout: 2_000 });
@@ -96,6 +97,8 @@ test('native Save only updates native options, preserving all BYOK drafts and pr
   await saved.run();
   assert.deepEqual(saved.calls, [[true, '']]);
   assert.equal(saved.state.modelName, 'retained-model:8b');
+  assert.equal(saved.state.toast, 'Native Ollama settings saved.');
+  assert.equal(saved.state.error, '');
   assert.equal(saved.refreshes(), 1);
   assert.equal(saved.refs.modelEdited.current, false);
   assert.equal(saved.refs.draftDirty.current, false);
@@ -256,6 +259,7 @@ test('actual native Save reconciles a cross-window update received during its re
   const exports: { effect?: () => () => void; run?: () => Promise<void> } = {};
   const context: Record<string, unknown> = {
     exports, Error, normalizeOllamaModelName, ...refs,
+    showToast: (value: string) => { context.toast = value; },
     enabled: false, modelName: '', loaded: false, mutationReady: true,
     window: { bugPocket: new Proxy({
       getSettings: () => new Promise(resolveRead => { reads.push(resolveRead); }),
@@ -296,5 +300,6 @@ test('actual native Save reconciles a cross-window update received during its re
   assert.equal(context.enabled, false);
   assert.equal(context.modelName, 'external-update:8b');
   assert.deepEqual(nativeSaves, [[true, '']]);
+  assert.equal(context.toast, 'Native Ollama settings saved.');
   cleanup();
 });

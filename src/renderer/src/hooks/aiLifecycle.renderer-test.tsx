@@ -144,7 +144,7 @@ async function verifyKeyReplacementAndRetention() {
  };
  const operations: AiConfigSaveInput['apiKeyOperation'][] = [];
  window.bugPocket = {
-  ...window.bugPocket, getAiConfig: async () => config,
+  ...window.bugPocket, onToast: () => () => {}, getAiConfig: async () => config,
   saveAiConfig: async input => {
    operations.push(input.apiKeyOperation);
    if (input.apiKeyOperation?.action === 'replace') config.hasApiKey = config.configuredProviders.Gemini = true;
@@ -152,7 +152,7 @@ async function verifyKeyReplacementAndRetention() {
   }
  };
  try {
-  await act(async () => root.render(<AiSettings mutationReady refresh={async () => {}} />));
+  await act(async () => root.render(<ToastProvider><AiSettings mutationReady refresh={async () => {}} /></ToastProvider>));
   const field = container.querySelector<HTMLInputElement>('#ai-api-key-input')!;
   const save = Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Save AI Settings')!;
   await act(async () => {
@@ -160,6 +160,7 @@ async function verifyKeyReplacementAndRetention() {
    field.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await act(async () => save.click());
+  equal(container.querySelector('.toast.success')?.textContent, 'AI Processing settings saved.', 'AI save confirms');
   equal(field.value, '', 'replacement is discarded after save');
   equal(container.textContent?.includes('✓ Key saved'), true, 'saved indicator appears after replace');
   await act(async () => save.click());

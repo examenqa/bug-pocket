@@ -197,8 +197,8 @@ export async function verifyModuleDefaults(passed: string[]): Promise<void> {
     passed.push('Edited preset retains application and module after save and reopen');
 
     const label = 'Long workspace option name including the complete environment identifier';
-    await act(async () => root.render(<OptionManager title="Environments" open={false} onToggle={() => {}}
-      mutationReady items={[{ id: 1, label }]} onAdd={noop} onUpdate={noop} onDelete={noop} />));
+    await act(async () => root.render(<ToastProvider><OptionManager title="Environments" noun="Environment" open={false} onToggle={() => {}}
+      mutationReady items={[{ id: 1, label }]} onAdd={async () => 2} onUpdate={noop} onDelete={noop} /></ToastProvider>));
     check(container.querySelector<HTMLElement>('.settings-preview-chip')?.title === label, 'The collapsed chip tooltip must contain the full option name');
     passed.push('Collapsed workspace option chip exposes its full name');
   } finally {

@@ -1,3 +1,4 @@
+import { useToast } from '../shared/ToastContext';
 import React, { useEffect, useState } from 'react';
 import { desktopStartup } from '../../../../shared/startup';
 import { friendlyError, safeNotice } from '../../../../shared/userErrors';
@@ -16,6 +17,7 @@ export function CapturePreferencesPanel({
   startupStatus?: StartupStatus;
   refresh: () => Promise<void>;
 }) {
+  const showToast = useToast();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<StartupStatus>();
@@ -27,6 +29,7 @@ export function CapturePreferencesPanel({
     try {
       await window.bugPocket.updateQuickCaptureAnnotationReview(nextEnabled);
       await refresh();
+      showToast('Capture preference updated');
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {
@@ -38,8 +41,10 @@ export function CapturePreferencesPanel({
     setSaving(true);
     setError('');
     try {
-      setResult(await window.bugPocket.toggleStartup(nextEnabled));
+      const startup = await window.bugPocket.toggleStartup(nextEnabled);
+      setResult(startup);
       await refresh();
+      if (startup.enabled === nextEnabled) showToast('Startup preference updated');
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {

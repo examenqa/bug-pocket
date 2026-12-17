@@ -117,6 +117,7 @@ export function BugDetailsView({
       window.bugPocket.getBug(bugId).then((loadedBug) => {
         if (cancelled) return;
         if (!loadedBug) return;
+        showDetailsToast('Screenshot added');
         setBug(current => {
           if (!current || current.id !== loadedBug.id) return current;
           const merged = { ...current, attachments: loadedBug.attachments };
@@ -135,7 +136,7 @@ export function BugDetailsView({
       cancelled = true;
       unsubscribeScreenshot();
     };
-  }, [bugId, resetSavedBaseline]);
+  }, [bugId, resetSavedBaseline, showDetailsToast]);
 
   const updateField = (key: keyof BugDetails, value: string | number | boolean | null, options: { trackStatus?: boolean; autoSave?: boolean } = {}): void => {
     if (developerReadOnly) return;
@@ -169,7 +170,7 @@ export function BugDetailsView({
 
   const save = async (): Promise<void> => {
     if (developerReadOnly) return;
-    try { await flushSync(); showDetailsToast('Details saved successfully.'); } catch { /* Save owner reports the failure. */ }
+    try { await flushSync(); showDetailsToast('Details saved successfully.'); } catch { setBackRequested(false); } // Keep the draft visible with the save error.
   };
 
   const original = bug.ai_original;
@@ -194,10 +195,6 @@ export function BugDetailsView({
     } catch {
       showDetailsToast('Could not copy the report ID.', 'error');
     }
-  };
-  const saveAndLeave = async (): Promise<void> => {
-    try { await flushSync(); }
-    catch { setBackRequested(false); } // Keep the draft visible with the save error.
   };
   const fieldSaveStatus = (key: keyof BugDetails): React.ReactNode => {
     if (lastEditedField !== key || (saveState !== 'saving' && saveState !== 'saved')) return null;
@@ -260,6 +257,7 @@ export function BugDetailsView({
     setBug(updated);
     bugRef.current = updated;
     resetSavedBaseline(updated);
+    showDetailsToast('Scenario converted to bug');
   };
 
   const statusOptions = statusOptionsForEntryType(bug.entry_type, settings);
@@ -287,7 +285,7 @@ export function BugDetailsView({
               resetSavedBaseline(null);
               showDetailsToast('Unsaved changes discarded.', 'info');
             }}>Discard</button>
-            <button type="button" className="primary" disabled={isSaving} onClick={() => void saveAndLeave()}>Save</button>
+            <button type="button" className="primary" disabled={isSaving} onClick={save}>Save</button>
           </div>
         </ModalDialog>
       )}

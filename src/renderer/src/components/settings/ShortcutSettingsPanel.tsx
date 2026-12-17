@@ -1,3 +1,4 @@
+import { useToast } from '../shared/ToastContext';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Keyboard, RefreshCw } from 'lucide-react';
 import { friendlyError, messages } from '../../../../shared/userErrors';
@@ -14,6 +15,7 @@ export function ShortcutSettingsPanel({
   shortcuts: ShortcutSetting[];
   refresh: () => Promise<void>;
 }) {
+  const showToast = useToast();
   const [recordingAction, setRecordingAction] = useState<ShortcutAction | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -30,6 +32,7 @@ export function ShortcutSettingsPanel({
     try {
       await window.bugPocket.updateShortcut(action, accelerator, enabled);
       await refresh();
+      showToast('Shortcut updated');
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {

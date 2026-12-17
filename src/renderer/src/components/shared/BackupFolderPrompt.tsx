@@ -1,9 +1,11 @@
+import { useToast } from './ToastContext';
 import { useState } from 'react';
 import { ModalDialog } from './ModalDialog';
 
 export const backupReminder = 'Uninstalling or resetting the Store app deletes its data, so keep backups outside it.';
 
 export function BackupFolderPrompt({ defaultPath, refresh }: { defaultPath: string; refresh(): Promise<void> }) {
+  const showToast = useToast();
   const [path, setPath] = useState(defaultPath);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -21,6 +23,7 @@ export function BackupFolderPrompt({ defaultPath, refresh }: { defaultPath: stri
       if (action === 'accept') await window.bugPocket.updateAutoBackupDirectoryPath(path);
       else await window.bugPocket.skipBackupFolderPrompt();
       await refresh();
+      if (action === 'accept') showToast('Automated backup location saved.');
     } catch {
       setError('Could not update the backup folder. Try again or choose a different folder.');
     } finally {

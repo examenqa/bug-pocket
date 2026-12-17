@@ -1,3 +1,5 @@
+import { useToast } from '../shared/ToastContext';
+import { useListFeedback } from './useListFeedback';
 import { friendlyError, UserError } from '../../../../shared/userErrors';
 import { ConfirmButton } from '../shared/ConfirmAction';
 import React, { useRef, useState } from 'react';
@@ -17,11 +19,12 @@ export interface SettingsOptionItem<TId extends TaxonomyId = TaxonomyId> {
 
 interface OptionManagerProps<TId extends TaxonomyId> {
   title: string;
+  noun: string;
   open: boolean;
   onToggle: () => void;
   mutationReady: boolean;
   items: SettingsOptionItem<TId>[];
-  onAdd: (value: string, contextDescription?: string, issuePrefix?: string) => Promise<void>;
+  onAdd: (value: string, contextDescription?: string, issuePrefix?: string) => Promise<TaxonomyId>;
   onUpdate: (id: TId, value: string, item: SettingsOptionItem<TId>) => Promise<void>;
   onUpdateContext?: (id: TId, contextDescription: string, item: SettingsOptionItem<TId>) => Promise<void>;
   onDelete: (id: TId, item: SettingsOptionItem<TId>) => Promise<void>;
@@ -39,6 +42,7 @@ interface OptionManagerProps<TId extends TaxonomyId> {
 
 export function OptionManager<TId extends TaxonomyId>({
   title,
+  noun,
   open,
   onToggle,
   mutationReady,
@@ -58,6 +62,7 @@ export function OptionManager<TId extends TaxonomyId>({
   readOnly = false,
   readOnlyMessage = 'This list is read-only.'
 }: OptionManagerProps<TId>) {
+  const feedback = useListFeedback(noun, useToast());
   const syncToggle = CLOUD_SYNC_ENABLED && !readOnly ? onToggleSync : undefined;
   const [value, setValue] = useState('');
   const [addContext, setAddContext] = useState('');
@@ -109,12 +114,14 @@ export function OptionManager<TId extends TaxonomyId>({
       contextDescription: editContextRef.current,
       issuePrefix: editCode
     });
+    feedback.updated();
     setEditingId(null);
   };
 
   const saveContextOnly = async (item: SettingsOptionItem<TId>): Promise<void> => {
     if (onUpdateContext) {
       await onUpdateContext(item.id, editContextRef.current, item);
+      feedback.updated();
     } else {
       await saveEditedItem(item);
     }
@@ -191,7 +198,8 @@ export function OptionManager<TId extends TaxonomyId>({
                 disabled={addDisabled}
                 onClick={() => run(async () => {
                   if (addDisabled) return;
-                  await onAdd(value, addContext, addCode);
+                  const id = await onAdd(value, addContext, addCode);
+                  feedback.added(id, items.some(item => item.id === id));
                   setValue('');
                   setAddContext('');
                   setAddCode('');
@@ -210,7 +218,7 @@ export function OptionManager<TId extends TaxonomyId>({
           )}
           <div className="option-list">
             {items.map((item) => (
-              <div className={[onMerge ? 'has-merge' : '', syncToggle ? 'has-sync-toggle' : '', 'option-row'].filter(Boolean).join(' ')} key={item.id}>
+              <div className={[onMerge ? 'has-merge' : '', syncToggle ? 'has-sync-toggle' : '', 'option-row'].filter(Boolean).join(' ')} key={item.id} {...feedback.rowProps(item.id)}>
                 {editingId === item.id ? (
                   <div className="option-edit-stack">
                     <div className={item.issuePrefix !== undefined ? 'option-edit-row has-code' : 'option-edit-row'}>

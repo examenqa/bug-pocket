@@ -41,7 +41,10 @@ function CaptureRoute({ settings, refresh }: { settings: SettingsData; refresh: 
     };
     recover();
     const unsubscribeOpen = window.bugPocket.onOpenQuickCapture(() => { recover(); setFocusToken(current => current + 1); });
-    const unsubscribeScreenshot = window.bugPocket.onScreenshotCaptured(recover);
+    const unsubscribeScreenshot = window.bugPocket.onScreenshotCaptured(() => {
+      recover();
+      showToast('Screenshot attached');
+    });
     return () => { mounted = false; unsubscribeOpen(); unsubscribeScreenshot(); };
   }, [showToast]);
 
@@ -298,7 +301,3 @@ export function App() {
     </ToastProvider>
   );
 }
-
-
-
-

@@ -1,3 +1,4 @@
+import { ToastProvider } from '../shared/ToastContext';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { defaultShortcuts } from '../../../../shared/shortcuts';
@@ -13,11 +14,12 @@ export async function verifySettingsCheckboxes(): Promise<void> {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
+  const render = (child: React.ReactNode) => root.render(<ToastProvider>{child}</ToastProvider>);
   const previousBridge = window.bugPocket;
   const noop = async () => {};
   const settings = { currentWorkspaceCanWrite: true, aiTriageEnabled: false, ollamaModelName: 'test-model' } as SettingsData;
   window.bugPocket = {
-    ...previousBridge, getSettings: async () => settings, onSettingsChanged: () => () => {}
+    ...previousBridge, onToast: () => () => {}, getSettings: async () => settings, onSettingsChanged: () => () => {}
   } as typeof previousBridge;
 
   function inspect(selector: string, count: number, screen: string) {
@@ -44,7 +46,7 @@ export async function verifySettingsCheckboxes(): Promise<void> {
   }
 
   try {
-    await act(async () => root.render(<CapturePreferencesPanel screenshotReviewEnabled={false} runOnSystemStartup
+    await act(async () => render(<CapturePreferencesPanel screenshotReviewEnabled={false} runOnSystemStartup
       startupStatus={{ mode: 'store', state: 'enabledByPolicy', enabled: true, canDisable: false, message: 'Policy enabled' }}
       refresh={noop} />));
     const [review] = inspect('#quick-capture-review', 1, 'Capture Preferences');
@@ -73,7 +75,7 @@ export async function verifySettingsCheckboxes(): Promise<void> {
       if (accelerator === 'Alt+F8') throw new Error(messages.SHORTCUT_TAKEN);
       items[0].accelerator = accelerator;
     };
-    const renderShortcuts = () => root.render(<ShortcutSettingsPanel shortcuts={items} refresh={async () => renderShortcuts()} />);
+    const renderShortcuts = () => render(<ShortcutSettingsPanel shortcuts={items} refresh={async () => renderShortcuts()} />);
     await act(async () => renderShortcuts());
     inspect('.shortcut-toggle input', 3, 'General');
     const changes = [...host.querySelectorAll<HTMLButtonElement>('.shortcut-row button')];
@@ -93,15 +95,15 @@ export async function verifySettingsCheckboxes(): Promise<void> {
     await change('F8');
     if (chip() !== 'Ctrl+Alt+P' || !host.innerText.includes(messages.SHORTCUT_TAKEN)) throw new Error('Windows shortcut conflict');
     await change('k');
-    if (chip() !== 'Alt+K' || calls.join() !== 'Alt+F8,Alt+K' || suspended !== 4 || resumed !== 4 || host.querySelector('[role=alert]')) {
+    if (chip() !== 'Alt+K' || calls.join() !== 'Alt+F8,Alt+K' || suspended !== 4 || resumed !== 4 || !host.querySelector('.toast.success') || host.querySelector('.settings-error')) {
       throw new Error('The accepted shortcut should replace the old one and resume global shortcuts');
     }
 
-    await act(async () => root.render(<OptionManager title="Applications" open onToggle={noop} mutationReady
-      items={[{ id: 1, label: 'Example' }]} onAdd={noop} onDelete={noop} onUpdate={noop} onToggleSync={noop} />));
+    await act(async () => render(<OptionManager title="Applications" noun="Application" open onToggle={noop} mutationReady
+      items={[{ id: 1, label: 'Example' }]} onAdd={async () => 2} onDelete={noop} onUpdate={noop} onToggleSync={noop} />));
     inspect('.option-sync-toggle input', 0, 'Application sync stays hidden even with a legacy callback');
 
-    await act(async () => root.render(<NativeOllamaSettings mutationReady refresh={noop} />));
+    await act(async () => render(<NativeOllamaSettings mutationReady refresh={noop} />));
     inspect('input[type="checkbox"]', 1, 'Native Ollama');
   } finally {
     await act(async () => root.unmount());

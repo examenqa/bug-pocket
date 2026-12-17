@@ -515,6 +515,9 @@ export async function verifyLocalUI() {
     await click('.confirm-submit', '.toast.error');
     if (host.querySelector('.toast.error')?.textContent !== 'Something went wrong. Try again.') throw new Error('Unexpected error leaked details');
     await open('/settings?card=applications', '.option-row button[title="Edit option"]:enabled');
+    await click('[title="Edit option"]', '.option-edit-input');
+    await click('.context-save-button', '.toast.success');
+    if (host.querySelector('.toast-message')?.textContent !== 'Application updated') throw new Error('Expected context save feedback');
     const sections = ['General', 'Presets & Lists', 'AI Processing', 'Reports & Export', 'Storage & Backups'];
     const sidebarNames = () => [...host.querySelectorAll('.settings-subnav-link')].map(button => button.textContent?.trim());
     const verifySection = (name: string, hash: string) => {

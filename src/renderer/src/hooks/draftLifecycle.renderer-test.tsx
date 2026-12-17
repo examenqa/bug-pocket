@@ -1,3 +1,4 @@
+import { ToastProvider } from '../components/shared/ToastContext';
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useAutoSave } from './useAutoSave';
@@ -22,13 +23,13 @@ async function testStartupPreferences() {
   const startupCalls: boolean[] = [], reviewCalls: boolean[] = [];
   const base: StartupStatus = { mode: 'store', state: 'disabled', enabled: false, canEnable: true, message: 'Off' };
   window.bugPocket = {
-    ...previousBridge,
+    ...previousBridge, onToast: () => () => {},
     toggleStartup: async enabled => { startupCalls.push(enabled); return { ...base, state: 'enabled', enabled }; },
     updateQuickCaptureAnnotationReview: async enabled => { reviewCalls.push(enabled); return enabled; }
   };
   async function render(status: StartupStatus, preference = false) {
-    await act(async () => root.render(<CapturePreferencesPanel screenshotReviewEnabled={false}
-      runOnSystemStartup={preference} startupStatus={status} refresh={async () => {}} />));
+    await act(async () => root.render(<ToastProvider><CapturePreferencesPanel screenshotReviewEnabled={false}
+      runOnSystemStartup={preference} startupStatus={status} refresh={async () => {}} /></ToastProvider>));
   }
   try {
     await render(base);

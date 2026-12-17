@@ -28,7 +28,15 @@ export function JiraWorkspacePanel({
     window.setTimeout(() => setStatus(''), 1800);
   };
 
-  const saveUrl = () => save().catch(error => showToast(friendlyError(error), 'error'));
+  const saveUrl = async () => {
+    if (!draft.trim() || draft.trim() === value) return;
+    try {
+      await save();
+      showToast('Jira site URL saved.');
+    } catch (error) {
+      showToast(friendlyError(error), 'error');
+    }
+  };
 
   return (
     <div className="panel jira-workspace-panel">
@@ -42,14 +50,16 @@ export function JiraWorkspacePanel({
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => { if (draft.trim()) void saveUrl(); }}
+          onBlur={event => {
+            if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) void saveUrl();
+          }}
           placeholder="https://your-site.atlassian.net"
           disabled={!mutationReady}
         />
         {value && !draft.trim() ? (
           <ConfirmButton disabled={!mutationReady} question="Clear the saved Jira site URL?"
             confirmLabel="Clear URL" success="Jira site URL cleared" onConfirm={save}>Clear URL</ConfirmButton>
-        ) : <button onClick={() => void saveUrl()} disabled={!mutationReady}>Save</button>}
+        ) : <button onClick={() => void saveUrl()} disabled={!mutationReady || !draft.trim() || draft.trim() === value}>Save</button>}
       </div>
       {status && <p className="settings-save-note">{status}</p>}
     </div>

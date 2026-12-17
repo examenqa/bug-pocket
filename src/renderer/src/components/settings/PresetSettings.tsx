@@ -46,6 +46,7 @@ export function PresetSettings({
         <div className="settings-grid taxonomy-grid">
           <OptionManager
             title="Applications"
+            noun="Application"
             open={openSettingsCard === 'applications'}
             onToggle={() => toggleSettingsCard('applications')}
             mutationReady={mutationReady}
@@ -58,7 +59,7 @@ export function PresetSettings({
             addCodeRequired={true}
             readOnly={taxonomyReadOnly}
             readOnlyMessage={taxonomyReadOnlyMessage}
-            onAdd={async (value, contextDescription = '', issuePrefix = '') => { await window.bugPocket.addApplication(value, contextDescription, issuePrefix); await refresh(); }}
+            onAdd={async (value, contextDescription = '', issuePrefix = '') => { const created = await window.bugPocket.addApplication(value, contextDescription, issuePrefix); await refresh(); return created.id; }}
             onUpdate={async (id, value, item) => { await window.bugPocket.updateApplication(id, value, item.contextDescription ?? '', item.issuePrefix ?? ''); await refresh(); }}
             onUpdateContext={async (id, contextDescription) => { await window.bugPocket.updateApplicationContext(id, contextDescription); await refresh(); }}
             onDelete={async (id) => { await window.bugPocket.deleteApplication(id); await refresh(); }}
@@ -66,77 +67,83 @@ export function PresetSettings({
           <ModuleManager open={openSettingsCard === 'modules'} onToggle={() => toggleSettingsCard('modules')} applications={settings.applications} modules={settings.modules} mutationReady={mutationReady} refresh={refresh} showToast={showToast} readOnly={taxonomyReadOnly} readOnlyMessage={taxonomyReadOnlyMessage} />
           <OptionManager
             title="Environments"
+            noun="Environment"
             open={openSettingsCard === 'environments'}
             onToggle={() => toggleSettingsCard('environments')}
             mutationReady={mutationReady}
             items={settings.environments.map((item) => ({ id: item.id, label: item.value }))}
             readOnly={taxonomyReadOnly}
             readOnlyMessage={taxonomyReadOnlyMessage}
-            onAdd={async (value) => { await window.bugPocket.addEnvironment(value); await refresh(); }}
+            onAdd={async (value) => { const created = await window.bugPocket.addEnvironment(value); await refresh(); return created.id; }}
             onUpdate={async (id, value) => { await window.bugPocket.updateEnvironment(id, value); await refresh(); }}
             onDelete={async (id) => { await window.bugPocket.deleteEnvironment(id); await refresh(); }}
             onMerge={async (sourceId, targetId) => { await window.bugPocket.mergeReference('environment', sourceId, targetId); await refresh(); }}
           />
           <OptionManager
             title="Devices"
+            noun="Device"
             open={openSettingsCard === 'devices'}
             onToggle={() => toggleSettingsCard('devices')}
             mutationReady={mutationReady}
             readOnly={taxonomyReadOnly}
             readOnlyMessage={taxonomyReadOnlyMessage}
             items={settings.devices.map((item) => ({ id: item.id, label: item.value }))}
-            onAdd={async (value) => { await window.bugPocket.addDevice(value); await refresh(); }}
+            onAdd={async (value) => { const created = await window.bugPocket.addDevice(value); await refresh(); return created.id; }}
             onUpdate={async (id, value) => { await window.bugPocket.updateDevice(id, value); await refresh(); }}
             onDelete={async (id) => { await window.bugPocket.deleteDevice(id); await refresh(); }}
             onMerge={async (sourceId, targetId) => { await window.bugPocket.mergeReference('device', sourceId, targetId); await refresh(); }}
           />
           <OptionManager
             title="Browsers"
+            noun="Browser"
             open={openSettingsCard === 'browsers'}
             onToggle={() => toggleSettingsCard('browsers')}
             mutationReady={mutationReady}
             readOnly={taxonomyReadOnly}
             readOnlyMessage={taxonomyReadOnlyMessage}
             items={settings.browsers.map((item) => ({ id: item.id, label: item.value }))}
-            onAdd={async (value) => { await window.bugPocket.addBrowser(value); await refresh(); }}
+            onAdd={async (value) => { const created = await window.bugPocket.addBrowser(value); await refresh(); return created.id; }}
             onUpdate={async (id, value) => { await window.bugPocket.updateBrowser(id, value); await refresh(); }}
             onDelete={async (id) => { await window.bugPocket.deleteBrowser(id); await refresh(); }}
             onMerge={async (sourceId, targetId) => { await window.bugPocket.mergeReference('browser', sourceId, targetId); await refresh(); }}
           />
           <OptionManager
             title="User roles"
+            noun="User role"
             open={openSettingsCard === 'user-roles'}
             onToggle={() => toggleSettingsCard('user-roles')}
             mutationReady={mutationReady}
             readOnly={taxonomyReadOnly}
             readOnlyMessage={taxonomyReadOnlyMessage}
             items={settings.userRoles.map((item) => ({ id: item.id, label: item.value }))}
-            onAdd={async (value) => { await window.bugPocket.addUserRole(value); await refresh(); }}
+            onAdd={async (value) => { const created = await window.bugPocket.addUserRole(value); await refresh(); return created.id; }}
             onUpdate={async (id, value) => { await window.bugPocket.updateUserRole(id, value); await refresh(); }}
             onDelete={async (id) => { await window.bugPocket.deleteUserRole(id); await refresh(); }}
             onMerge={async (sourceId, targetId) => { await window.bugPocket.mergeReference('user_role', sourceId, targetId); await refresh(); }}
           />
           <OptionManager
             title="Entry types"
+            noun="Entry type"
             open={openSettingsCard === 'entry-types'}
             onToggle={() => toggleSettingsCard('entry-types')}
             mutationReady={mutationReady}
             readOnly={taxonomyReadOnly}
             readOnlyMessage={taxonomyReadOnlyMessage}
             items={settings.entryTypes.map((item) => ({ id: item.id, label: item.value }))}
-            onAdd={async (value) => { await window.bugPocket.addConfigOption('entry_type', value); await refresh(); }}
+            onAdd={async (value) => { const created = await window.bugPocket.addConfigOption('entry_type', value); await refresh(); return created.id; }}
             onUpdate={async (id, value) => { await window.bugPocket.updateConfigOption(id, value); await refresh(); }}
             onDelete={async (id) => { await window.bugPocket.deleteConfigOption(id); await refresh(); }}
           />
           <OptionManager
             title="Severities"
+            noun="Severity"
             open={openSettingsCard === 'severities'}
             onToggle={() => toggleSettingsCard('severities')}
             mutationReady={mutationReady}
             readOnly={taxonomyReadOnly}
             readOnlyMessage={taxonomyReadOnlyMessage}
             items={settings.severities.map((item) => ({ id: item.id, label: item.value }))}
-            onAdd={async (value) => { await window.bugPocket.addConfigOption('severity', value); await refresh(); }}
+            onAdd={async (value) => { const created = await window.bugPocket.addConfigOption('severity', value); await refresh(); return created.id; }}
             onUpdate={async (id, value) => { await window.bugPocket.updateConfigOption(id, value); await refresh(); }}
             onDelete={async (id) => { await window.bugPocket.deleteConfigOption(id); await refresh(); }}
           />
