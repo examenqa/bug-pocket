@@ -475,6 +475,7 @@ export async function verifyLocalUI() {
         throw new Error('Review ' + action + ' must keep the draft and previous attachments');
       }
     }
+    if (!host.querySelector('.toast.warning') || host.querySelector('.toast-action')) throw new Error('Discard needs warning feedback without Undo');
     if (reviewsDiscarded !== 2) throw new Error('Expected one discard per review');
     await escape(host.querySelector('textarea')!);
     if (discarded !== 1 || host.querySelector('textarea')?.value || host.querySelector('.quick-attachment-status')) {

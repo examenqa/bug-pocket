@@ -196,7 +196,7 @@ export function QuickCaptureForm({
     try {
       if (scope === 'review') {
         await window.bugPocket.discardPendingQuickScreenshot();
-        showToast('Screenshot discarded');
+        showToast('Screenshot discarded', 'warning');
       } else {
         await onCancel();
         setNote('');

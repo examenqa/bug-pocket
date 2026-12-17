@@ -1,7 +1,9 @@
 import { safeNotice } from '../../../../shared/userErrors';
 import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { CircleCheck, CircleX, Info, TriangleAlert, X } from 'lucide-react';
 import type { ToastVariant } from '../../../../shared/types';
+
+const toastIcons = { success: CircleCheck, info: Info, warning: TriangleAlert, error: CircleX };
 
 export interface ToastAction {
   label: string;
@@ -19,6 +21,7 @@ interface ToastBannerProps {
 }
 
 export function ToastBanner({ id, hidden, message, variant, action, onClose }: ToastBannerProps) {
+  const Icon = toastIcons[variant];
   const text = safeNotice(message);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -56,6 +59,7 @@ export function ToastBanner({ id, hidden, message, variant, action, onClose }: T
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
     >
+      <Icon className="toast-icon" size={20} aria-hidden="true" />
       <button className="toast-close" type="button" aria-label="Dismiss notification" onClick={() => onClose(id)}>
         <X size={16} />
       </button>

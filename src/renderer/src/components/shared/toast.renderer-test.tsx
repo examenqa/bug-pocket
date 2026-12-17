@@ -27,6 +27,11 @@ export async function verifyToasts() {
       notify('Enter a module name.', 'error');
     });
     await act(async () => {
+      const banners = [...host.querySelectorAll('.toast')];
+      if (banners.length !== 4 || banners.some(b => !b.querySelector('.toast-icon')) ||
+          new Set(banners.map(b => getComputedStyle(b).backgroundColor)).size !== 4) {
+        throw new Error('All four notifications need an icon and distinct surfaces');
+      }
       notify("Error invoking remote method 'settings:deleteModule': Error: An application must keep at least one module.", 'error');
       notify('Unexpected failure in settings:deleteModule', 'warning');
       notify('bugs:update', 'info');
