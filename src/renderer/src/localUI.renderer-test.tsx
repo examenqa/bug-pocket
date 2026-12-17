@@ -476,6 +476,10 @@ export async function verifyLocalUI() {
       }
     }
     if (!host.querySelector('.toast.warning') || host.querySelector('.toast-action')) throw new Error('Discard needs warning feedback without Undo');
+    const footerTop = host.querySelector('.quick-attachment-status')!.getBoundingClientRect().top;
+    if ([...host.querySelectorAll('.toast.warning')].some(toast => toast.getBoundingClientRect().bottom > footerTop)) {
+      throw new Error('Discard feedback must leave Quick Capture attachments and actions accessible');
+    }
     if (reviewsDiscarded !== 2) throw new Error('Expected one discard per review');
     await escape(host.querySelector('textarea')!);
     if (discarded !== 1 || host.querySelector('textarea')?.value || host.querySelector('.quick-attachment-status')) {

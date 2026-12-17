@@ -51,7 +51,7 @@ export function ToastBanner({ id, hidden, message, variant, action, onClose }: T
   return (
     <div
       className={`toast ${variant}`}
-      style={hidden ? { display: 'none' } : undefined}
+      style={{ order: -id, display: hidden ? 'none' : undefined }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}

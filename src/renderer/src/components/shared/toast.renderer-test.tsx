@@ -32,6 +32,15 @@ export async function verifyToasts() {
           new Set(banners.map(b => getComputedStyle(b).backgroundColor)).size !== 4) {
         throw new Error('All four notifications need an icon and distinct surfaces');
       }
+      const boxes = (['success', 'info', 'warning', 'error'] as const).map(kind => toast(kind)!.getBoundingClientRect());
+      const last = boxes[boxes.length - 1];
+      const stack = host.querySelector<HTMLElement>('.toast-stack')!;
+      const bounds = stack.getBoundingClientRect();
+      if (Math.abs(bounds.bottom - innerHeight) > 1 || innerWidth - bounds.right > 16 ||
+          bounds.bottom - last.bottom > 32 || bounds.left + stack.clientWidth - last.right > 32 ||
+          boxes.some((box, i) => i > 0 && box.top <= boxes[i - 1].bottom)) {
+        throw new Error('Expected a bottom-right stack with the newest toast last. ' + JSON.stringify({ bounds, boxes }));
+      }
       notify("Error invoking remote method 'settings:deleteModule': Error: An application must keep at least one module.", 'error');
       notify('Unexpected failure in settings:deleteModule', 'warning');
       notify('bugs:update', 'info');
@@ -40,6 +49,10 @@ export async function verifyToasts() {
       notify('sync-status', 'warning');
       notify(JSON.stringify({ userMessage: 'backup:restore', rawDetails: 'private' }), 'error');
     });
+    const stack = host.querySelector<HTMLElement>('.toast-stack')!;
+    if (stack.getBoundingClientRect().top < innerHeight / 2 - 1 || getComputedStyle(stack).overflowY !== 'auto') {
+      throw new Error('Long notification queues must scroll clear of header actions');
+    }
     if (host.textContent?.includes('Error invoking remote method') ||
         /settings:deleteModule|bugs:update|get-ai-config|sync-status|backup:restore|private/.test(host.textContent ?? '') ||
         !host.textContent?.includes('Add another before deleting this one.')) throw new Error('Unsafe notification text');
