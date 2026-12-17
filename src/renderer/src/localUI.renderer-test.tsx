@@ -620,6 +620,12 @@ export async function verifyLocalUI() {
     }
     await open('/settings/ai', '.ai-processing-panel');
     verifySection('AI Processing', '/settings/ai');
+    for (const selector of ['label[for=ai-api-key-input]', 'label[for=ai-system-prompt]', '.ai-processing-grid label']) {
+      const label = getComputedStyle(host.querySelector(selector)!);
+      if (label.color !== 'rgb(15, 23, 42)' || label.fontWeight !== '500') throw new Error('Low-contrast label ' + selector);
+    }
+    const helper = getComputedStyle(host.querySelector('.ai-api-key-helper')!);
+    if (helper.color !== 'rgb(100, 116, 139)' || helper.fontWeight !== '400') throw new Error('Unexpected API key hint style');
     await verifyEditorReset('.ai-system-prompt-field', 'Custom prompt');
     await open('/settings/output', '.jira-workspace-panel');
     verifySection('Reports & Export', '/settings/reports-export');

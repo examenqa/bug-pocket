@@ -116,8 +116,9 @@ export async function verifyConfirmationFocus(target: AiTriageTarget, screenshot
       border > 0 && Math.abs(border - 1) * devicePixelRatio < 1 && thumbStyle.objectFit === 'contain',
       label + ' option gap, alignment and thumbnail border');
     check(Math.abs((box.top + box.bottom - text.top - text.bottom) / 2) <= 4, label + ' checkbox and label are vertically centred');
-    check(getComputedStyle(caption).fontWeight === '400' && row.contains(hint) && hint.getBoundingClientRect().top >= text.bottom,
-      label + ' regular weight caption and timing inside the row');
+    check(getComputedStyle(caption).fontWeight === '500' && getComputedStyle(hint).fontWeight === '400' &&
+          getComputedStyle(caption).color !== getComputedStyle(hint).color && row.contains(hint) && hint.getBoundingClientRect().top >= text.bottom,
+      label + ' distinguishes the checkbox label from its timing hint');
     check(dialog.clientHeight >= dialog.scrollHeight && document.documentElement.scrollHeight === pageHeight, label + ' opens without new scrolling');
     const models = dialog.querySelector('.ai-send-destination p:nth-child(2)')!;
     const modelRange = document.createRange();

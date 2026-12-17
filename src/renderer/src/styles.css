@@ -19,6 +19,8 @@
   --border-light: #E2E8F0;
   --text-main: #0F172A;
   --text-muted: #64748B;
+  --label-color: var(--text-main);
+  --helper-color: var(--text-muted);
   --radius-sm: 4px;
   --radius-md: 6px;
   --annotation-red: #e53935;
@@ -105,7 +107,8 @@ button, input, select, textarea {
   font: inherit;
 }
 
-button, .quick-label-row, .ai-prompt-label-row {
+.ai-prompt-label-row {
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -114,9 +117,9 @@ input, select, option, textarea, .report-preview, .report-preview-markdown, pre,
 }
 
 input::placeholder, textarea::placeholder {
-  color: var(--muted);
-  font-weight: var(--weight-body);
   opacity: 1;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 input:where(:not([type="checkbox"])),
@@ -570,12 +573,12 @@ label:has(input[type="checkbox"]:disabled), input[type="checkbox"]:disabled + sp
 
 .pill-dropdown > span {
   width: 100%;
-  color: var(--muted);
   font-size: 10px;
-  font-weight: var(--weight-label);
   letter-spacing: 0;
   line-height: 1;
   text-align: center;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .state-pill {
@@ -711,10 +714,10 @@ label:has(input[type="checkbox"]:disabled), input[type="checkbox"]:disabled + sp
 }
 
 .dashboard-action-shortcut {
-  color: rgba(101, 117, 140, 0.72);
   font-size: 11px;
-  font-weight: var(--weight-body);
   line-height: 1;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .read-only-badge,
@@ -760,8 +763,9 @@ h2 {
 
 .page-header p,
 .muted {
-  color: var(--muted);
   margin-top: 6px;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .detail-title-preview {
@@ -934,11 +938,11 @@ h2 {
 }
 
 .issue-ticket-control > span {
-  color: var(--muted);
   font-size: 10px;
-  font-weight: var(--weight-label);
   line-height: 1;
   text-align: center;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .open-ticket-button {
@@ -1036,8 +1040,8 @@ label:where(:not(.list-field)),
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: var(--muted);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -1828,6 +1832,15 @@ dialog.spotlight-panel .image-size :focus-visible {
   gap: 2px;
 }
 
+/* The wrapper owns the explanation when its button cannot receive input. */
+span[title]:has(> button:disabled) {
+  cursor: not-allowed;
+}
+
+span[title] > button:disabled {
+  pointer-events: none;
+}
+
 .version-delete {
   min-height: 32px;
   width: 28px;
@@ -2253,12 +2266,15 @@ kbd {
   gap: 8px;
   font-size: 12px;
   line-height: 1.15;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .quick-window label {
   gap: 3px;
-  color: var(--brand-navy);
   text-shadow: none;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .quick-select {
@@ -2292,10 +2308,11 @@ kbd {
 }
 
 .quick-preset-section > .quick-label-row {
-  color: var(--brand-navy);
   font-size: 14px;
   line-height: 1;
   margin-bottom: -1px;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .quick-preset-slots {
@@ -2916,7 +2933,8 @@ figcaption span {
   display: block;
   margin: 8px 0;
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .ai-original p {
@@ -3173,10 +3191,11 @@ figcaption span {
 }
 
 .settings-helper {
-  color: var(--muted);
   font-size: 12px;
   line-height: 1.4;
   margin: 0;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .capture-preferences-panel {
@@ -3205,8 +3224,9 @@ figcaption span {
 }
 
 .capture-preference-toggle small {
-  color: var(--muted);
   font-size: 12px;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .ai-options-panel {
@@ -3222,11 +3242,13 @@ figcaption span {
   border: 1px solid rgba(184, 214, 246, 0.86);
   border-radius: 8px;
   background: rgba(248, 252, 255, 0.82);
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .ai-model-field span {
-  color: var(--pocket-blue-dark);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -3285,9 +3307,9 @@ figcaption span {
 }
 
 .backup-location-title {
-  color: var(--ink);
   font-size: 12px;
-  font-weight: var(--weight-heading);
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .backup-location-row {
@@ -3355,9 +3377,10 @@ figcaption span {
 
 .backup-restore-dialog p {
   margin: 0;
-  color: var(--muted);
   font-size: 13px;
   line-height: 1.45;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .backup-restore-spinner {
@@ -3412,13 +3435,15 @@ figcaption span {
 }
 
 .shortcut-copy strong {
-  color: var(--ink);
   font-size: 13px;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .shortcut-copy span {
-  color: var(--muted);
   font-size: 12px;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .shortcut-warning {
@@ -3471,8 +3496,8 @@ figcaption span {
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  color: var(--muted);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -3514,6 +3539,8 @@ figcaption span {
 .preset-row span {
   white-space: normal;
   overflow-wrap: anywhere;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .preset-row span {
@@ -3606,8 +3633,8 @@ figcaption span {
 }
 
 .option-code-field span {
-  color: var(--pocket-blue-dark);
   font-size: 11px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -3662,9 +3689,9 @@ figcaption span {
 }
 
 .settings-option-header em {
-  color: var(--muted);
   font-size: 11px;
   font-style: normal;
+  color: var(--helper-color);
   font-weight: var(--weight-body);
 }
 
@@ -3815,8 +3842,8 @@ figcaption span {
 }
 
 .context-description-field span {
-  color: var(--pocket-blue-dark);
   font-size: 11px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -3839,8 +3866,8 @@ figcaption span {
   justify-content: center;
   gap: 5px;
   min-width: 0;
-  color: var(--muted);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -3902,7 +3929,7 @@ figcaption span {
 
 .settings-save-note {
   margin: 0;
-  color: var(--pocket-green-dark);
+  color: var(--bug-green-dark);
   font-size: 12px;
   font-weight: var(--weight-body);
 }
@@ -4323,8 +4350,8 @@ html:has(.snip-overlay) {
 
 .settings-section-heading p {
   margin: 4px 0 0;
-  color: var(--muted);
   font-size: 12px;
+  color: var(--helper-color);
   font-weight: var(--weight-body);
 }
 
@@ -4402,10 +4429,10 @@ html:has(.snip-overlay) {
 .sync-credential-grid label {
   display: grid;
   gap: 6px;
-  color: var(--pocket-blue-dark);
   font-size: 12px;
-  font-weight: var(--weight-label);
   min-width: 0;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .sync-setup-guide-button {
@@ -4603,16 +4630,17 @@ html:has(.snip-overlay) {
 }
 
 .settings-compact-toggle label {
-  color: var(--ink);
   font-size: 13px;
-  font-weight: var(--weight-label);
   line-height: 1.25;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .settings-compact-toggle small {
-  color: var(--muted);
   font-size: 12px;
   line-height: 1.35;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .capture-preferences-panel {
@@ -4762,8 +4790,8 @@ html:has(.snip-overlay) {
 .sync-auth-fields label {
   display: grid;
   gap: 6px;
-  color: var(--pocket-blue-dark);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -4816,8 +4844,8 @@ html:has(.snip-overlay) {
   display: grid;
   gap: 6px;
   min-width: 0;
-  color: var(--pocket-blue-dark);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -4992,10 +5020,10 @@ html:has(.snip-overlay) {
 }
 
 .sync-field-label {
-  color: var(--text-muted);
   font-size: 11px;
-  font-weight: var(--weight-label);
   text-transform: uppercase;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .sync-workspace-name-row,
@@ -5037,8 +5065,8 @@ html:has(.snip-overlay) {
   flex: 1 1 auto;
   gap: 6px;
   min-width: 0;
-  color: var(--pocket-blue-dark);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -5313,8 +5341,9 @@ dialog[aria-modal="true"] :focus-visible {
 
 .support-modal p {
   margin: 0;
-  color: var(--muted);
   font-size: 13px;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .support-modal .support-callout {
@@ -5339,7 +5368,7 @@ dialog[aria-modal="true"] :focus-visible {
 .support-modal label {
   display: grid;
   gap: 5px;
-  color: var(--ink);
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -5348,8 +5377,8 @@ dialog[aria-modal="true"] :focus-visible {
 }
 
 .support-modal label em {
-  color: var(--muted);
   font-style: normal;
+  color: var(--helper-color);
   font-weight: var(--weight-body);
 }
 
@@ -5399,12 +5428,13 @@ dialog[aria-modal="true"] :focus-visible {
   width: 100%;
   gap: 12px;
   padding: 10px 12px;
-  font-weight: var(--weight-body);
   text-align: left;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
   cursor: pointer;
+  color: var(--label-color);
+  font-weight: var(--weight-label);
 }
 
 .ai-screenshot-copy {
@@ -5425,13 +5455,15 @@ dialog[aria-modal="true"] :focus-visible {
 
 .ai-screenshot-name {
   display: block;
-  color: var(--muted);
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .ai-screenshot-row .ai-screenshot-hint {
   margin-left: 32px;
-  color: var(--muted);
   line-height: 1.4;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .ai-screenshot-row input {
@@ -5540,12 +5572,12 @@ dialog[aria-modal="true"] :focus-visible {
 .ai-api-key-helper {
   flex: 0 1 auto;
   margin: 0;
-  color: var(--text-muted);
   font-size: 12px;
-  font-weight: var(--weight-body);
   text-align: right;
   white-space: nowrap;
   pointer-events: none;
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .ai-api-key-helper button {
@@ -5608,8 +5640,8 @@ dialog[aria-modal="true"] :focus-visible {
 .ai-prompt-field {
   display: grid;
   gap: 6px;
-  color: var(--pocket-blue-dark);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
@@ -5738,7 +5770,8 @@ dialog[aria-modal="true"] :focus-visible {
 
 .confirm-dialog .confirm-hint {
   margin-top: 8px;
-  color: var(--muted);
+  color: var(--helper-color);
+  font-weight: var(--weight-body);
 }
 
 .confirm-actions {
@@ -5753,8 +5786,8 @@ dialog[aria-modal="true"] :focus-visible {
   display: grid;
   gap: 6px;
   margin-top: 14px;
-  color: var(--ink);
   font-size: 12px;
+  color: var(--label-color);
   font-weight: var(--weight-label);
 }
 
