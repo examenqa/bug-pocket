@@ -172,6 +172,13 @@ function prepareStoreNotices({
   }
   // Remove only Electron's top-level staged copy, after all notice inputs passed.
   if (bundledCompiler) fs.unlinkSync(bundledCompiler);
+  // A custom electronDist ZIP retains Electron's sample application.
+  const sample = path.join(resources, 'default_app.asar');
+  const sampleStat = fs.lstatSync(sample, { throwIfNoEntry: false });
+  if (sampleStat) {
+    if (!sampleStat.isFile()) fail('INVALID_PATH', 'Expected a regular default_app.asar');
+    fs.unlinkSync(sample);
+  }
   return inventory;
 }
 

@@ -273,6 +273,7 @@ test('Store afterPack excludes D3DCompiler, keeps DXCompiler and uses the AppX i
   const f = fixture(t);
   const compiler = 'd3dcompiler_47.dll';
   write(f.appOutDir, compiler, 'staged Microsoft compiler');
+  write(f.appOutDir, 'resources/default_app.asar', 'Electron sample');
   write(f.root, 'node_modules/electron/dist/' + compiler, 'original Electron distribution');
   const context = {
     appOutDir: f.appOutDir, electronPlatformName: f.release.platform, arch: 1,
@@ -294,6 +295,8 @@ test('Store afterPack excludes D3DCompiler, keeps DXCompiler and uses the AppX i
   const inventory = await storeNoticeHook(context);
   assert.deepEqual(inventory.runtime.ffmpegSource.release, f.release);
   assert.equal(fs.existsSync(path.join(f.appOutDir, compiler)), false);
+  assert.equal(fs.existsSync(path.join(f.appOutDir, 'resources/default_app.asar')), false);
+  assert.deepEqual(fs.readFileSync(path.join(f.appOutDir, 'resources/app.asar')), f.existing['resources/app.asar']);
   assert.equal(fs.readFileSync(path.join(f.root, 'node_modules/electron/dist', compiler), 'utf8'), 'original Electron distribution');
   assert.deepEqual(fs.readFileSync(path.join(f.appOutDir, 'dxcompiler.dll')), f.existing['dxcompiler.dll']);
   assert.deepEqual(fs.readFileSync(output(f, 'electron/LICENSES.chromium.html')), f.chromium);
