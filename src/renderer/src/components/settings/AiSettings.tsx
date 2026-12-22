@@ -330,11 +330,10 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
             <label htmlFor="ai-api-key-input">API key {hasApiKey && <em>✓ Key saved</em>}</label>
             {provider === 'Gemini' && (
               <span className="settings-helper ai-api-key-helper">
-                Get a free API key from{' '}
-                <button type="button" onClick={() => void window.bugPocket.openExternalUrl('https://aistudio.google.com/app/apikey')}>
-                  Google AI Studio
-                </button>
-                .
+                <a href="https://aistudio.google.com/app/apikey" onClick={event => {
+                  event.preventDefault();
+                  void window.bugPocket.openExternalUrl(event.currentTarget.href);
+                }}>Get an API key from Google AI Studio.</a>
               </span>
             )}
           </div>
@@ -354,7 +353,7 @@ export function AiSettings({ mutationReady, refresh }: AiSettingsProps) {
           </div>
         </div>
 
-        <div className="settings-warning ai-privacy-warning">⚠️ Privacy Notice: If you are using a Free Tier Gemini key, Google's Terms of Service allow them to log and review your inputs (including screenshots and bug text) for model training. Do not use a Free Tier key for confidential, proprietary, or unreleased company data.</div>
+        <div className="settings-warning ai-privacy-warning"><span aria-hidden="true">⚠️</span> Free and paid Gemini keys both work. On the free tier, Google's terms allow it to log and review your inputs, including screenshots and bug text, to improve its models. For confidential, proprietary or unreleased work, use a paid key.</div>
 
         <div className="ai-prompt-field ai-system-prompt-field">
           <span className="ai-prompt-label-row">

@@ -180,7 +180,7 @@ button:is(.danger, .danger-soft) {
 }
 
 button:is(.ghost, .text-button, .clear-filters, .quick-cancel-hint, .toast-close, .toast-action),
-:where(.sidebar, .support-popover, .pill-dropdown-menu, .ai-api-key-helper) button,
+:where(.sidebar, .support-popover, .pill-dropdown-menu) button,
 button:is(.quick-option, .settings-option-header, .quick-combo-toggle) {
   --button-bg: transparent;
   --button-color: var(--brand-navy);
@@ -188,7 +188,7 @@ button:is(.quick-option, .settings-option-header, .quick-combo-toggle) {
   --button-shadow: none;
 }
 
-button:is(.ghost, .text-button, .clear-filters, .quick-cancel-hint), .ai-api-key-helper button {
+button:is(.ghost, .text-button, .clear-filters, .quick-cancel-hint) {
   --button-hover: transparent;
   --button-pressed: transparent;
 }
@@ -5598,26 +5598,15 @@ dialog[aria-modal="true"] :focus-visible {
   font-weight: var(--weight-body);
 }
 
-.ai-api-key-helper button {
-  display: inline;
-  width: auto;
-  min-width: 0;
-  min-height: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+.ai-api-key-helper a {
   color: #475569;
-  padding: 0;
   text-decoration: underline;
   text-underline-offset: 2px;
   font-weight: var(--weight-label);
   pointer-events: auto;
 }
 
-.ai-api-key-helper button:enabled:hover {
-  background: var(--button-hover);
-  box-shadow: none;
+.ai-api-key-helper a:hover {
   color: #1d4ed8;
 }
 

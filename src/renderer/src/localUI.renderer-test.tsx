@@ -657,6 +657,12 @@ export async function verifyLocalUI() {
       const label = getComputedStyle(host.querySelector(selector)!);
       if (label.color !== 'rgb(15, 23, 42)' || label.fontWeight !== '500') throw new Error('Low-contrast label ' + selector);
     }
+    const keyLink = host.querySelector<HTMLAnchorElement>('.ai-api-key-helper a');
+    if (keyLink?.textContent !== 'Get an API key from Google AI Studio.' ||
+        keyLink.href !== 'https://aistudio.google.com/app/apikey' ||
+        !host.querySelector('.settings-warning.ai-privacy-warning')?.textContent?.includes('Free and paid Gemini keys both work.')) {
+      throw new Error('Gemini setup must explain both tiers and link to AI Studio');
+    }
     const helper = getComputedStyle(host.querySelector('.ai-api-key-helper')!);
     if (helper.color !== 'rgb(100, 116, 139)' || helper.fontWeight !== '400') throw new Error('Unexpected API key hint style');
     await verifyEditorReset('.ai-system-prompt-field', 'Custom prompt');

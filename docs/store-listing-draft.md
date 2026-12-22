@@ -47,6 +47,8 @@ Local capture works without a cloud account or internet connection. Create and r
 
 Optional AI assistance can help draft report fields from text. It includes the screenshot shown in the dialog only if you select it. Bring your own provider key and compatible endpoint, or use your own local Ollama server and model. AI suggestions need your review. Provider access and account requirements depend on the service you choose.
 
+Free and paid Gemini keys both work. On the free tier, Google's terms allow it to log and review your inputs, including screenshots and bug text, to improve its models. For confidential, proprietary or unreleased work, use a paid key.
+
 For optional Cloud Sync, connect your own Supabase project. Configured authentication, workspace sync, attachment transfers and keep-alive requests can run in the background. AI requests to remote providers and configured cloud features transmit relevant data; local capture does not mean every feature stays on the device. Optional AI/cloud-provider charges are separate from Bug Pocket's free application price.
 
 To report a problem, request a feature or flag inappropriate AI output, review a text-only draft and choose Send. Bug Pocket sends the category, message, optional reply email and the Bug Pocket and Windows versions to Examen QA.
