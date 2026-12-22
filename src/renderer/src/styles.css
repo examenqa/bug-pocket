@@ -4096,21 +4096,39 @@ body:has(.quick-actions) .toast-stack {
   max-width: 100%;
   pointer-events: auto;
   overflow-wrap: anywhere;
-  border: 1px solid currentColor;
+  overflow: hidden;
   border-radius: 8px;
-  background: #16613e;
+  background: #1e3a5f;
   color: white;
-  box-shadow: 0 6px 18px rgb(6 27 66 / 26%);
+  box-shadow: 0 5px 16px rgb(6 27 66 / 20%);
   padding: 13px 46px 13px 44px;
   font-weight: var(--weight-body);
   line-height: 1.35;
 }
 
-.toast.info { background: #194b87; }
-.toast.warning { background: #884708; }
-.toast.error { background: #a12424; }
+.toast.success { --toast-accent: #72e6a7; }
+.toast.info { --toast-accent: #88ccff; }
+.toast.warning { --toast-accent: #ffd166; }
+.toast.error { --toast-accent: #ff9999; }
+
+.toast-countdown {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--toast-accent);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast-countdown { animation: toast-countdown linear forwards; }
+}
+
+@keyframes toast-countdown {
+  to { transform: scaleX(0); }
+}
 
 .toast-icon {
+  color: var(--toast-accent);
   position: absolute;
   top: 13px;
   left: 14px;

@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CircleCheck, CircleX, Info, TriangleAlert, X } from 'lucide-react';
 import type { ToastVariant } from '../../../../shared/types';
 
+const durations = { success: 4000, info: 5000, warning: 7000, error: 10000 };
 const toastIcons = { success: CircleCheck, info: Info, warning: TriangleAlert, error: CircleX };
 
 export interface ToastAction {
@@ -25,8 +26,10 @@ export function ToastBanner({ id, hidden, message, variant, action, onClose }: T
   const text = safeNotice(message);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const words = text.match(/\S+/g)?.length ?? 0;
-  const remaining = useRef(Math.min(10000, 5000 + Math.round(words * 1000 / 15)));
+  // Action notifications retain the full previous reading-time allowance.
+  const duration = action ? 10000 : durations[variant];
+  const remaining = useRef(duration);
+  const paused = hovered || focused;
 
   useEffect(() => {
     if (!action) return;
@@ -39,14 +42,14 @@ export function ToastBanner({ id, hidden, message, variant, action, onClose }: T
   // Every notification has its own keyed lifetime. Pause only for the time
   // spent interacting, even if pointer and keyboard focus overlap.
   useEffect(() => {
-    if (variant === 'error' || variant === 'warning' || hovered || focused) return;
+    if (paused) return;
     const started = performance.now();
     const timer = window.setTimeout(() => onClose(id), remaining.current);
     return () => {
       window.clearTimeout(timer);
       remaining.current = Math.max(0, remaining.current - (performance.now() - started));
     };
-  }, [id, variant, hovered, focused, onClose]);
+  }, [id, paused, onClose]);
 
   return (
     <div
@@ -68,7 +71,10 @@ export function ToastBanner({ id, hidden, message, variant, action, onClose }: T
         if (!action.signal.aborted) action.run();
         onClose(id);
       }}>{action.label}</button>}
-
+      <span className="toast-countdown" aria-hidden="true" style={{
+        animationDuration: duration + 'ms',
+        animationPlayState: paused ? 'paused' : 'running'
+      }} />
     </div>
   );
 }

@@ -475,9 +475,9 @@ export async function verifyLocalUI() {
         throw new Error('Review ' + action + ' must keep the draft and previous attachments');
       }
     }
-    if (!host.querySelector('.toast.warning') || host.querySelector('.toast-action')) throw new Error('Discard needs warning feedback without Undo');
+    if (!host.querySelector('.toast.info') || host.querySelector('.toast-action')) throw new Error('Discard needs info feedback without Undo');
     const footerTop = host.querySelector('.quick-attachment-status')!.getBoundingClientRect().top;
-    if ([...host.querySelectorAll('.toast.warning')].some(toast => toast.getBoundingClientRect().bottom > footerTop)) {
+    if ([...host.querySelectorAll('.toast.info')].some(toast => toast.getBoundingClientRect().bottom > footerTop)) {
       throw new Error('Discard feedback must leave Quick Capture attachments and actions accessible');
     }
     if (reviewsDiscarded !== 2) throw new Error('Expected one discard per review');

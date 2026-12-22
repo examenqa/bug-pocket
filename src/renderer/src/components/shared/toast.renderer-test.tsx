@@ -28,9 +28,12 @@ export async function verifyToasts() {
     });
     await act(async () => {
       const banners = [...host.querySelectorAll('.toast')];
-      if (banners.length !== 4 || banners.some(b => !b.querySelector('.toast-icon')) ||
-          new Set(banners.map(b => getComputedStyle(b).backgroundColor)).size !== 4) {
-        throw new Error('All four notifications need an icon and distinct surfaces');
+      if (banners.length !== 4 || banners.some(b =>
+          !b.querySelector('.toast-icon') || !b.querySelector('.toast-countdown') ||
+          getComputedStyle(b).backgroundColor !== 'rgb(30, 58, 95)' ||
+          getComputedStyle(b.querySelector('.toast-icon')!).color !== getComputedStyle(b.querySelector('.toast-countdown')!).backgroundColor) ||
+          new Set(banners.map(b => getComputedStyle(b.querySelector('.toast-icon')!).color)).size !== 4) {
+        throw new Error('Expected navy notifications with distinct matching icons and bars');
       }
       const boxes = (['success', 'info', 'warning', 'error'] as const).map(kind => toast(kind)!.getBoundingClientRect());
       const last = boxes[boxes.length - 1];
@@ -59,19 +62,14 @@ export async function verifyToasts() {
     for (const button of host.querySelectorAll<HTMLButtonElement>('.toast-close')) {
       if (button.parentElement?.textContent?.match(/^(Something went wrong|An application needs)/)) await act(async () => button.click());
     }
-    await clock.advance(5000);
-    expect('success');
-    expect('info');
-    await clock.advance(999);
-    expect('success', false);
-    expect('info');
-    await clock.advance(1);
-    expect('info', false);
-    await act(async () => notify('word '.repeat(100), 'success'));
-    await clock.advance(9999);
-    expect('success');
-    await clock.advance(1);
-    expect('success', false);
+    let elapsed = 0;
+    for (const [kind, duration] of [['success', 4000], ['info', 5000], ['warning', 7000], ['error', 10000]] as const) {
+      await clock.advance(duration - elapsed - 1);
+      expect(kind);
+      await clock.advance(1);
+      expect(kind, false);
+      elapsed = duration;
+    }
     await act(async () => notify('message '.repeat(15), 'info'));
     const info = toast('info')!;
     const close = info.querySelector('button')!;
@@ -84,11 +82,11 @@ export async function verifyToasts() {
     await clock.advance(12000);
     expect('info');
     await act(async () => close.blur());
-    await clock.advance(3599);
+    await clock.advance(2599);
     expect('info');
     await clock.advance(1);
     expect('info', false);
-    await clock.advance(60000);
+    await act(async () => { notify('Check settings', 'warning'); notify('Enter a module name.', 'error'); });
     for (const kind of ['warning', 'error'] as const) {
       expect(kind);
       await act(async () => toast(kind)!.querySelector('button')!.click());

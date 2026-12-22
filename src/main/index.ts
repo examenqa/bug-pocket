@@ -1215,7 +1215,7 @@ function registerIpc(): void {
     assertAppAcceptingMutations();
     discardQuickCaptures();
     quickWindow?.hide();
-    mainWindow?.webContents.send('app:toast', 'Quick Capture draft discarded.', 'warning');
+    mainWindow?.webContents.send('app:toast', 'Quick Capture draft discarded.', 'info');
   });
   secureIpc.handle('window:expandQuickCaptureForReview', () => resizeQuickCaptureForReview());
   secureIpc.handle('window:restoreQuickCaptureCompact', () => restoreQuickCaptureCompactSize());

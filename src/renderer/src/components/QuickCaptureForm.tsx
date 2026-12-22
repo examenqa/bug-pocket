@@ -165,7 +165,7 @@ export function QuickCaptureForm({
   };
 
   const showUnassignedPresetNotice = (index: number): void => {
-    showToast(`No preset assigned to ${quickPanelShortcuts.presets[index]}. Click the slot to configure one.`, 'warning');
+    showToast(`No preset assigned to ${quickPanelShortcuts.presets[index]}. Click the slot to configure one.`, 'info');
   };
 
   const save = async (): Promise<void> => {
@@ -196,7 +196,7 @@ export function QuickCaptureForm({
     try {
       if (scope === 'review') {
         await window.bugPocket.discardPendingQuickScreenshot();
-        showToast('Screenshot discarded', 'warning');
+        showToast('Screenshot discarded', 'info');
       } else {
         await onCancel();
         setNote('');
