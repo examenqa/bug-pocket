@@ -243,7 +243,7 @@ export function OptionManager<TId extends TaxonomyId>({
                           />
                         </label>
                       )}
-                      <button className="icon-button primary" title="Save option" onClick={() => run(async () => saveEditedItem(item))}><Check size={15} /></button>
+                      <button className="icon-button" title="Save option" onClick={() => run(async () => saveEditedItem(item))}><Check size={15} /></button>
                       <button className="icon-button" title="Cancel edit" onClick={() => setEditingId(null)}><X size={15} /></button>
                     </div>
                     {item.contextDescription !== undefined && (
@@ -269,7 +269,7 @@ export function OptionManager<TId extends TaxonomyId>({
                         ))}
                       </select>
                     </label>
-                    <ConfirmButton className="icon-button primary" title="Confirm merge"
+                    <ConfirmButton className="icon-button" title="Confirm merge"
                       question={`Merge '${item.label}' into '${items.find(option => option.id === mergeTargetId)?.label}'?`}
                       details="References will move to the selected value and the original will be removed."
                       confirmLabel="Merge" success="Options merged"

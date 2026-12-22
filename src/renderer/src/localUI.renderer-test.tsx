@@ -500,6 +500,11 @@ export async function verifyLocalUI() {
     const moduleButtons = host.querySelectorAll<HTMLButtonElement>('.module-option-row .danger');
     if (!moduleButtons[0]?.disabled || moduleButtons[0].title !== 'An application needs at least one module. Add another before deleting this one.' ||
         !moduleButtons[1]?.disabled || moduleButtons[2]?.disabled) throw new Error('Only the last assigned module must be protected and explain why');
+    const disabledStyle = getComputedStyle(moduleButtons[0]);
+    if (disabledStyle.cursor !== 'not-allowed' || disabledStyle.boxShadow !== 'none' ||
+        disabledStyle.backgroundImage !== 'none' || disabledStyle.backgroundColor !== 'rgb(229, 231, 235)') {
+      throw new Error('Disabled actions must use the flat grey variant');
+    }
     await act(async () => moduleButtons[0].click());
     if (document.querySelector('dialog:modal')) throw new Error('Disabled delete opened a dialog');
     settings.modules.push({ ...settings.modules[0], id: 13, name: 'Orders' });
@@ -524,7 +529,17 @@ export async function verifyLocalUI() {
     if (rowButtons.length !== 2 || rowButtons[0].getBoundingClientRect().top !== rowButtons[1].getBoundingClientRect().top) {
       throw new Error('List actions must stay on the same line');
     }
+    const [editStyle, removeStyle] = rowButtons.map(button => getComputedStyle(button));
+    if (editStyle.borderWidth !== '0px' || removeStyle.borderWidth !== '0px' ||
+        editStyle.backgroundColor !== 'rgb(230, 237, 246)' || removeStyle.backgroundColor !== 'rgb(252, 232, 231)') {
+      throw new Error('Edit and remove must use borderless tonal actions');
+    }
     await click('[title="Edit option"]', '.option-edit-input');
+    const primary = getComputedStyle(host.querySelector('.context-save-button')!);
+    if (primary.backgroundColor !== 'rgb(30, 58, 95)' || primary.color !== 'rgb(255, 255, 255)' ||
+        !primary.backgroundImage.includes('linear-gradient') || !primary.boxShadow.includes('inset')) {
+      throw new Error('Save Context must use the shared navy primary treatment');
+    }
     const editName = host.querySelector<HTMLInputElement>('.option-edit-input')!;
     if (!editName.labels?.[0].textContent?.includes('Application name *')) throw new Error('Application name needs a visible label');
     await click('.context-save-button', '.toast.success');

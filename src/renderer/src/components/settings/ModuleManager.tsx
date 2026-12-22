@@ -124,7 +124,7 @@ export function ModuleManager({
                 }}
               />
             </label>
-            <button className="icon-button primary" title="Save module" onClick={() => run(async () => saveModule(module, applicationId))}><Check size={15} /></button>
+            <button className="icon-button" title="Save module" onClick={() => run(async () => saveModule(module, applicationId))}><Check size={15} /></button>
             <button className="icon-button" title="Cancel edit" onClick={() => setEditingId(null)}><X size={15} /></button>
           </div>
           <label className="context-description-field">

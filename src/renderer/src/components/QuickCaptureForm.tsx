@@ -409,7 +409,7 @@ export function QuickCaptureForm({
           )}
           <div className="quick-actions">
             <div className="quick-action-item">
-              <button className="screenshot-button" ref={screenshotButtonRef} disabled={workspaceReadOnly} title={workspaceReadOnly ? 'Read-only access' : 'Take screenshot (Alt+S)'} onClick={takeScreenshot}><Camera size={16} /> Screenshot</button>
+              <button className="screenshot-button primary" ref={screenshotButtonRef} disabled={workspaceReadOnly} title={workspaceReadOnly ? 'Read-only access' : 'Take screenshot (Alt+S)'} onClick={takeScreenshot}><Camera size={16} /> Screenshot</button>
               <span className="button-shortcut"><kbd>{quickPanelShortcuts.screenshot}</kbd></span>
             </div>
             <div className="quick-action-item">
