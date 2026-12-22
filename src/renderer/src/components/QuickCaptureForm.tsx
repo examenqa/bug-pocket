@@ -334,6 +334,7 @@ export function QuickCaptureForm({
                   {preset ? (
                     <button
                       className={selectedPresetId === preset.id ? 'quick-preset-slot active' : 'quick-preset-slot'}
+                      aria-pressed={selectedPresetId === preset.id}
                       title={`Apply ${preset.name} (${quickPanelShortcuts.presets[index]})`}
                       type="button"
                       onClick={() => applyPreset(preset)}
@@ -342,7 +343,7 @@ export function QuickCaptureForm({
                     </button>
                   ) : (
                     <button
-                      className="quick-preset-slot"
+                      className="quick-preset-slot unassigned"
                       title="Configure Quick Capture presets"
                       type="button"
                       onClick={openPresetSettings}

@@ -449,6 +449,15 @@ export async function verifyLocalUI() {
     await open('/capture', '.quick-window textarea');
     const note = host.querySelector('textarea')!;
     const slots = [...host.querySelectorAll('.quick-preset-slot')];
+    for (const slot of slots) {
+      const style = getComputedStyle(slot);
+      if (slot.matches('.unassigned') && (style.borderStyle !== 'dashed' || slot.matches(':disabled'))) {
+        throw new Error('Unassigned presets must look configurable');
+      }
+      if (slot.matches('[aria-pressed="false"]') && style.backgroundColor !== 'rgb(217, 230, 247)') {
+        throw new Error('Assigned presets must use the blue secondary variant');
+      }
+    }
     if (slots.length !== 3 || slots.some(slot => slot.getBoundingClientRect().height > 40) ||
         note.getBoundingClientRect().bottom > host.querySelector('.quick-actions')!.getBoundingClientRect().top) {
       throw new Error('Quick Capture presets must stay compact and leave the note clear of actions');
@@ -536,7 +545,7 @@ export async function verifyLocalUI() {
     }
     const [editStyle, removeStyle] = rowButtons.map(button => getComputedStyle(button));
     if (editStyle.borderWidth !== '0px' || removeStyle.borderWidth !== '0px' ||
-        editStyle.backgroundColor !== 'rgb(230, 237, 246)' || removeStyle.backgroundColor !== 'rgb(252, 232, 231)') {
+        editStyle.backgroundColor !== 'rgb(217, 230, 247)' || removeStyle.backgroundColor !== 'rgb(252, 232, 231)') {
       throw new Error('Edit and remove must use borderless tonal actions');
     }
     await click('[title="Edit option"]', '.option-edit-input');

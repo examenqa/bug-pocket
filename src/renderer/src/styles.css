@@ -135,10 +135,10 @@ textarea {
 /* Secondary is the default. Variants change the palette, while individual
    controls own only layout and persistent selection states. */
 button, .support-file-button {
-  --button-bg: #e6edf6;
+  --button-bg: #d9e6f7;
   --button-color: #1e3a5f;
-  --button-hover: #d6e3f2;
-  --button-pressed: #c4d6eb;
+  --button-hover: #c4daf5;
+  --button-pressed: #accbf0;
   --button-shadow: 0 1px 2px rgb(30 58 95 / 10%);
   border: 0;
   border-radius: var(--radius-md);
@@ -2312,6 +2312,12 @@ kbd {
   font-size: 12px;
   -webkit-font-smoothing: antialiased;
   text-rendering: geometricPrecision;
+}
+
+.quick-preset-slot.unassigned:enabled {
+  --button-bg: #edf5ff;
+  --button-color: #405c7c;
+  border: 1px dashed #7093bd;
 }
 
 .quick-preset-slot span {
