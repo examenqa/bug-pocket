@@ -586,7 +586,7 @@ export async function verifyLocalUI() {
     verifySection('Presets & Lists', '/settings/presets-lists');
     for (const header of host.querySelectorAll('.settings-option-header')) {
       const style = getComputedStyle(header);
-      if (style.cursor !== 'pointer' || style.userSelect !== 'none') throw new Error('Accordion lacks click affordance');
+      if (style.cursor !== 'default' || style.userSelect !== 'none') throw new Error('Accordion should use the arrow without selecting text');
     }
     const listNames = [...host.querySelectorAll('.settings-option-header strong')].map(item => item.textContent);
     if (listNames.join() !== 'Quick Capture presets,Applications,Modules,Environments,Devices,Browsers,User roles,Entry types,Severities') {

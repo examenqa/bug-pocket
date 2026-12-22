@@ -1,6 +1,8 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import type { SettingsData } from '../../../shared/types';
+import { QuickSearchSelect } from '../components/QuickSearchSelect';
+import { ToastProvider } from '../components/shared/ToastContext';
 import { App } from '../App';
 import { Dashboard } from './DashboardPage';
 import '../styles.css';
@@ -61,6 +63,10 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
     const search = container.querySelector<HTMLInputElement>('.search-field input');
     check(search?.ariaLabel === 'Search captures' && search.placeholder === 'Search note, title, or tags' &&
       !container.querySelector('.search-field')?.textContent?.trim(), 'Dashboard search needs an accessible name and a placeholder only');
+    const icon = container.querySelector('.search-field svg')!;
+    check(getComputedStyle(icon).cursor === 'default' && getComputedStyle(search).cursor === 'text', 'Search icon and typing cursors');
+    yield clickPosition(icon);
+    check(document.activeElement === search, 'Search icon must focus search');
     const tabs = [...container.querySelectorAll<HTMLButtonElement>('.state-tab')];
     check(tabs[0].ariaLabel === 'Active, 2 captures' && tabs[0].ariaPressed === 'true' &&
       tabs[0].title.includes('Drafts and Reported') && tabs[0].textContent?.startsWith('Active'),
@@ -119,6 +125,12 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
     check(opened.at(-1) === other.id, 'The stretched button must open its own report');
 
     const note = row.querySelector('.table-note')!;
+    for (const item of [note, row.querySelector('time')!]) {
+      check(getComputedStyle(item).cursor === 'text' && getComputedStyle(item).userSelect === 'text', 'Selectable report text');
+    }
+    for (const item of [row, open, severity, tabs[0]]) {
+      check(getComputedStyle(item).cursor === 'default', 'Arrow expected on ' + item.className);
+    }
     const { y } = clickPosition(note);
     const before = opened.length;
     yield { action: 'drag', x: note.getBoundingClientRect().left + 1, y };
@@ -130,8 +142,41 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
   }
 }
 
+async function* checkComboCursors(): AsyncGenerator<TestInput> {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const labels = ['Application', 'Module', 'Environment', 'User Role'];
+  window.bugPocket = { ...window.bugPocket, onToast: () => () => {} };
+  try {
+    root.render(<ToastProvider><div className="quick-window"><div className="quick-field-grid">
+      {labels.map(label => <QuickSearchSelect key={label} label={label} value={1}
+        options={[{ key: 'one', value: 1, label: 'Example' }]} onChange={() => {}} />)}
+    </div></div></ToastProvider>);
+    await waitForElement(host, '.quick-combo-toggle');
+    const inputs = host.querySelectorAll('input');
+    check(inputs.length === labels.length, 'Expected four searchable fields');
+    for (const input of inputs) {
+      const rect = input.getBoundingClientRect();
+      const point = { x: rect.right - 15, y: rect.top + rect.height / 2 };
+      yield { ...point, action: 'hover' };
+      const toggle = document.elementFromPoint(point.x, point.y);
+      check(toggle?.matches('.quick-combo-toggle') && getComputedStyle(toggle).cursor === 'default'
+        && getComputedStyle(input).cursor === 'text', 'Chevron must be a separate arrow target');
+      yield point;
+      check(document.activeElement === input && input.matches('[aria-expanded=true]') &&
+        document.querySelector('[role=listbox]'), 'Chevron opens the list and focuses typing');
+      yield point;
+      check(input.matches('[aria-expanded=false]') && !document.querySelector('[role=listbox]'), 'Chevron closes the list');
+    }
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+}
+
 async function* checkNavigation(): AsyncGenerator<TestInput> {
   yield* checkDashboard();
+  yield* checkComboCursors();
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   const subscribe = () => () => {};

@@ -154,7 +154,6 @@ button, .support-file-button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  cursor: pointer;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
@@ -207,15 +206,30 @@ button.state-pill:enabled:hover {
   outline-offset: 2px;
 }
 
+/* Windows desktop controls use the arrow. Reserve the hand for links. */
+button, select, option, summary, label, .entry-row, .chip, [role="menuitem"],
+input:is([type="checkbox"], [type="radio"], [type="file"]) {
+  cursor: default;
+}
+
+input, textarea, .support-reference span {
+  cursor: text;
+}
+
+a[href] { cursor: pointer; }
+
+:is(input, textarea, select, option):disabled, [aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
 /* Keep control text inert on click, including nested heading/count spans.
    Report descriptions and dates remain selectable for deliberate drags. */
 button, summary, [role="menuitem"], .entry-row,
-label:has(input[type="checkbox"]), input[type="checkbox"] + span > label {
-  cursor: pointer;
+label:has(input:is([type="checkbox"], [type="radio"])), input[type="checkbox"] + span > label, .chip {
   user-select: none;
 }
 
-label:has(input[type="checkbox"]:disabled), input[type="checkbox"]:disabled + span > label {
+label:has(input:is([type="checkbox"], [type="radio"]):disabled), input[type="checkbox"]:disabled + span > label {
   cursor: not-allowed;
 }
 
@@ -989,7 +1003,6 @@ h2 {
   color: #64748B;
   font-weight: var(--weight-label);
   padding: 0 0 0.5rem;
-  cursor: pointer;
   transition: color 0.2s ease;
 }
 
@@ -1062,6 +1075,7 @@ label:where(:not(.list-field)),
 }
 
 .search-field svg {
+  cursor: default;
   position: absolute;
   left: 12px;
   bottom: 10px;
@@ -1209,7 +1223,6 @@ input[type="checkbox"] {
   border: 1px solid var(--muted);
   border-radius: 3px;
   background-color: var(--surface);
-  cursor: pointer;
 }
 
 input[type="checkbox"]:checked {
@@ -1353,7 +1366,6 @@ th {
 
 .entry-row {
   position: relative;
-  cursor: pointer;
   transition: background-color 140ms ease;
 }
 
@@ -1401,7 +1413,7 @@ td span {
 
 button.entry-title {
   all: unset;
-  cursor: pointer;
+  cursor: default;
   user-select: none;
   flex: 1;
   min-width: 0;
@@ -1420,9 +1432,12 @@ button.entry-title {
 /* Native labels keep text selection and tooltip hover above the stretched
    button while forwarding a click to the same report action. */
 .entry-row label {
-  user-select: text;
   position: relative;
-  cursor: inherit;
+}
+
+.entry-row .table-note, .entry-row label:has(time) {
+  user-select: text;
+  cursor: text;
 }
 
 .dashboard-table .entry-heading .badge {
@@ -2272,7 +2287,14 @@ kbd {
   font-weight: var(--weight-label);
 }
 
+.quick-select > label.quick-label-row {
+  flex-direction: row;
+}
+
 .quick-select {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   position: relative;
   min-width: 0;
   z-index: 2;
@@ -2404,10 +2426,21 @@ kbd {
   text-shadow: none;
 }
 
-.quick-combo::after {
+.quick-combo-toggle {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  min-height: 0;
+  width: 29px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.quick-combo-toggle::after {
   content: "";
   position: absolute;
-  right: 11px;
+  right: 10px;
   top: 50%;
   width: 7px;
   height: 7px;
@@ -2733,7 +2766,6 @@ figure {
 
 .screenshot-preview-button {
   position: relative;
-  cursor: zoom-in;
   box-shadow: 0 8px 18px rgba(5, 48, 111, 0.08);
 }
 
@@ -3001,7 +3033,6 @@ figcaption span {
 .detail-narrative-panel .ai-draft-field[readonly] {
   background-color: #edf6ff;
   border-color: #a8cef6;
-  cursor: progress;
 }
 
 .ai-request-spinner {
@@ -4817,7 +4848,6 @@ body:has(.quick-actions) .toast-stack {
   background: transparent;
   color: var(--pocket-blue-dark);
   font-weight: var(--weight-label);
-  cursor: pointer;
 }
 
 .sync-auth-tabs button.active {
@@ -5295,7 +5325,6 @@ button.danger-soft {
   font-weight: var(--weight-label);
   padding: 9px 10px;
   text-align: left;
-  cursor: pointer;
   text-decoration: none;
 }
 
@@ -5489,7 +5518,6 @@ dialog[aria-modal="true"] :focus-visible {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
-  cursor: pointer;
   color: var(--label-color);
   font-weight: var(--weight-label);
 }
@@ -5748,7 +5776,6 @@ dialog[aria-modal="true"] :focus-visible {
 .ai-system-prompt-field textarea.readonly {
   background: linear-gradient(180deg, #fbfdff, #f5f9ff);
   color: #17345f;
-  cursor: default;
 }
 
 @media (min-width: 740px) and (max-height: 620px) {

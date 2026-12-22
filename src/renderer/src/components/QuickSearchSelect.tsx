@@ -1,7 +1,7 @@
 import { useToast } from './shared/ToastContext';
 import { friendlyError } from '../../../shared/userErrors';
 import { Plus } from 'lucide-react';
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CSSProperties, KeyboardEvent } from 'react';
 
@@ -25,6 +25,7 @@ interface QuickSearchSelectProps {
 export const QuickSearchSelect = forwardRef<HTMLInputElement, QuickSearchSelectProps>(
   ({ label, shortcut, value, options, onChange, onCreate }, forwardedRef) => {
     const showToast = useToast();
+    const inputId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
     const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
     const [open, setOpen] = useState(false);
@@ -143,10 +144,11 @@ export const QuickSearchSelect = forwardRef<HTMLInputElement, QuickSearchSelectP
     };
 
     return (
-      <label className={open ? 'quick-select open' : 'quick-select'}>
-        <span className="quick-label-row">{label} {shortcut ? <kbd>{shortcut}</kbd> : null}</span>
+      <div className={open ? 'quick-select open' : 'quick-select'}>
+        <label htmlFor={inputId} className="quick-label-row">{label} {shortcut ? <kbd>{shortcut}</kbd> : null}</label>
         <div className="quick-combo">
           <input
+            id={inputId}
             ref={inputRef}
             role="combobox"
             aria-expanded={open}
@@ -167,7 +169,20 @@ export const QuickSearchSelect = forwardRef<HTMLInputElement, QuickSearchSelectP
               setOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+            onBlur={() => setOpen(false)}
+          />
+          <button
+            type="button"
+            className="quick-combo-toggle"
+            aria-label={`Toggle ${label} options`}
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            tabIndex={-1}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => {
+              inputRef.current?.focus();
+              setOpen(!open);
+            }}
           />
           {open && createPortal(
             <div className="quick-options" role="listbox" style={menuStyle}>
@@ -205,7 +220,7 @@ export const QuickSearchSelect = forwardRef<HTMLInputElement, QuickSearchSelectP
           )}
         </div>
         {createError && <small className="quick-select-error" role="alert">{createError}</small>}
-      </label>
+      </div>
     );
   }
 );
