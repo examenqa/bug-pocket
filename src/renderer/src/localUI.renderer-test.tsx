@@ -448,6 +448,11 @@ export async function verifyLocalUI() {
     await verifyScreenshotGallery();
     await open('/capture', '.quick-window textarea');
     const note = host.querySelector('textarea')!;
+    const slots = [...host.querySelectorAll('.quick-preset-slot')];
+    if (slots.length !== 3 || slots.some(slot => slot.getBoundingClientRect().height > 40) ||
+        note.getBoundingClientRect().bottom > host.querySelector('.quick-actions')!.getBoundingClientRect().top) {
+      throw new Error('Quick Capture presets must stay compact and leave the note clear of actions');
+    }
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Unfinished');
       note.dispatchEvent(new Event('input', { bubbles: true }));

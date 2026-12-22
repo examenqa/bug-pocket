@@ -342,7 +342,7 @@ export function QuickCaptureForm({
                     </button>
                   ) : (
                     <button
-                      className="quick-preset-slot empty"
+                      className="quick-preset-slot"
                       title="Configure Quick Capture presets"
                       type="button"
                       onClick={openPresetSettings}
