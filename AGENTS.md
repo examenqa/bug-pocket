@@ -22,7 +22,7 @@ Non-negotiable product rules:
 
 ## Current Runtime
 
-- App version: `1.1.1`
+- App version: `1.1.2`
 - Electron: `45.6.1`
 - React: `18.3`
 - TypeScript: `5.9`

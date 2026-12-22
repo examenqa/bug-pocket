@@ -57,7 +57,7 @@ module.exports = {
   afterPack: './scripts/prepare-store-notices.cjs',
   extraMetadata: {
     ...base.extraMetadata,
-    version: '1.1.1'
+    version: '1.1.2'
   },
   directories: {
     ...base.directories,
