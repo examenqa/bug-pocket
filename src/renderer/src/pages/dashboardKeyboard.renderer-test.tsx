@@ -51,11 +51,12 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
     environments: [], entryTypes: [], severities: []
   } as unknown as SettingsData;
   window.bugPocket = {
-    listBugs: async () => [bug, other],
+    listBugs: async () => [bug, other, ...Array.from({ length: 24 }, (_, i) => ({ ...bug, id: 100 + i }))],
     getBugStatusCounts: async () => ({ total: 2, draft: 1, reported: 1, discarded: 3 }),
     onBugsChanged: () => () => {}
   } as unknown as typeof window.bugPocket;
   const container = document.body.appendChild(document.createElement('div'));
+  container.className = 'content';
   const root = createRoot(container);
   try {
     root.render(<Dashboard settings={settings} onSelect={id => opened.push(id)} />);
@@ -136,6 +137,30 @@ async function* checkDashboard(): AsyncGenerator<TestInput> {
     yield { action: 'drag', x: note.getBoundingClientRect().left + 1, y };
     check(window.getSelection()?.toString().startsWith('The cart') && opened.length === before,
       'Dragging should select description text without navigating');
+
+    const header = container.querySelector('thead')!;
+    const rows = container.querySelectorAll('tbody tr');
+    for (const width of [1180, 960]) {
+      container.style.width = (width - 228) + 'px';
+      container.style.height = width === 960 ? '580px' : '720px';
+      container.scrollTop = 0;
+      const top = container.getBoundingClientRect().top;
+      check(header.getBoundingClientRect().top > top, 'Header starts below Dashboard controls');
+      container.scrollTop = rows[8].getBoundingClientRect().top - top + 8;
+      check(Math.abs(header.getBoundingClientRect().top - top) < 1 &&
+        search.getBoundingClientRect().bottom < top, 'Only column headings should stick');
+      for (const [i, cell] of [...header.querySelectorAll('th')].entries()) {
+        const a = cell.getBoundingClientRect();
+        const b = rows[9].children[i].getBoundingClientRect();
+        check(Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1, 'Sticky columns must align');
+      }
+      const title = rows[8].querySelector<HTMLButtonElement>('button')!;
+      rows[7].querySelector<HTMLButtonElement>('button')!.focus({ preventScroll: true });
+      container.scrollTop += rows[8].getBoundingClientRect().top - top + 8;
+      yield 'Tab';
+      check(document.activeElement === title && rows[8].getBoundingClientRect().top >= header.getBoundingClientRect().bottom,
+        'Keyboard focus must reveal the entire row below the sticky header');
+    }
   } finally {
     root.unmount();
     container.remove();

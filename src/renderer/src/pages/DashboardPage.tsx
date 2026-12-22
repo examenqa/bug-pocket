@@ -158,6 +158,11 @@ export function Dashboard({ settings, onSelect }: { settings: SettingsData; onSe
                         type="button"
                         className="entry-title"
                         aria-label={`Open report ${issueKey}: ${entryDisplay.title}. Severity ${bug.severity}`}
+                        onFocus={event => {
+                          if (event.currentTarget.matches(':focus-visible')) {
+                            event.currentTarget.closest('tr')?.scrollIntoView({ block: 'nearest' });
+                          }
+                        }}
                         onClick={() => onSelect(bug.id)}
                       >
                         {entryDisplay.title}
