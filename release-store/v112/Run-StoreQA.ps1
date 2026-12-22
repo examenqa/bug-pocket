@@ -202,7 +202,7 @@ module.exports = { ...config, npmRebuild: false, files: [...files,
     $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -FriendlyName 'Bug Pocket 1.1.2 VM only' -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(14) -HashAlgorithm SHA256
     Export-Certificate -Cert $cert -FilePath "$vm\VM.cer" | Out-Null
     Run-Checked "$sdk\signtool.exe" @('sign','/fd','SHA256','/sha1',$cert.Thumbprint,'/s','My',$test)
-    Run-Checked $python @('-c','import sys,zipfile as z; a,b=map(z.ZipFile,sys.argv[1:]); sig=set(b.namelist())-set(a.namelist()); sys.exit(0 if sig=={''AppxSignature.p7x''} and set(a.namelist())<=set(b.namelist()) and all(a.read(n)==b.read(n) for n in a.namelist() if n!=''[Content_Types].xml'') else 1)',$appx,$test)
+    Run-Checked $python @("$PSScriptRoot\compare_vm_copy.py",$appx,$test)
     if ((Get-AuthenticodeSignature $test).SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'Signer mismatch' }
     Check-AppxIdentity $test
     Check-Hash $appx $unsignedHash
