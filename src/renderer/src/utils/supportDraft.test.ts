@@ -203,7 +203,7 @@ test('generic success cannot clear a draft and an ambiguous retry occurs only wh
   assert.ok(!controller.getSnapshot().result?.error?.includes('private upstream diagnostic'));
 });
 
-test('recognized recipient acknowledgement alone clears submitted content without claiming human review', async () => {
+test('accepted receipt keeps reply details only until reopening', async () => {
   const controller = createSupportDraftController('feature');
   controller.update({ message: 'Synthetic accepted content', email: 'qa@example.invalid' });
   const result = await controller.submit(async () => ({
@@ -213,6 +213,9 @@ test('recognized recipient acknowledgement alone clears submitted content withou
   }));
   assert.equal(result?.success, true);
   assert.equal(controller.getSnapshot().message, '');
-  assert.equal(controller.getSnapshot().email, '');
+  assert.equal(controller.getSnapshot().email, 'qa@example.invalid');
   assert.equal(controller.getSnapshot().result?.delivery_status, 'accepted_by_recipient');
+  controller.reopen();
+  assert.equal(controller.getSnapshot().email, '');
+  assert.equal(controller.getSnapshot().result, null);
 });

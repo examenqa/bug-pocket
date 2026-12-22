@@ -128,7 +128,8 @@ export function createSupportDraftController(initialCategory: SupportDraftMode) 
     reopen: (): void => {
       // A submission already owns its payload. Reopening must keep its lock
       // and any delivery warning while restoring the entry point's category.
-      if (snapshot.category !== initialCategory) publish({ ...snapshot, category: initialCategory });
+      if (snapshot.result?.success) publish(emptyDraft());
+      else if (snapshot.category !== initialCategory) publish({ ...snapshot, category: initialCategory });
     },
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);
@@ -146,6 +147,7 @@ export function createSupportDraftController(initialCategory: SupportDraftMode) 
     submit: async (submitter: DraftSubmitter): Promise<SupportFeedbackResult | undefined> => {
       // Synchronous state, shared by every mounted view, prevents same-tick duplicate sends.
       if (snapshot.isSubmitting) return undefined;
+      const category = snapshot.category;
       const payload = supportPayloadForDraft(snapshot);
       publish({ ...snapshot, isSubmitting: true, result: null });
       let result: SupportFeedbackResult;
@@ -155,7 +157,7 @@ export function createSupportDraftController(initialCategory: SupportDraftMode) 
         result = supportFailure('delivery_unknown', 'unknown');
       }
       if (result.success && result.delivery_status === 'accepted_by_recipient') {
-        publish({ ...emptyDraft(), result });
+        publish({ ...emptyDraft(), category, email: payload.user_email ?? '', result });
       } else {
         publish({ ...snapshot, isSubmitting: false, result });
       }

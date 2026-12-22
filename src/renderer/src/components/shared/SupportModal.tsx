@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CircleCheck } from 'lucide-react';
 import { ConfirmButton } from './ConfirmAction';
 import { ModalDialog } from './ModalDialog';
 import { submitSupportFeedback } from '../../utils/supportFeedback';
@@ -55,7 +55,7 @@ function SupportReference({ reference }: { reference: string }) {
         <button type="button" onClick={() => void copy()}>Copy</button>
       </div>
       <p>Quote this if you email us.</p>
-      {notice && <p>{notice}</p>}
+      <div role="status">{notice && <p>{notice}</p>}</div>
     </>
   );
 }
@@ -74,6 +74,14 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
   const reportRef = useRef<HTMLTextAreaElement | null>(null);
   const footer = useRef<HTMLElement>(null);
   const formId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const sent = draft.result?.success === true;
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (sent) heading.current?.focus();
+    else messageRef.current?.focus();
+  }, [open, sent]);
 
   useLayoutEffect(() => {
     if (open && draft.result) footer.current?.scrollIntoView({ block: 'nearest' });
@@ -112,6 +120,34 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
   }, [open]);
 
   if (!open) return null;
+
+  if (sent) {
+    const close = () => {
+      controller.discard();
+      onClose();
+    };
+    const sendAnother = () => {
+      setSelectedIds([]);
+      setSelectionNotice('');
+      controller.update({ message: '' });
+    };
+    return (
+      <ModalDialog className="support-modal" opener={opener} onDismiss={close} dismissOnBackdrop
+        aria-labelledby={formId + '-title'} aria-describedby={formId + '-thanks'}>
+        <h2 className="support-sent" id={formId + '-title'} ref={heading} tabIndex={-1}>
+          <CircleCheck size={22} aria-hidden="true" />Report sent
+        </h2>
+        <p id={formId + '-thanks'} role="status">
+          {draft.email ? "Thanks. We'll reply to " + draft.email + "." : "Thanks for your feedback."}
+        </p>
+        {draft.result?.report_id && <SupportReference reference={draft.result.report_id} />}
+        <footer>
+          <button type="button" onClick={sendAnother}>Send another</button>
+          <button type="button" className="primary" onClick={close}>Close</button>
+        </footer>
+      </ModalDialog>
+    );
+  }
 
   const preview = selectedSupportText(textSelections, selectedIds);
   const report = supportReportText(draft, versions ?? null);
@@ -163,7 +199,6 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
   return (
       <ModalDialog
         className="support-modal"
-        initialFocus={messageRef}
         opener={opener}
         onDismiss={closeAndKeepDraft}
         dismissOnBackdrop
@@ -241,12 +276,6 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
             event.preventDefault();
             void window.bugPocket.openExternalUrl(event.currentTarget.href);
           }}>privacy policy</a>.</p>
-        {draft.result?.success && (
-          <div role="status">
-            <p className="support-modal-success">Sent. Thanks, we'll reply by email if you left an address.</p>
-            {draft.result.report_id && <SupportReference reference={draft.result.report_id} />}
-          </div>
-        )}
         {failed && (
           <div className="support-fallback">
             <p className="support-callout" role="alert">
@@ -260,7 +289,7 @@ export function SupportModal({ mode, open, onClose, opener, textSelections = noT
         {handoff && <p className={handoff.success ? 'support-modal-success' : 'support-modal-error'}
           role={handoff.success ? 'status' : 'alert'}>{handoff.message}</p>}
         <footer ref={footer}>
-          <button type="button" onClick={closeAndKeepDraft}>{draft.result?.success ? 'Close' : 'Cancel'}</button>
+          <button type="button" onClick={closeAndKeepDraft}>Cancel</button>
           <button className="primary" type="button" disabled={inputDisabled || !canCopy || !versions}
             onClick={send}>{draft.isSubmitting ? 'Sending…' : 'Send'}</button>
         </footer>

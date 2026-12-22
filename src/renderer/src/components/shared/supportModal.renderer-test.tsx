@@ -103,16 +103,35 @@ async function run() {
   passed.push('rejection, copy and email fallback, ambiguous delivery');
 
   await click('Send');
-  check(calls.length === 4 && !message().value && !email().value, 'accepted receipt clears the draft');
-  check(dialog().textContent?.includes("Sent. Thanks, we'll reply by email if you left an address.")
+  const heading = dialog().querySelector('h2');
+  check(calls.length === 4 && !message() && !email() && heading?.textContent === 'Report sent'
+    && document.activeElement === heading, 'receipt replaces form and focuses heading');
+  check(dialog().textContent?.includes("Thanks. We'll reply to report@example.invalid.")
     && dialog().textContent?.includes('Quote this if you email us.'), 'success message and reference guidance');
   const reference = dialog().querySelector('.support-reference span')!;
   check(reference.textContent === 'Reference: BP-7K3M-Q9XD' && getComputedStyle(reference).userSelect === 'text', 'selectable reference');
   await click('Copy');
   check(copies[1] === 'BP-7K3M-Q9XD' && calls.length === 4, 'copy just the reference without resending');
+  await click('Send another');
+  check(!message().value && email().value === 'report@example.invalid' && button('Send').disabled
+    && document.activeElement === message() && !dialog().querySelector('.support-reference'), 'reset with reply address');
+  await act(async () => {
+    const select = dialog().querySelector('select')!;
+    select.value = 'feature';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await input(email(), '');
+  await input(message(), 'Another idea');
+  await click('Send');
+  check(!message() && dialog().textContent?.includes('Thanks for your feedback.'), 'anonymous receipt');
+  await click('Send another');
+  check(dialog().querySelector('select')?.value === 'feature' && !message().value, 'retain selected category');
+  await input(message(), 'Last idea');
+  await click('Send');
   await click('Close');
   versionsAvailable = false;
   await act(async () => show(true));
+  check(!email().value && !message().value && dialog().querySelector('select')?.value === 'bug', 'fresh menu entry');
   await input(message(), 'Unsent draft');
   check(button('Send').disabled && !button('Copy report').disabled, 'no dispatch without a version preview');
   await act(async () => root.unmount());

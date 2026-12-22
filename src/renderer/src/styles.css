@@ -5368,6 +5368,15 @@ dialog[aria-modal="true"] :focus-visible {
   flex-wrap: wrap;
 }
 
+.support-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.support-sent svg { color: #167346; }
+.support-sent + p { overflow-wrap: anywhere; }
+
 .support-reference {
   display: flex;
   align-items: center;
@@ -5376,6 +5385,8 @@ dialog[aria-modal="true"] :focus-visible {
 }
 
 .support-reference span {
+  font-size: 17px;
+  font-weight: var(--weight-label);
   user-select: text;
   overflow-wrap: anywhere;
 }
