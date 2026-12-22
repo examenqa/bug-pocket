@@ -34,7 +34,8 @@ electronMainTest(__filename, 'each snip renderer paints its held rectangle and k
   const width = 360, height = 240;
   const windows = [];
   try {
-    for (const gray of [170, 220]) {
+    const grays = [170, 220];
+    for (const gray of grays) {
       const bitmap = Buffer.alloc(width * height * 4, gray);
       for (let i = 3; i < bitmap.length; i += 4) bitmap[i] = 255;
       const png = nativeImage.createFromBitmap(bitmap, { width, height }).toPNG();
@@ -53,7 +54,15 @@ electronMainTest(__filename, 'each snip renderer paints its held rectangle and k
     }
     const pixel = (image, x, y) => image.crop({ x, y, width: 1, height: 1 }).toBitmap()[0];
     const frame = window => window.webContents.capturePage();
-    const baseline = await Promise.all(windows.map(frame));
+    // naturalWidth can be ready while capturePage still returns the page background.
+    // Wait for the known source under the overlay's 42% black dim layer on each display.
+    const baseline = await Promise.all(windows.map((window, i) => {
+      const expected = Math.round(grays[i] * (1 - 0.42));
+      return waitFor(async () => {
+        const shot = await frame(window);
+        if (!shot.isEmpty() && Math.abs(pixel(shot, 80, 135) - expected) <= 2) return shot;
+      }, 'Missing painted dim layer on display ' + i);
+    }));
     for (const [i, window] of windows.entries()) {
       const other = windows[1 - i];
       assert.equal(await window.webContents.executeJavaScript("document.querySelector('.snip-overlay').getBoundingClientRect().width"), width);
@@ -72,7 +81,7 @@ electronMainTest(__filename, 'each snip renderer paints its held rectangle and k
         }, 'Expected a visible white border at the moving and anchored edges while held');
       }
       const shot = await frame(window);
-      assert.ok(Math.abs(pixel(shot, 80, 135) - [170, 220][i]) <= 2, 'selected pixels retain original intensity');
+      assert.ok(Math.abs(pixel(shot, 80, 135) - grays[i]) <= 2, 'selected pixels retain original intensity');
       const dim = pixel(shot, 250, 145);
       assert.ok(dim > 0 && dim < pixel(shot, 80, 135), 'unselected area stays visibly dim');
       assert.equal(dim, pixel(baseline[i], 250, 145), 'moving the pointer retains a single dim layer');
