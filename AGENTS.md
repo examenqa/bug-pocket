@@ -325,6 +325,12 @@ Test runner constraints:
 - Tests launched through `scripts/run-electron-test.cjs` run in Electron where native bindings are required.
 - Time-sensitive tests must freeze their clock deterministically; do not calculate expiry from two independent `Date.now()` calls.
 
+Local browser tests and screenshots on Vali's PC:
+
+- Use Playwright's own bundled Chromium (`npx playwright install chromium`, then `chromium.launch()` with no `channel` or `executablePath`). Do not use headless Microsoft Edge, including `channel: 'msedge'`; it leaves blank windows behind in Windows Explorer.
+- If a test or script is already set up to use Edge, tell Vali before changing it.
+- This does not replace the Electron-based tests above.
+
 Required verification for normal changes:
 
 ```powershell
