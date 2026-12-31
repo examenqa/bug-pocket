@@ -2,6 +2,10 @@ const $ = selector => document.querySelector(selector)
 const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const paths = {
+  dots: 'M5 12h.2M12 12h.2M19 12h.2',
+  share: 'M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2',
+  code: 'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5',
   star: 'M12 2l3 6.6 7 .8-5.2 5 1.4 7-6.2-3.5-6.2 3.5 1.4-7-5.2-5 7-.8Z',
   plus: 'M5 12h14M12 5v14',
@@ -54,7 +58,8 @@ function options(values, selected, empty = 'None') {
 }
 
 let current, starred = false, first = false, project = '', query = '', sequence = 130
-let newIssues = []
+let comparing = false
+const newIssues = []
 const collapsed = new Set(['Done', 'Canceled'])
 const issues = () => first ? newIssues : samples
 const nameOf = item => item.title.trim() || item.note.trim() || 'Untitled issue'
@@ -71,14 +76,14 @@ function nav(mobile = false) {
   return `<div class="brand"><img src="../../assets/brand/bugpocket-mark-light.svg" alt="">Bug Pocket
     ${mobile ? '<button data-go="close" aria-label="Close navigation">' + icon('x') + '</button>' : ''}</div>
     <nav aria-label="Issues">
-      ${link('all', icon('list',19), 'All issues', !project && !starred && !first && current?.id !== comparison, issues().length)}
+      ${link('all', icon('list',19), 'All issues', !project && !starred && !first && !comparing, issues().length)}
       ${link('starred', icon('star',18), 'Starred', starred, issues().filter(i => i.starred).length)}
       ${first ? '' : '<h2>Projects</h2>' + Object.keys(projects).map(p =>
         link(p, logo(p), p, p === project, samples.filter(i => i.project === p).length)).join('')}
     </nav>
     <nav class="examples" aria-label="Prototype">
       <h2>Prototype</h2>
-      ${link('compare',icon('ai',19),'AI comparison',current?.id === comparison)}
+      ${link('compare',icon('ai',19),'AI comparison',comparing)}
       ${link('first',icon('first',18),'First capture',first)}
     </nav>`
 }
@@ -93,10 +98,11 @@ function header(content, buttons) {
 const createButton = `<button class="primary" data-go="new">${icon('plus',18)}New issue</button>`
 function list(focusId) {
   current = null
+  comparing = false
   updateNav()
   const title = starred ? 'Starred' : 'Issues'
   document.title = title + ' · Bug Pocket'
-  $('#main').innerHTML = header(`<span class="workspace">Workspace <b>/</b></span>${title}`,createButton) +
+  $('#main').innerHTML = header(`<span class="workspace">Workspace <b>/</b></span>${title}`, first && !newIssues.length ? '' : createButton) +
     `<section class="listing"><div class="tools"><h1>${title} <span id="count" aria-live="polite"></span></h1>
       <label class="searchbox">${icon('search',18)}<input type="search" placeholder="Search issues" aria-label="Search issues" value="${esc(query)}"><kbd>/</kbd></label>
       <label class="filter">${icon('layers')}<select aria-label="Filter by project">${options(['',...Object.keys(projects)],project,'All projects')}</select>${icon('down',14)}</label>
@@ -107,25 +113,40 @@ function list(focusId) {
   window.scrollTo(0,0)
   if (focusId) ($(`[data-id="${focusId}"]`) || $('#main')).focus()
 }
+function firstCapture() {
+  return `<div class="guide">
+    <h1>Capture your first issue</h1>
+    <p>Press <span class="keys"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> in any app, <span>type one line, and press <strong>Save</strong>.</span></p>
+    <ol>
+      <li>${icon('camera',21)}<div><h2>Capture</h2>Open Quick Capture without leaving your app.</div></li>
+      <li>${icon('message',21)}<div><h2>Type one line</h2>Try “The cart total didn’t change.”</div></li>
+      <li>${icon('ai',21)}<div><h2>Let AI finish it</h2>Ask Claude or ChatGPT to write the steps and results.</div></li>
+    </ol>
+    <div class="manual">Starting without a capture?<button class="outline" data-go="new">${icon('plus',17)}New issue</button></div>
+  </div>`
+}
+function searchText(text) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
 function rows() {
+  const term = searchText(query.trim())
   const filtered = issues().filter(i => (!starred || i.starred) && (!project || project === i.project) &&
-    [i.id, i.title, i.note, i.tags, i.project, i.module].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+    searchText([i.id, i.title, i.note, i.tags, i.project, i.module].join(' ')).includes(term))
   $('#count').textContent = filtered.length
   if (!filtered.length) {
     const empty = first && !issues().length
     $('.tools').hidden = empty
-    $('#rows').innerHTML = `<div class="empty">${icon(empty ? 'camera' : 'search',36)}
-      <h1>${empty ? 'Capture your first issue' : 'No matching issues'}</h1>
-      <p>${empty ? 'Choose New issue and type what went wrong. Add a screenshot if it helps. Your note is saved as you type.' :
-        starred && !query && !project ? 'Use the star on an issue to keep it here.' : 'Try another search or project.'}</p>
-      ${empty ? createButton : '<button class="outline" data-go="all">Show all issues</button>'}</div>`
+    $('#rows').innerHTML = empty ? firstCapture() : `<div class="empty">${icon('search',36)}
+      <h1>No matching issues</h1>
+      <p>${starred && !query && !project ? 'Use the star on an issue to keep it here.' : 'Try another search or project.'}</p>
+      <button class="outline" data-go="all">Show all issues</button></div>`
     return
   }
   $('.tools').hidden = false
   $('#rows').innerHTML = `<div class="grid labels"><span>ID</span><span>Title</span><span>Project</span><span>Severity</span><span>Shots</span><span>Updated</span></div>` +
     states.map(status => {
       const group = filtered.filter(i => i.status === status)
-      if (!group.length && (query || project || starred)) return ''
+      if (!group.length) return ''
       const expanded = !collapsed.has(status) || Boolean(query.trim() || project || starred)
       return `<section class="group"><h2><button data-group="${status}" aria-expanded="${expanded}">
         ${icon('down',15)}${statusIcon(status)}${status}<span>${group.length}</span></button></h2>
@@ -148,6 +169,29 @@ function property(name, key, glyph, choices, display) {
     : field(key, name, 'None')
   return `<label class="prop"><span>${icon(glyph,16)}${name}</span>${control}</label>`
 }
+function technicalDetails() {
+  const fields = Object.entries(current.technical)
+  if (!fields.length) return ''
+  return `<section class="technical">
+    <h3>Technical details</h3><p>Added automatically</p>
+    ${fields.map(([key,value]) => `<div>
+      <div><span>${technicalLabels[key]}</span>${esc(value)}</div>
+      <button class="square" data-remove="${key}" aria-label="Remove ${technicalLabels[key]}">${icon('x',16)}</button>
+    </div>`).join('')}
+  </section>`
+}
+function removeDetail(key) {
+  delete current.technical[key]
+  const section = $('.technical')
+  const row = section.querySelector(`[data-remove="${key}"]`).parentElement
+  const next = row.nextElementSibling?.querySelector('button') || row.previousElementSibling?.querySelector('button')
+  row.remove()
+  if (!section.querySelector('button')) section.remove()
+  const focusTarget = next || $('.more summary')
+  focusTarget.focus()
+  changed()
+  toast(technicalLabels[key] + ' removed')
+}
 function properties() {
   const i = current
   return `<button class="compact" data-go="props" aria-label="Issue properties" aria-expanded="false">
@@ -161,6 +205,7 @@ function properties() {
       <div class="prop"><span>${icon('link',16)}Ticket</span>${i.ticket ?
         `<a href="#ticket" data-go="ticket">${i.ticket}${icon('open',14)}</a>` : '<button data-go="ticket">Link ticket</button>'}</div>
       <details class="more"><summary>${icon('down',15)}More details</summary>
+        ${technicalDetails()}
         ${property('Environment','environment','layers')}
         ${property('Device','device','panel')}
         ${property('Browser','browser','search')}
@@ -174,15 +219,35 @@ function properties() {
 function field(key, label, hint = '', value = current[key]) {
   return `<textarea rows="1" aria-label="${label}" data-field="${key}" placeholder="${hint}">${esc(value)}</textarea>`
 }
-function mark(key) {
-  return current.ai && current[key] === changes[key] ? `<span class="mark">${icon('ai',14)}Claude</span>` : ''
-}
 function comparisonBar() {
-  if (current.id !== comparison) return ''
-  return `<div class="compare"><div class="switch" role="group" aria-label="Compare AI changes">
-    <button data-go="before" aria-pressed="${!current.ai}">Before AI</button>
-    <button data-go="after" aria-pressed="${!!current.ai}">${icon('ai',15)}After AI</button></div>
-    ${current.ai ? `<button class="undo" data-go="undo">${icon('undo',15)}Undo AI changes</button>` : ''}</div>`
+  if (!comparing) return ''
+  return `<div class="compare">Prototype
+    <div class="switch" role="group" aria-label="Prototype comparison">
+      <button data-go="before" aria-pressed="${!current.ai}">Before AI</button>
+      <button data-go="after" aria-pressed="${!!current.ai}">${icon('ai',15)}After AI</button>
+    </div></div>`
+}
+function credit() {
+  if (!current.ai) return ''
+  const {app,time} = current.ai
+  return `<div class="credit">
+    <span>${icon('ai',16)}${app} wrote the title, steps and results · ${time}</span>
+    <button data-go="changes" aria-expanded="false">See changes</button>
+    <button data-go="undo">${icon('undo',14)}Undo</button>
+  </div>`
+}
+function revision(key) {
+  const ai = current.ai
+  if (!ai || !(key in ai.before)) return ''
+  const earlier = ai.before[key] || (key === 'title' && ai.originalNote) || 'No text'
+  const edited = ai.edited?.has(key) ? '<em>Edited by you since</em>' : ''
+  return `<div class="revision"><strong>Before</strong> ${esc(earlier)}${edited}</div>`
+}
+function toggleRevisions() {
+  const visible = $('.document').classList.toggle('reviewing')
+  const trigger = $('[data-go=changes]')
+  trigger.setAttribute('aria-expanded', visible)
+  trigger.textContent = visible ? 'Hide changes' : 'See changes'
 }
 function screenshot(index) {
   const [key, alt] = current.shots[index]
@@ -206,17 +271,18 @@ function screenshot(index) {
 }
 function description() {
   const i = current
-  const raw = i.id === comparison && !i.ai
+  const raw = i.id === comparison && !i.ai && !i.title
   const sections = {steps:'Steps', expected:'Expected result', actual:'Actual result', other:'Other details'}
   const missing = Object.keys(sections).filter(k => !i[k])
-  return `<div class="standing"><h2>${icon('pulse',18)}Where it stands</h2>
-      ${field('summary','Where it stands','Add a short update',i.summary || (i.fresh ? '' : i.status + ' · ' + i.updated))}</div>
-    <section class="description">
-      ${raw ? '' : `<h2>${i.ai ? 'Original note' : 'Description'}</h2>${field('note','Description','What went wrong?')}`}
+  return `<section class="description">
+      <div class="standing" ${i.summary.trim() ? '' : 'hidden'}><h2>${icon('pulse',18)}Where it stands</h2>
+        ${field('summary','Where it stands','Add a short update')}</div>
+      ${raw ? '' : `<h2>${i.ai && i.id === comparison ? 'Original note' : 'Description'}</h2>${field('note','Description','What went wrong?')}`}
       ${i.shots.length ? `<div class="gallery">${i.shots.map((shot,n) => `<button data-shot="${n}" aria-label="Enlarge screenshot ${n+1}"> ${screenshot(n)}${icon('zoom',18)}</button>`).join('')}</div>` : ''}
-      ${Object.entries(sections).map(([k,label]) => i[k] ? `<div class="part"><h3>${label}${k in changes ? mark(k) : ''}</h3>${field(k,label)}</div>` : '').join('')}
+      ${Object.entries(sections).map(([k,label]) => i[k] ? `<div class="part"><h3>${label}</h3>${field(k,label)}${revision(k)}</div>` : '').join('')}
       <div class="extras"><button data-go="camera">${icon('camera')}Add screenshot</button>
-      ${missing.length && !raw ? `<label class="choice">${icon('plus',16)}Add section<select id="add" aria-label="Add section">
+      <button data-go="summary" ${i.summary.trim() ? 'hidden' : ''}>${icon('pulse')}Add where it stands</button>
+      ${missing.length ? `<label class="choice">${icon('plus',16)}Add section<select id="add" aria-label="Add section">
         <option value="">Add section</option>${missing.map(k => `<option value="${k}">${sections[k]}</option>`).join('')}</select></label>` : ''}</div>
     </section>`
 }
@@ -234,18 +300,16 @@ function detail(item, focus = '#main') {
   current = item
   updateNav()
   const i = item
-  const platform = i.ticket?.split(' ')[0] || 'Linear'
+  const noteAsTitle = i.id === comparison && !i.ai && !i.title
   document.title = i.id + ' · Bug Pocket'
   $('#main').innerHTML = header(
     `<button data-go="back">${icon('back')}Issues</button><b>/</b>${i.id}
+      <span class="shared" ${i.shared ? '' : 'hidden'}>Shared</span>
       <button class="square favorite" data-go="star" aria-label="Star issue" aria-pressed="${!!i.starred}">${icon('star',18)}</button>`,
-    `<span id="saved" role="status" title="Saved for this preview. Reloading resets changes.">${i.fresh ? '' : icon('check',15)+'Saved'}</span>
-      <button class="outline" data-go="copy" aria-label="Copy report">${icon('copy')}<span>Copy report</span></button>
-      <div class="sendGroup"><button class="primary" data-send="${platform}" aria-label="Send to ${platform}">${icon('send')}<span>Send to ${platform}</span></button>
-      <button class="primary" data-go="other" aria-label="Choose destination" aria-expanded="false">${icon('down',15)}</button>
-        <div class="destination" hidden><button data-send="Linear">Send to Linear</button><button data-send="Jira">Send to Jira</button></div></div>`) +
+    issueActions(i)) +
     `<div class="document"><div class="heading">${comparisonBar()}
-      <h1>${field(i.id === comparison && !i.ai ? 'note' : 'title','Issue title','Issue title')}${mark('title')}</h1></div>
+      <h1>${field(noteAsTitle ? 'note' : 'title','Issue title','Issue title')}</h1>
+      ${credit()}${revision('title')}</div>
       <section id="props" aria-label="Properties">${properties()}</section>
       <article>${description()}${discussion()}</article></div>`
   window.scrollTo(0,0)
@@ -271,18 +335,26 @@ function showShot(index) {
 function switchAI(after, undo) {
   const i = current
   if (!!i.ai === after) return
+  const draft = $('form textarea').value
   if (after) {
-    i.original = Object.fromEntries(Object.keys(changes).map(key => [key, i[key]]))
-    Object.assign(i, changes, {ai:true})
-    i.history.unshift('Claude wrote the title, steps and results')
+    const before = Object.fromEntries(Object.keys(changes).map(key => [key, i[key] || '']))
+    i.ai = {app: 'Claude', time: '2 min ago', before, originalNote: i.note}
+    Object.assign(i, changes)
+    i.history.unshift('Claude wrote the title, steps and results · 2 min ago')
   } else {
-    for (const key of Object.keys(changes)) i[key] = i.original[key]
-    delete i.original
-    i.ai = false
+    for (const [key,value] of Object.entries(i.ai.before)) {
+      if (!i.ai.edited?.has(key)) i[key] = value
+    }
+    delete i.ai
     i.history.unshift(undo ? 'You undid the AI changes' : 'You returned to the original capture')
   }
-  detail(i, after ? '[data-go="after"]' : '[data-go="before"]')
-  if (undo) toast('AI changes undone')
+  detail(i, comparing ? (after ? '[data-go=after]' : '[data-go=before]') : '#main')
+  $('form textarea').value = draft
+  $('form button').disabled = !draft.trim()
+  if (undo) {
+    changed()
+    toast('AI changes undone')
+  }
 }
 
 function navigate(action) {
@@ -292,6 +364,7 @@ function navigate(action) {
     else document.body.classList.toggle('wide')
     return
   }
+  if (action === 'copy-link') return previewLink()
   $('dialog[open]')?.close()
   switch(action) {
     case 'close': return
@@ -305,6 +378,7 @@ function navigate(action) {
       return detail(issue('BP-' + ++sequence, '', project, states[0], '', 'Just now', '',
         {fresh:true, created:'Just now', environment:'',device:'',browser:'',role:''}), '[aria-label="Issue title"]')
     case 'compare':
+      comparing = true
       first = false
       project = query = ''
       starred = false
@@ -317,15 +391,19 @@ function navigate(action) {
     case 'props':
       $('.compact').setAttribute('aria-expanded', $('#props').classList.toggle('open'))
       return
+    case 'summary':
+      $('.standing').hidden = false
+      $('[data-go=summary]').hidden = true
+      $('[data-field=summary]').focus()
+      return
+    case 'changes': return toggleRevisions()
     case 'before': case 'after': case 'undo':
       return switchAI(action === 'after', action === 'undo')
     case 'copy': return toast('Copy report · Preview only')
     case 'camera': return toast('Add screenshot · Preview only')
     case 'ticket': return toast((i.ticket || 'Link ticket') + ' · Preview only')
-    case 'other':
-      $('.destination').hidden = !$('.destination').hidden
-      $('[data-go=other]').setAttribute('aria-expanded', !$('.destination').hidden)
-      return
+    case 'share': return openShare()
+    case 'link': return toast('AI link preview · ' + issueLink())
     default:
       if (action === 'first' || action === 'all' || action in projects) first = action === 'first'
       starred = action === 'starred'
@@ -337,13 +415,12 @@ function navigate(action) {
 }
 document.addEventListener('click', e => {
   const target = e.target.closest('button, a[data-go]')
-  if ($('.destination') && !$('.destination').hidden && target?.dataset.go !== 'other') {
-    if (target?.closest('.destination')) $('[data-go=other]').focus()
-    $('.destination').hidden = true
-    $('[data-go=other]').setAttribute('aria-expanded', false)
-  }
+  if (target?.matches('[aria-haspopup=menu]')) return toggleMenu(target)
+  hideMenu(!!target?.closest('.popup'))
   if (!target) return
-  const {id, go, group, shot, send} = target.dataset
+  const {id, go, group, shot, send, remove} = target.dataset
+  if (remove) return removeDetail(remove)
+  if (go === 'request') return toast(target.textContent.trim() + ' · Preview only · ' + issueLink())
   if (id) detail(issues().find(i => i.id === id))
   if (go) { e.preventDefault(); navigate(go) }
   if (group) {
@@ -359,9 +436,11 @@ document.addEventListener('input', ({target}) => {
   if (target.form) target.form.querySelector('button').disabled = !target.value.trim()
   const key = target.dataset.field
   if (!key) return
-  if (current.ai && key in changes) {
-    current.original[key] = target.value
-    target.parentElement.querySelector('.mark')?.remove()
+  if (current.ai && key in current.ai.before) {
+    current.ai.edited ??= new Set()
+    current.ai.edited.add(key)
+    const marker = key === 'title' ? $('.heading .revision') : target.nextElementSibling
+    if (marker && !marker.querySelector('em')) marker.insertAdjacentHTML('beforeend','<em>Edited by you since</em>')
   }
   current[key] = target.value
   changed()
@@ -379,7 +458,6 @@ document.addEventListener('change', ({target}) => {
   if (!key) return
   if (target.tagName === 'SELECT') {
     if (key === 'project') current.module = ''
-    if (key === 'status' && !current.summary) $('[data-field=summary]').value = current.status + ' · Just now'
     const more = $('.more').open
     $('#props').innerHTML = properties()
     $('.more').open = more
@@ -389,6 +467,11 @@ document.addEventListener('change', ({target}) => {
   }
 })
 document.addEventListener('focusout', ({target}) => {
+  if (target.matches('[data-field=summary]') && !target.value.trim()) {
+    current.summary = ''
+    $('.standing').hidden = true
+    $('[data-go=summary]').hidden = false
+  }
   if (target.matches('.part textarea') && !target.value.trim()) {
     current[target.dataset.field] = ''
     target.closest('.part').remove()
@@ -408,10 +491,6 @@ document.addEventListener('submit', e => {
 })
 document.addEventListener('keydown', e => {
   if ($('dialog[open]')) return
-  if (e.key === 'Escape' && $('.destination')?.hidden === false) {
-    navigate('other')
-    $('[data-go=other]').focus()
-  }
   if (e.altKey && e.key === 'ArrowLeft' && current) {
     e.preventDefault()
     navigate('back')

@@ -7,6 +7,7 @@
   <title>Issues · Bug Pocket</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="samples.js"></script>
+  <script defer src="actions.js"></script>
   <script defer src="prototype.js"></script>
 </head>
 <body>
@@ -15,6 +16,22 @@
   <main id="main" tabindex="-1"></main>
   <dialog id="drawer" aria-label="Navigation"></dialog>
   <dialog id="lightbox" aria-label="Screenshot"></dialog>
+  <dialog id="share" aria-labelledby="share-heading" aria-describedby="viewers">
+    <div class="dialog-top">
+      <h2 id="share-heading">Share issue</h2>
+      <button class="square" data-go="close" aria-label="Close sharing"></button>
+    </div>
+    <button type="button" role="switch" aria-checked="false" aria-describedby="access" autofocus>
+      Anyone with the link can view <span aria-hidden="true"></span>
+    </button>
+    <p id="access"></p>
+    <p id="viewers">Viewers see the title, description, screenshots and technical details. Comments and history stay private.</p>
+    <div class="link-row">
+      <span id="address"></span>
+      <button class="primary" data-go="copy-link">Copy link</button>
+    </div>
+    <div role="status" id="share-notice"></div>
+  </dialog>
   <div id="notice" role="status"></div>
 </body>
 </html>

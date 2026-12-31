@@ -12,12 +12,27 @@ const changes = {
 }
 const comparison = 'DAY-42'
 
+const technicalLabels = {
+  windowsVersion: 'Windows version',
+  appVersion: 'App and version',
+  windowTitle: 'Window title',
+  screenSize: 'Screen size',
+  scaling: 'Scaling'
+}
+
 function issue(id, title, project, status, severity, updated, module, fields = {}) {
   return {
     id, title, project, status, severity, updated, module, created: updated.includes('days') ? 'Last week' : 'Yesterday',
-    tags: '', summary: '', note: '', shots: [], comments: [], history: [],
+    tags: '', summary: '', note: '', shots: [], comments: [], history: [], shared: false,
+    technical: fields.fresh ? {} : {
+      windowsVersion: 'Windows 11 · 24H2',
+      appVersion: 'Cloudleaf Browser 8.4',
+      windowTitle: module + ' – ' + project,
+      screenSize: '1920 × 1080',
+      scaling: '125%'
+    },
     capture: 'Draft', type: 'Bug', environment: 'Test', device: 'Laptop',
-    browser: 'Chrome', role: 'Member', ...fields
+    browser: 'Cloudleaf', role: 'Member', ...fields
   }
 }
 
@@ -31,7 +46,11 @@ const samples = [
     expected: 'The total drops from $60 to $48.',
     actual: 'The total stays at $60, even after refreshing the page.',
     comments: [['Mae', '14 min ago', 'I can reproduce this with free shipping.'], ['You', '8 min ago', 'Same result on a phone. I linked the checkout ticket.']],
-    history: ['You linked SHOP-86', 'Mae added a screenshot']
+    ai: {
+      app: 'ChatGPT', time: '12 min ago',
+      before: {title: 'Coupon accepted but price is the same', steps: 'Use LEAF20 at checkout.', expected: '', actual: 'Still $60.'}
+    },
+    history: ['You linked SHOP-86', 'ChatGPT wrote the title, steps and results · 12 min ago', 'Mae added a screenshot']
   }),
   issue(comparison, '', 'Daybeam', 'Backlog', 'Medium', '26 min ago', 'Calendar', {
     note: 'Two events cover each other in week view',

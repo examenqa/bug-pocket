@@ -1,8 +1,8 @@
 # One-page issue · EXA-333
 
-“Always” includes the compact properties row on phones. Show optional content only when present. These are display proposals for the existing Bug fields.
+“Always” includes properties behind the compact phone row. Omit empty sections.
 
-| Bug fields | Destination | Visibility |
+| Bug fields and proposed additions | Destination | Visibility |
 | --- | --- | --- |
 | `id` | Local record key | Internal only |
 | `issue_key` | List ID and page heading trail | Always |
@@ -21,16 +21,19 @@
 | `created_at` | Capture time, also shown in History | More details |
 | `updated_at` | Last change on the list | Always |
 | `attachment_count` | Screenshot count on list | Always |
+| New · `windowsVersion`, `appVersion`, `windowTitle`, `screenSize`, `scaling` | Windows version, app name and version, window title, screen size and scaling. Filled automatically and removable individually | More details |
+| New · `shared` | Private by default. Show “Shared” beside the issue ID when anyone with the link can view | Share dialog |
+| New · `summary` | Where it stands, below the title | Only when written |
 
-**BugDetails** adds inline `attachments`, the `ai_original` snapshot for comparison and undo, and the internal `ai_triaged` flag. Keep the original note visible. The flag alone cannot identify the writer or changed fields.
+**Sharing.** Link viewers see the title, description, screenshots and remaining technical details. Comments and history stay private.
 
-**Two statuses.** Keep Draft, Reported and Discarded as capture states. Group by a separate work status. A reported bug can still be in Backlog. Discarding a capture should never mark work Canceled. Keep discarded captures recoverable outside the active list.
+**BugDetails** adds inline `attachments`, the `ai_original` snapshot for comparison and undo, and the internal `ai_triaged` flag. Keep the original note visible.
 
-**Project.** Display Application as Project, keeping its ID, prefix and module links. A project spanning several apps will still have several entries. Keep the outside tracker’s project separate. On reassignment, clear an incompatible module and preserve the original issue key.
+**Project.** Display Application as Project. Keep its ID, prefix and module links separate from the external tracker. A multi-app project still has several entries. On reassignment, clear an incompatible module and preserve the issue key.
 
-### Questions for Vali
+### Recommended, waiting for Vali
 
-1. Where should existing active captures start? Use Backlog unless a work status is known.
-2. Who writes “Where it stands”? Start with the work status and let the tester replace it with a short update.
-3. What should undo keep? Restore only AI-written fields and preserve later human edits, comments and screenshots.
-4. How should we credit AI? Record the app, time and fields changed on each revision.
+1. Keep capture state separate from work status. Draft and Reported captures start in Backlog. Discarded stays out of the main list.
+2. The user writes “Where it stands”, or AI writes it when asked.
+3. Undo restores only AI-written text. Later user edits, comments and screenshots stay intact.
+4. Each AI change records the app, time and changed fields. “See changes” leaves History untouched.

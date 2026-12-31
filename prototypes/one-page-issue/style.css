@@ -91,15 +91,58 @@ header {
 .actions { margin-left: auto; gap: 10px }
 #saved { color: var(--muted); font-size: 12px; margin-right: 10px; gap: 5px }
 #saved .icon { color: #427903; stroke-width: 2.6px }
-.sendGroup { display: flex; position: relative }
-.sendGroup .down { color: white }
-.destination {
-  position: absolute; right: 0; top: 42px; z-index: 1; width: 164px; padding: 5px;
-  background: white; border: 1px solid var(--line); box-shadow: 0 8px 24px #061b421a; border-radius: 8px;
+.action-menu { position: relative }
+[data-go=more] { width: 36px; padding: 0 }
+.dots { stroke-width: 3.4 }
+[data-go=ai] .down { color: white }
+.actions .mobile { display: none }
+.popup {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 2;
+  width: 195px; padding: 6px; color: var(--ink);
+  border: 1px solid #d7e0ea; border-radius: 10px; background: white;
+  box-shadow: 0 12px 32px #061b421a, 0 2px 6px #061b420c;
 }
-.destination button { width: 100%; min-height: 36px; justify-content: start; padding-left: 10px; font-size: 13px }
-.sendGroup .primary:first-child { border-radius: 6px 0 0 6px; padding-right: 10px }
-.sendGroup .primary:nth-child(2) { border-radius: 0 6px 6px 0; padding: 0 8px; border-left: 1px solid #ffffff50 }
+.popup button {
+  width: 100%; min-height: 41px; justify-content: start; gap: 11px;
+  padding: 0 11px; text-align: left; font-size: 13px;
+}
+.popup button:focus { background: #eff6ff }
+.popup button:focus-visible { outline-offset: -2px }
+.popup svg { color: var(--navy) }
+#ai-menu { width: min(294px, 100vw - 76px) }
+.popup h3 {
+  font-size: 12px; padding: 12px 11px 5px; border-top: 1px solid var(--line);
+  margin-top: 5px; color: var(--muted); font-weight: 600;
+}
+.shared {
+  color: #375e06; background: #f1f8e8; padding: 3px 7px;
+  border-radius: 5px; font-size: 12px; margin-left: -6px;
+}
+#share {
+  width: min(474px, 100vw - 32px); padding: 24px; border: none; color: var(--ink);
+  border-radius: 13px; box-shadow: 0 20px 60px #061b4238;
+}
+.dialog-top, #share [role=switch], .link-row, #access { display: flex; align-items: center; gap: 10px }
+.dialog-top { justify-content: space-between; margin-bottom: 19px }
+.dialog-top button { margin-right: -6px }
+#share-heading { font-size: 20px }
+#share [role=switch] { justify-content: space-between; text-align: left; width: 100%; min-height: 36px }
+#share [role=switch]:hover { background: white; color: var(--navy) }
+#share [role=switch] span {
+  flex: none; width: 39px; height: 23px; padding: 3px; background: var(--muted); border-radius: 15px;
+}
+#share [role=switch] span::before {
+  content: ""; display: block; width: 17px; height: 17px; background: white; border-radius: 50%;
+}
+#share [aria-checked=true] span { background: #49760b }
+#share [aria-checked=true] span::before { margin-left: auto }
+#access, #viewers, #share-notice { color: var(--muted); font-size: 13px; line-height: 1.6 }
+#access { gap: 6px; font-size: 12px }
+#viewers { margin: 18px 0 20px }
+.link-row { padding-top: 18px; border-top: 1px solid var(--line); justify-content: space-between }
+.link-row button { flex: none }
+#address { font-size: 13px; overflow-wrap: anywhere; color: var(--navy) }
+#share-notice:not(:empty) { margin-top: 12px }
 .listing { max-width: 1440px; padding: 0 var(--pad) 48px; margin: auto }
 .tools { margin: 35px 0 26px; gap: 12px }
 .tools h1 { margin-right: auto; display: flex; align-items: center; gap: 12px }
@@ -164,6 +207,26 @@ kbd { font-size: 12px; border-radius: 4px; border: 1px solid var(--line); paddin
 .empty p { color: var(--muted); margin: 14px auto 22px; max-width: 360px; line-height: 1.7 }
 
 
+.guide { width: min(100%, 570px); margin: clamp(54px,13vh,140px) auto 0; text-align: center }
+.guide h1 { color: var(--navy) }
+.guide > p { font-size: 16px; line-height: 2.1; margin: 17px auto 36px; text-wrap: balance }
+.keys { white-space: nowrap }
+.guide kbd {
+  display: inline-block; font-size: 14px; font-weight: 700; color: var(--navy); padding: 1px 9px;
+  line-height: 1.7; margin: 0 3px; border: 1px solid #cbd5e1; box-shadow: 0 2px #dbe3ed;
+}
+.guide ol { margin: 0 auto; max-width: 426px; text-align: left; list-style: none; padding: 0 }
+.guide li { display: flex; align-items: start; gap: 16px; padding-bottom: 28px; color: var(--muted); position: relative }
+.guide li:not(:last-child)::before {
+  content: ''; background: var(--line); width: 1px; position: absolute; left: 21px; top: 44px; bottom: 0;
+}
+.guide li .icon { color: var(--navy); padding: 11px; background: #eff6ff; border-radius: 50%; box-sizing: content-box }
+.guide li:last-child .icon { color: #4f7f00; background: #f1f8e8 }
+.guide h2 { color: var(--ink); font-size: 16px; margin-bottom: 3px }
+.manual { display: flex; align-items: center; justify-content: center; gap: 15px; color: var(--muted); font-size: 13px;
+  border-top: 1px solid var(--line); max-width: 426px; margin: 4px auto; padding-top: 22px }
+.manual button { color: var(--navy) }
+
 .document {
   display: grid; grid-template-columns: minmax(0,1fr) 280px; column-gap: clamp(30px,4vw,72px);
   grid-template-rows: auto 1fr; max-width: 1280px; margin: auto; padding: 42px var(--pad) 64px;
@@ -179,7 +242,8 @@ textarea:focus { outline: 2px solid #1266cc; outline-offset: 3px }
 h1 textarea { letter-spacing: inherit }
 article { font-size: 15px; font-weight: 450; line-height: 1.7; color: #2d3c50 }
 article h2, article h3 { color: var(--ink) }
-.standing { margin: 24px 0 28px; border-left: 3px solid var(--green); padding-left: 16px }
+.description { margin-top: 24px }
+.standing { margin-bottom: 28px; border-left: 3px solid var(--green); padding-left: 16px }
 .standing h2 { font-size: 14px; gap: 8px; margin-bottom: 2px; color: var(--navy) }
 .standing svg { stroke: #4f7f00; stroke-width: 2.3 }
 .standing textarea { font-size: 14px; font-weight: 500; color: #42556c }
@@ -194,7 +258,7 @@ img, .mock { display: block; width: 100% }
 .part { margin-top: 21px }
 .part h3 { margin-bottom: 4px; gap: 12px }
 .extras { margin-top: 21px; gap: 18px; flex-wrap: wrap }
-.extras > *, button.undo { color: var(--muted); font-weight: 600; font-size: 13px; min-height: 32px }
+.extras > * { color: var(--muted); font-weight: 600; font-size: 13px; min-height: 32px }
 #props { grid-area: 1/2/3/3; border-left: 1px solid var(--line); padding-left: 26px; align-self: start }
 .properties h2 { font-size: 15px; margin: 6px 0 17px }
 .prop { display: grid; grid-template-columns: 44% 56%; align-items: center; font-size: 13px; min-height: 42px }
@@ -219,15 +283,32 @@ summary::-webkit-details-marker { display: none }
 .more[open] summary { margin-bottom: 9px }
 .more .prop { grid-template-columns: 52% 48% }
 .compact { display: none }
-.compare { justify-content: space-between; margin-bottom: 22px }
-.switch { display: flex; background: #eff2f7; padding: 3px; border-radius: 8px; color: var(--muted) }
+.technical { margin: 8px 0; padding-bottom: 12px; border-bottom: 1px solid var(--line) }
+.technical h3 { font-size: 14px }
+.technical p, .technical span { font-size: 12px; font-weight: 500; color: var(--muted) }
+.technical > div {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; font-weight: 600; margin-top: 11px; overflow-wrap: anywhere;
+}
+.technical span { display: block }
+.technical button { flex: none }
+.compare { gap: 13px; margin-bottom: 22px; color: var(--muted); font-size: 12px; font-weight: 600 }
+.switch { display: flex; background: #eff2f7; padding: 3px; border-radius: 8px }
 .switch button { font-size: 13px; padding: 6px 13px }
 .switch [aria-pressed=true] { background: white; box-shadow: 0 1px 4px #0f172a1a; color: var(--navy) }
-.undo, .mark { color: #6742a4 }
-button.undo { padding: 0 5px }
-.mark {
-  display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 12px;
-  letter-spacing: 0; background: #f4f0fc; padding: 2px 7px; border-radius: 4px;
+.credit, .credit span { display: flex; align-items: center; gap: 7px }
+.credit { flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 13px; gap: 3px 10px }
+.credit button, .credit .ai { color: #6742a4 }
+.credit button { padding: 4px; min-height: 28px; gap: 4px }
+.revision { display: none }
+.reviewing .revision {
+  display: block; color: var(--muted); white-space: pre-wrap; font-size: 13px; font-weight: 500;
+  overflow-wrap: anywhere; padding: 5px 0; line-height: 1.7;
+}
+.revision strong { color: #6742a4; margin-right: 5px }
+.revision em { display: block }
+.reviewing :is(.heading, .part):has(> .revision):not(:has(> .revision em)) textarea {
+  background: #f4f0fc; box-shadow: -3px 0 #835dbb;
 }
 .comments h2 { gap: 9px }
 .comment { align-items: start; gap: 12px; margin: 20px 0; font-size: 14px }
@@ -252,6 +333,7 @@ dialog::backdrop { background: #08162c80 }
   #props { padding-left: 17px }
   .prop { grid-template-columns: 41% 59%; font-size: 12.5px }
   .prop > span { gap: 5px }
+  .credit { font-size: 12px; column-gap: 6px }
   .grid { grid-template-columns: 11% minmax(0,1fr) 16% 14% 8% 12%; padding: 0 10px }
   .row .subject { font-size: 13px; padding-right: 16px }
   .row > span { gap: 6px }
@@ -264,15 +346,28 @@ dialog::backdrop { background: #08162c80 }
 @media (max-width: 750px) {
   :root { --pad: 18px }
   header { padding: 0 13px 0 9px; min-height: 58px; gap: 6px }
-  .workspace, .labels, kbd, .actions button span, .properties h2 { display: none }
+  .workspace, .labels, .searchbox kbd, .actions .desktop, .properties h2 { display: none }
   .crumb, .actions { gap: 7px }
   .crumb { font-size: 12px; white-space: nowrap }
   .crumb button .back { display: none }
   .crumb button:not(.square) { gap: 4px }
   .favorite { margin-left: -6px }
-  .actions .outline, .sendGroup button.primary { padding: 0 9px }
-  .sendGroup .primary:nth-child(2) { padding: 0 6px }
+  .actions .mobile { display: flex }
+  #ai-menu { width: min(360px, 100vw - 26px); right: -43px }
+  [data-go=ai] { padding: 0 9px; font-size: 12px; white-space: nowrap; gap: 6px }
   #saved { margin: 0 3px 0 0; gap: 3px; font-size: 11px }
+  .shared { font-size: 11px; margin-left: 0 }
+  #share { padding: 18px }
+  #share [role=switch] { font-size: 13px }
+  .link-row { flex-wrap: wrap }
+  .link-row .primary { flex-grow: 1 }
+  .guide { margin-top: 48px }
+  .guide h1 { font-size: 24px }
+  .guide > p { font-size: 15px; max-width: 340px; text-wrap: pretty }
+  .guide p span:last-child { display: inline-block }
+  .guide li { font-size: 13px }
+  .manual { gap: 10px; flex-wrap: wrap }
+  .manual button { padding: 0 9px }
   .tools { flex-wrap: wrap; margin: 22px 0 20px; gap: 10px }
   .tools h1 { width: 100%; font-size: 25px; margin-bottom: 6px }
   .filter { width: 140px }
@@ -302,14 +397,27 @@ dialog::backdrop { background: #08162c80 }
   .prop { font-size: 14px; min-height: 45px }
   .more { margin-top: 10px; padding-top: 10px }
   .choice .down { opacity: 1; right: 6px }
-  .standing { margin: 19px 0 24px; padding-left: 13px }
+  .description { margin-top: 19px }
+  .standing { margin-bottom: 24px; padding-left: 13px }
   .compare { margin-bottom: 17px }
-  .switch button, button.undo { font-size: 12px; gap: 5px; padding: 7px 8px }
-  button.undo { padding: 0 }
+  .switch button { font-size: 12px; gap: 5px; padding: 7px 8px }
+  .credit { gap: 2px 6px; font-size: 12px }
+  .credit span { width: 100%; font-size: 12px }
+  .credit button { min-height: 32px }
+  .credit button:first-of-type { margin-left: 18px }
   .extras { gap: 12px }
+}
+@media (max-width: 450px) {
+  #saved { font-size: 0; gap: 0 }
+  .crumb:has(.shared:not([hidden])) + .actions #saved,
+  .crumb:has(.shared:not([hidden])) b { display: none }
+  .crumb:has(.shared:not([hidden])) + .actions [data-go=ai] { padding-inline: 7px; gap: 4px }
+  .crumb:has(.shared:not([hidden])) button .back { display: block }
+  .crumb:has(.shared:not([hidden])) [data-go=back] { font-size: 0; gap: 0 }
 }
 @media (max-width: 365px) {
   #saved, .crumb button .back, .compact .logo, .compact .level, .compare .icon { display: none }
+  [data-go=ai] .icon { display: none }
   .compact { font-size: 11px }
 }
 @media (prefers-reduced-motion: reduce) {
